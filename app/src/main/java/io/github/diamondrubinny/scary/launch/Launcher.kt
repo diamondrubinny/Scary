@@ -51,7 +51,8 @@ class Launcher(
      * episode's link, the series' page is tried before the app alone.
      */
     fun openInStremio(movie: Movie, episodeId: String? = null): LaunchResult {
-        if (!apps.isInstalled(KnownPackages.STREMIO)) return openStoreFor(KnownPackages.STREMIO, STREMIO_LABEL)
+        // The owner's own app when it is on the TV, else Stremio's; with neither, where to get one.
+        val app = KnownPackages.WATCH_APPS.firstOrNull(apps::isInstalled) ?: return openStoreFor(KnownPackages.STREMIO, STREMIO_LABEL)
         val links = when {
             !movie.isSeries -> listOf(Links.stremioMovie(movie.imdbId))
             episodeId != null && episodeId.startsWith(movie.imdbId + ":") ->
@@ -59,9 +60,9 @@ class Launcher(
             else -> listOf(Links.stremioSeries(movie.imdbId))
         }
         for (link in links) {
-            if (start(Intent(Intent.ACTION_VIEW, link.toUri()).setPackage(KnownPackages.STREMIO))) return LaunchResult.Opened
+            if (start(Intent(Intent.ACTION_VIEW, Links.forApp(link, app).toUri()).setPackage(app))) return LaunchResult.Opened
         }
-        return when (launchApp(KnownPackages.STREMIO, STREMIO_LABEL)) {
+        return when (launchApp(app, STREMIO_LABEL)) {
             LaunchResult.Opened -> LaunchResult.OpenedAppOnly(movie.title)
             else -> LaunchResult.Failed(STREMIO_LABEL)
         }

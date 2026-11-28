@@ -37,6 +37,8 @@
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
         <package android:name="com.stremio.one" />
+        <!-- The owner's own app for watching (github.com/diamondrubinny/stremio-scary): opened in Stremio's place when installed. -->
+        <package android:name="io.github.diamondrubinny.scary.web" />
         <package android:name="com.android.vending" />
         <package android:name="com.google.android.youtube.tv" />
         <!-- Movie pages offer "Search in <app>" for streaming apps that accept a search, and Google TV's search. -->

@@ -4,6 +4,7 @@
 
 package io.github.diamondrubinny.scary.core
 
+import io.github.diamondrubinny.scary.core.links.KnownPackages
 import io.github.diamondrubinny.scary.core.links.Links
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -52,5 +53,18 @@ class LinksTest {
     @Test
     fun `Stremio is offered from the owner's own page`() {
         assertEquals("https://github.com/diamondrubinny/stremio-scary", Links.STREMIO_PAGE)
+    }
+
+    @Test
+    fun `the owner's app takes the same links under a scheme of its own`() {
+        val film = Links.stremioMovie("tt0081505")
+        assertEquals("scaryweb:///detail/movie/tt0081505/tt0081505", Links.forApp(film, KnownPackages.SCARY_WEB))
+        assertEquals("scaryweb:///detail/series/tt6763664", Links.forApp(Links.stremioSeries("tt6763664"), KnownPackages.SCARY_WEB))
+        assertEquals("scaryweb:///detail/series/tt6763664/tt6763664:1:2", Links.forApp(Links.stremioEpisode("tt6763664:1:2"), KnownPackages.SCARY_WEB))
+        // Stremio keeps its own links, and nothing else is rewritten.
+        assertEquals(film, Links.forApp(film, KnownPackages.STREMIO))
+        assertEquals("https://example.org/x", Links.forApp("https://example.org/x", KnownPackages.SCARY_WEB))
+        // The owner's app is tried first.
+        assertEquals(listOf(KnownPackages.SCARY_WEB, KnownPackages.STREMIO), KnownPackages.WATCH_APPS)
     }
 }

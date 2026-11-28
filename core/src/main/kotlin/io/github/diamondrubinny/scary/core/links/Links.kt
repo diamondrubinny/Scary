@@ -9,11 +9,20 @@ import java.net.URLEncoder
 /** Known package names. Verify against the installed app on the device (see docs/XIAOMI_SETUP.md). */
 object KnownPackages {
     const val STREMIO = "com.stremio.one"
+
+    /**
+     * The owner's own app for watching (github.com/diamondrubinny/stremio-scary; its package name as its build file
+     * gives it, by the owner's word, 28 Nov 2026). "Watch in Stremio" opens it when it is on the TV.
+     */
+    const val SCARY_WEB = "io.github.diamondrubinny.scary.web"
+
+    /** The apps "Watch in Stremio" opens, the first one installed: the owner's own before Stremio's. */
+    val WATCH_APPS = listOf(SCARY_WEB, STREMIO)
     const val PLAY_STORE = "com.android.vending"
     const val YOUTUBE_TV = "com.google.android.youtube.tv"
 
     /** Order of the pinned tiles at the start of the apps row. */
-    val PINNED = listOf(STREMIO, PLAY_STORE, YOUTUBE_TV)
+    val PINNED = listOf(SCARY_WEB, STREMIO, PLAY_STORE, YOUTUBE_TV)
 }
 
 object Links {
@@ -51,6 +60,16 @@ object Links {
         val match = episodePattern.matchEntire(videoId) ?: throw IllegalArgumentException("invalid episode id")
         return "stremio:///detail/series/${match.groupValues[1]}/$videoId"
     }
+
+    /** The scheme of the owner's own app: its links are Stremio's own paths under a scheme of its own. */
+    const val SCARY_WEB_SCHEME = "scaryweb"
+
+    /**
+     * [link] (one of the "stremio:" links above) as the app [packageName] takes it: the owner's app answers to its own
+     * scheme, so that it never claims Stremio's links when both are on the TV; the path is the same.
+     */
+    fun forApp(link: String, packageName: String): String =
+        if (packageName == KnownPackages.SCARY_WEB && link.startsWith("stremio:")) SCARY_WEB_SCHEME + link.removePrefix("stremio") else link
 
     fun playStoreMarket(packageName: String): String {
         require(packagePattern.matches(packageName)) { "invalid package name" }
