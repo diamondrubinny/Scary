@@ -52,7 +52,7 @@
 
 ## 4. Stremio
 
-- SCARY מחפשת את Stremio לפי שם החבילה `com.stremio.one (or the owner's own `io.github.diamondrubinny.scary.web`)` ⚠️. אם Stremio מותקנת אצלכם אבל SCARY מציעה "התקנת Stremio", הריצו `adb shell pm list packages | grep -i stremio` ושלחו לי את התוצאה.
+- SCARY מחפשת את Stremio לפי שם החבילה `com.stremio.one`, או את האפליקציה של בעל הריפו לפי `io.github.diamondrubinny.scary.web` ⚠️. אם Stremio מותקנת אצלכם אבל SCARY מציעה "התקנת Stremio", הריצו `adb shell pm list packages | grep -i stremio` ושלחו לי את התוצאה.
 - "צפייה ב־Stremio" מנסה לפתוח ישר את עמוד הסרט. אם הגרסה שלכם לא תומכת בזה, Stremio תיפתח במסך הראשי ותופיע הודעה עם שם הסרט לחיפוש ⚠️.
 - SCARY לא מתקינה ולא ממליצה על תוספים (Add-ons) ל־Stremio.
 
