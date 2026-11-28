@@ -36,6 +36,12 @@
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
+        <!-- Lets SCARY tell whether the TV has a browser before it says a page is opening (the Stremio download page). -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
         <package android:name="com.stremio.one" />
         <!-- The owner's own app for watching (github.com/diamondrubinny/stremio-scary): opened in Stremio's place when installed. -->
         <package android:name="io.github.diamondrubinny.scary.web" />

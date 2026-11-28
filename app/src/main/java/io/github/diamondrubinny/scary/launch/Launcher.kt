@@ -145,7 +145,7 @@ class Launcher(
         // viewer is told the address, to open on a phone or a computer.
         if (packageName == KnownPackages.STREMIO) {
             val page = Intent(Intent.ACTION_VIEW, Links.STREMIO_PAGE.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
-            return if (start(page)) LaunchResult.OpenedPageInstead(label) else LaunchResult.PageElsewhere(label, Links.STREMIO_PAGE.removePrefix("https://"))
+            return if (hasBrowserFor(page) && start(page)) LaunchResult.OpenedPageInstead(label) else LaunchResult.PageElsewhere(label, Links.STREMIO_PAGE.removePrefix("https://"))
         }
         val market = Intent(Intent.ACTION_VIEW, Links.playStoreMarket(packageName).toUri())
         val web = Intent(Intent.ACTION_VIEW, Links.playStoreWeb(packageName).toUri())
@@ -159,6 +159,15 @@ class Launcher(
 
     fun openSystemSettings(label: String): LaunchResult =
         if (start(Intent(Settings.ACTION_SETTINGS))) LaunchResult.Opened else LaunchResult.Failed(label)
+
+    /**
+     * Whether a real browser would take [page]. A TV without one still answers the link with a stand-in that opens
+     * nothing (seen on the owner's TV, 28 Nov 2026: "opening its download page", and no page), so starting it proves nothing.
+     */
+    private fun hasBrowserFor(page: Intent): Boolean {
+        val taker = context.packageManager.resolveActivity(page, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo ?: return false
+        return !Links.isBrowserStub(taker.packageName)
+    }
 
     private fun start(intent: Intent): Boolean = try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

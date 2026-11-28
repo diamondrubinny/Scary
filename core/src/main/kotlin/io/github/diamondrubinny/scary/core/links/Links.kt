@@ -61,6 +61,12 @@ object Links {
         return "stremio:///detail/series/${match.groupValues[1]}/$videoId"
     }
 
+    /**
+     * Whether [packageName] only stands in for a browser: Android TV ships "framework package stubs" that take a web
+     * link and show nothing but a short "no app can do this" note. Opening a page with one opens nothing.
+     */
+    fun isBrowserStub(packageName: String): Boolean = packageName.endsWith(".frameworkpackagestubs")
+
     /** The scheme of the owner's own app: its links are Stremio's own paths under a scheme of its own. */
     const val SCARY_WEB_SCHEME = "scaryweb"
 
