@@ -1620,9 +1620,13 @@ class ScaryUiTest {
             rule.onNode(seriesTab).performClick()
             waitFor(seriesTab and isSelected())
             val rows = rule.onNodeWithTag(HOME_ROWS_TAG)
-            rule.waitUntil(TIMEOUT_MS) { runCatching { rows.performScrollToKey("collection:${collection.id}") }.isSuccess }
-            // A series card says its years, and the film rows are gone.
-            waitFor(hasContentDescription("${series.title}, ${series.yearsLabel}", substring = true))
+            // A series card says its years, and the film rows are gone. Changing the tab puts the rows back at the top
+            // once the series are laid out, which can come after a first scroll (build 517: the row was reached, then
+            // the screen stood at the top again): the row is scrolled to until its card stays in view.
+            val card = hasContentDescription("${series.title}, ${series.yearsLabel}", substring = true)
+            waitUntilOrDescribe("${card.description} after scrolling to its row") {
+                runCatching { rows.performScrollToKey("collection:${collection.id}") }.isSuccess && rule.onAllNodes(card).fetchSemanticsNodes().isNotEmpty()
+            }
             assertTrue(runCatching { rows.performScrollToKey("moods") }.isFailure)
         }) {
             rule.onNode(moviesTab).performClick()
