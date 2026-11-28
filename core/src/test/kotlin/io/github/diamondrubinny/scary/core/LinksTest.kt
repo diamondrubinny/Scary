@@ -7,6 +7,7 @@ package io.github.diamondrubinny.scary.core
 import io.github.diamondrubinny.scary.core.links.KnownPackages
 import io.github.diamondrubinny.scary.core.links.Links
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -66,5 +67,13 @@ class LinksTest {
         assertEquals("https://example.org/x", Links.forApp("https://example.org/x", KnownPackages.SCARY_WEB))
         // The owner's app is tried first.
         assertEquals(listOf(KnownPackages.SCARY_WEB, KnownPackages.STREMIO), KnownPackages.WATCH_APPS)
+    }
+
+    @Test
+    fun `a TV's stand-in for a browser is not a browser`() {
+        assertTrue(Links.isBrowserStub("com.android.tv.frameworkpackagestubs"))
+        assertTrue(Links.isBrowserStub("com.google.android.tv.frameworkpackagestubs"))
+        assertFalse(Links.isBrowserStub("com.android.chrome"))
+        assertFalse(Links.isBrowserStub("android"))
     }
 }
