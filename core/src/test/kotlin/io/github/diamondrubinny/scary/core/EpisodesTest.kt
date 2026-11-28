@@ -116,4 +116,38 @@ class EpisodesTest {
     fun `names sort as a person would sort them`() {
         assertEquals(listOf("Part 1", "part 2", "Part 10"), listOf("Part 10", "part 2", "Part 1").sortedWith(Episodes.NATURAL))
     }
+
+    @Test
+    fun `the player lists a series' episodes in order with the playing one in place`() {
+        val playing = Episodes.Item("t:A:2", "Show.S01E02.1080p.mkv")
+        val files = listOf(
+            Episodes.Item("t:A:0", "Show.S01E10.1080p.mkv"),
+            playing,
+            Episodes.Item("t:A:1", "Show.S01E01.1080p.mkv"),
+            Episodes.Item("t:B:0", "show s02e01 720p.mkv"),
+            // The same episode again in another torrent: listed once, as the copy that is playing.
+            Episodes.Item("t:C:0", "Show.S01E02.720p.mkv"),
+            // Another series and a film are not this series' episodes.
+            Episodes.Item("t:D:0", "Other.Show.S01E03.mkv"),
+            Episodes.Item("d:9", "A Film 1999.mkv"),
+        )
+        assertEquals(listOf("t:A:1", "t:A:2", "t:A:0", "t:B:0"), Episodes.siblings(playing, files).map { it.key })
+    }
+
+    @Test
+    fun `an episode that is there twice is offered from the playing torrent`() {
+        val playing = Episodes.Item("t:A:0", "Show.S01E01.mkv")
+        val files = listOf(playing, Episodes.Item("t:B:0", "Show.S01E02.720p.mkv"), Episodes.Item("t:A:1", "Show.S01E02.1080p.mkv"))
+        assertEquals(listOf("t:A:0", "t:A:1"), Episodes.siblings(playing, files).map { it.key })
+    }
+
+    @Test
+    fun `a film in parts lists its parts and a film alone lists nothing`() {
+        val part = Episodes.Item("t:A:1", "Film Part 10.mkv")
+        val files = listOf(part, Episodes.Item("t:A:0", "Film Part 2.mkv"), Episodes.Item("d:1", "Another Film.mkv"))
+        assertEquals(listOf("t:A:0", "t:A:1"), Episodes.siblings(part, files).map { it.key })
+        assertEquals(emptyList<Episodes.Item>(), Episodes.siblings(Episodes.Item("d:1", "Another Film.mkv"), files))
+        // A lone episode has nothing to choose from either.
+        assertEquals(emptyList<Episodes.Item>(), Episodes.siblings(Episodes.Item("d:2", "Show.S01E01.mkv"), files))
+    }
 }

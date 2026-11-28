@@ -527,6 +527,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                                 onBookmark = viewModel::addBookmark,
                                 onRemoveBookmark = viewModel::removeBookmark,
                                 onPlayNext = viewModel::playNext,
+                                onPlayEpisode = viewModel::playEpisode,
                             )
                         },
                         settings = viewModel.playerSettings,

@@ -123,6 +123,7 @@ import io.github.diamondrubinny.scary.data.WatchStore
 import io.github.diamondrubinny.scary.system.SleepTimer
 import io.github.diamondrubinny.scary.ui.components.FocusSurface
 import io.github.diamondrubinny.scary.ui.components.ScaryButton
+import io.github.diamondrubinny.scary.ui.home.PlayerEpisode
 import io.github.diamondrubinny.scary.ui.home.PlayerSession
 import io.github.diamondrubinny.scary.ui.theme.ScaryColors
 import io.github.diamondrubinny.scary.ui.theme.ScaryType
@@ -141,6 +142,9 @@ const val PLAYER_SEEKBAR_TAG = "playerSeekBar"
 const val PLAYER_SPEED_TAG = "playerSpeed"
 const val PLAYER_TOAST_TAG = "playerToast"
 const val PLAYER_NO_SOUND_TAG = "playerNoSound"
+const val PLAYER_EPISODES_TAG = "playerEpisodes"
+const val PLAYER_EPISODE_LIST_TAG = "playerEpisodeList"
+fun episodeTag(key: String) = "episode:$key"
 
 class PlayerActions(
     /** Where the film is (and how long it is): saved now and then, and when the player closes. */
@@ -151,6 +155,8 @@ class PlayerActions(
     val onRemoveBookmark: (positionMs: Long) -> Unit,
     /** The next file in the same torrent. */
     val onPlayNext: () -> Unit,
+    /** An episode chosen in the "Episodes" list, by its key. */
+    val onPlayEpisode: (key: String) -> Unit = {},
 )
 
 /**
@@ -230,6 +236,8 @@ fun PlayerScreen(
     var picture by remember { mutableIntStateOf(settings?.pictureMode ?: PICTURE_FIT) }
     var nightOn by remember { mutableStateOf(settings?.nightSound == true && NightSound.supported) }
     var showBookmarks by remember { mutableStateOf(false) }
+    var showEpisodes by remember { mutableStateOf(false) }
+    val episodeFocus = remember { FocusRequester() }
     var toast by remember { mutableStateOf<String?>(null) }
     var toastId by remember { mutableIntStateOf(0) }
     // Delayed subtitles: each cue (text, or pictures) waits until the film reaches its time plus the delay.
@@ -534,7 +542,7 @@ fun PlayerScreen(
                 sinceSave = 0
                 latestActions.onProgress(position, duration)
             }
-            if (playing && !showBookmarks && !showTracks && System.currentTimeMillis() - lastInteraction > HIDE_AFTER_MS) controlsVisible = false
+            if (playing && !showBookmarks && !showTracks && !showEpisodes && System.currentTimeMillis() - lastInteraction > HIDE_AFTER_MS) controlsVisible = false
         }
     }
     // The window shows what the service has for this film as soon as it opens (when the viewer allows searching online).
@@ -572,13 +580,14 @@ fun PlayerScreen(
         delay(TOAST_MS)
         toast = null
     }
-    LaunchedEffect(controlsVisible, failed, showBookmarks, showTracks, nextCountdown >= 0) {
+    LaunchedEffect(controlsVisible, failed, showBookmarks, showTracks, showEpisodes, nextCountdown >= 0) {
         withFrameNanos { }
         runCatching {
             when {
                 nextCountdown >= 0 -> nextFocus.requestFocus()
                 showTracks -> tracksFocus.requestFocus()
                 showBookmarks -> bookmarkListFocus.requestFocus()
+                showEpisodes -> episodeFocus.requestFocus()
                 controlsVisible || failed -> playPauseFocus.requestFocus()
                 else -> rootFocus.requestFocus()
             }
@@ -595,6 +604,10 @@ fun PlayerScreen(
             }
             showBookmarks -> {
                 showBookmarks = false
+                poke()
+            }
+            showEpisodes -> {
+                showEpisodes = false
                 poke()
             }
             else -> latestActions.onClose()
@@ -634,7 +647,7 @@ fun PlayerScreen(
                     if (event.type == KeyEventType.KeyUp) back()
                     return@onPreviewKeyEvent true
                 }
-                val hidden = !controlsVisible && !showBookmarks && !showTracks && nextCountdown < 0
+                val hidden = !controlsVisible && !showBookmarks && !showTracks && !showEpisodes && nextCountdown < 0
                 if (hidden && (code == AndroidKeyEvent.KEYCODE_DPAD_CENTER || code == AndroidKeyEvent.KEYCODE_ENTER)) {
                     when (event.type) {
                         KeyEventType.KeyDown -> {
@@ -824,7 +837,23 @@ fun PlayerScreen(
                 modifier = Modifier.align(Alignment.CenterEnd).padding(32.dp),
             )
         }
-        AnimatedVisibility(visible = controlsVisible && !failed && !showBookmarks && !showTracks, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
+        if (showEpisodes) {
+            EpisodePanel(
+                episodes = session.episodes,
+                playingKey = session.key,
+                focusRequester = episodeFocus,
+                onPlay = { key ->
+                    showEpisodes = false
+                    if (key == session.key) poke() else latestActions.onPlayEpisode(key)
+                },
+                onClose = {
+                    showEpisodes = false
+                    poke()
+                },
+                modifier = Modifier.align(Alignment.CenterEnd).padding(32.dp),
+            )
+        }
+        AnimatedVisibility(visible = controlsVisible && !failed && !showBookmarks && !showTracks && !showEpisodes, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -879,6 +908,15 @@ fun PlayerScreen(
                     }
                     if (session.next != null) {
                         ScaryButton(stringResource(R.string.player_next), onClick = latestActions.onPlayNext)
+                    }
+                    if (session.episodes.size > 1) {
+                        // "Episodes" for a series; a film in parts has files, not episodes.
+                        val series = session.episodes.any { it.episode > 0 }
+                        ScaryButton(
+                            stringResource(if (series) R.string.player_episodes else R.string.player_parts),
+                            onClick = { showEpisodes = true },
+                            modifier = Modifier.testTag(PLAYER_EPISODES_TAG),
+                        )
                     }
                     ScaryButton(stringResource(R.string.player_close), onClick = latestActions.onClose)
                 }
@@ -1093,6 +1131,79 @@ private fun BookmarkPanel(
             onClick = onClose,
             focusRequester = if (bookmarks.isEmpty()) focusRequester else null,
         )
+    }
+}
+
+/**
+ * The series' episodes while one plays, as on the streaming services: each with its season and episode, its name,
+ * and how far it was watched; the one playing says so and holds the focus when the list opens. OK plays an episode.
+ */
+@Composable
+private fun EpisodePanel(
+    episodes: List<PlayerEpisode>,
+    playingKey: String,
+    focusRequester: FocusRequester,
+    onPlay: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val series = episodes.any { it.episode > 0 }
+    Column(
+        modifier
+            .widthIn(max = 520.dp)
+            .fillMaxHeight(0.86f)
+            .background(ScaryColors.Crypt.copy(alpha = 0.95f), RoundedCornerShape(4.dp))
+            .border(1.dp, ScaryColors.Candle.copy(alpha = 0.4f), RoundedCornerShape(4.dp))
+            .padding(20.dp)
+            .testTag(PLAYER_EPISODE_LIST_TAG),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        BasicText(
+            stringResource(if (series) R.string.player_episodes else R.string.player_parts),
+            style = ScaryType.Title,
+            modifier = Modifier.semantics { heading() },
+        )
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            episodes.forEach { item ->
+                val playing = item.key == playingKey
+                val number = if (item.episode > 0) stringResource(R.string.player_episode_number, item.season, item.episode) else null
+                val percent = (item.watched * 100).toInt()
+                // The state is in words too, never in color or in the bar alone.
+                val state = when {
+                    playing -> stringResource(R.string.player_episode_now)
+                    percent >= 95 -> stringResource(R.string.player_episode_done)
+                    percent > 0 -> stringResource(R.string.player_episode_watched, percent)
+                    else -> null
+                }
+                val spoken = listOfNotNull(number, item.name, state).joinToString(", ")
+                FocusSurface(
+                    onClick = { onPlay(item.key) },
+                    modifier = (if (playing) Modifier.focusRequester(focusRequester) else Modifier).fillMaxWidth().testTag(episodeTag(item.key)),
+                    shape = RoundedCornerShape(4.dp),
+                    focusedScale = 1.02f,
+                    containerColor = ScaryColors.Void,
+                    focusedContainerColor = ScaryColors.Bone,
+                    contentDescription = spoken,
+                ) { focused ->
+                    val ink = if (focused) ScaryColors.Void else ScaryColors.Bone
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            BasicText(number ?: item.name, style = ScaryType.BodyStrong.copy(color = ink, textDirection = TextDirection.Content), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            state?.let { BasicText(it, style = ScaryType.Caption.copy(color = if (focused) ScaryColors.Void else ScaryColors.Candle), maxLines = 1) }
+                        }
+                        if (number != null) {
+                            BasicText(item.name, style = ScaryType.Caption.copy(color = ink, textDirection = TextDirection.Content), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (item.watched > 0f) {
+                            Box(Modifier.fillMaxWidth().height(3.dp).background(ink.copy(alpha = 0.25f))) {
+                                Box(Modifier.fillMaxWidth(item.watched.coerceIn(0f, 1f)).fillMaxHeight().background(if (focused) ScaryColors.Void else ScaryColors.Candle))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        ScaryButton(stringResource(R.string.player_close), onClick = onClose)
     }
 }
 

@@ -377,7 +377,15 @@ class PlayerSession(
     val fetchSubtitle: suspend (io.github.diamondrubinny.scary.core.realdebrid.RealDebrid.RdSubtitle) -> java.io.File? = { null },
     /** Subtitles found online by the film's name; null when this file cannot be searched (tests, no repository). */
     val online: OnlineSubtitleSource? = null,
+    /** The series' episodes (or a film's parts) among the viewer's files, in order, this file included; empty when it stands alone. */
+    val episodes: List<PlayerEpisode> = emptyList(),
 )
+
+/**
+ * One line of the player's "Episodes" list. [season] and [episode] are 0 when the name gives none (a film's part);
+ * [watched] is how far the viewer got in it, 0 to 1.
+ */
+data class PlayerEpisode(val key: String, val name: String, val season: Int, val episode: Int, val watched: Float)
 
 /**
  * Subtitles for one played file from the online service (docs/SUBTITLE_SEARCH_PLAN.md). [search] lists what the service
@@ -447,7 +455,8 @@ data class RentOrBuyUi(val movieId: String, val state: RentOrBuyState)
 /** The short shiver screen between pressing Watch and the other app coming up. */
 data class LaunchingState(val movie: Movie, val appLabel: String)
 
-data class UserMessage(val id: Long, @StringRes val text: Int, val args: List<String> = emptyList())
+/** [qr], when given, is an address drawn beside the words as a code for a phone to scan. */
+data class UserMessage(val id: Long, @StringRes val text: Int, val args: List<String> = emptyList(), val qr: String? = null)
 
 /**
  * What SCARY asks on coming back from a bucket-list film: [finished] when the time away looks like the whole film (it

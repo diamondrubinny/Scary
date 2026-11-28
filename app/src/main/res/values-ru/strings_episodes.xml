@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary (Apache-2.0, see NOTICE). -->
+<resources>
+    <string name="player_episodes">Серии</string>
+    <string name="player_parts">Файлы</string>
+    <string name="player_episode_number">Сезон %1$d · Серия %2$d</string>
+    <string name="player_episode_now">Сейчас идёт</string>
+    <string name="player_episode_done">Просмотрено</string>
+    <string name="player_episode_watched">Просмотрено %1$d%%</string>
+    <string name="msg_qr_description">Код для камеры телефона: открывает этот адрес на телефоне.</string>
+</resources>

@@ -4,6 +4,7 @@
 
 package io.github.diamondrubinny.scary.ui.components
 
+import io.github.diamondrubinny.scary.core.brand.Donation
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.Color
@@ -333,20 +334,35 @@ fun MessageBanner(message: UserMessage?, onDismiss: (Long) -> Unit, modifier: Mo
     val text = stringResource(message.text, *message.args.toTypedArray())
     LaunchedEffect(message.id) {
         // Longer messages stay longer, so there is time to read them (WCAG 2.2.1).
-        delay((MESSAGE_DURATION_MS + text.length * MESSAGE_MS_PER_CHAR).coerceAtMost(MESSAGE_MAX_MS))
+        // A code to scan stays long enough to fetch a phone and point it at the TV.
+        delay(if (message.qr != null) MESSAGE_QR_MS else (MESSAGE_DURATION_MS + text.length * MESSAGE_MS_PER_CHAR).coerceAtMost(MESSAGE_MAX_MS))
         onDismiss(message.id)
     }
-    Box(
+    Row(
         modifier
             .padding(bottom = 28.dp)
             .background(ScaryColors.Void.copy(alpha = 0.94f), RoundedCornerShape(4.dp))
             .border(1.dp, ScaryColors.Candle, RoundedCornerShape(4.dp))
             .padding(horizontal = 22.dp, vertical = 12.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        BasicText(text, style = ScaryType.BodyStrong)
+        message.qr?.let { address ->
+            // The words beside it give the same address, so nothing depends on the code alone.
+            QrImage(
+                code = remember(address) { Donation.qr(address) },
+                size = 132.dp,
+                description = stringResource(R.string.msg_qr_description),
+                modifier = Modifier.testTag(MESSAGE_QR_TAG),
+            )
+        }
+        BasicText(text, style = ScaryType.BodyStrong, modifier = Modifier.weight(1f, fill = false))
     }
 }
+
+const val MESSAGE_QR_TAG = "messageQr"
+private const val MESSAGE_QR_MS = 45_000L
 
 private const val MILLIS_PER_MINUTE = 60_000L
 private const val MESSAGE_DURATION_MS = 4_000L
