@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary (Apache-2.0, see NOTICE). -->
+<resources>
+    <string name="player_episodes">Episódios</string>
+    <string name="player_parts">Arquivos</string>
+    <string name="player_episode_number">Temporada %1$d · Episódio %2$d</string>
+    <string name="player_episode_now">Em reprodução</string>
+    <string name="player_episode_done">Assistido</string>
+    <string name="player_episode_watched">%1$d%% assistido</string>
+    <string name="msg_qr_description">Um código para a câmera do celular: abre este endereço no celular.</string>
+</resources>

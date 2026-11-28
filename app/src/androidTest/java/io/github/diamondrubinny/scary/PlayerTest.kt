@@ -7,6 +7,7 @@ package io.github.diamondrubinny.scary
 import android.view.KeyEvent
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isSelected
 import io.github.diamondrubinny.scary.core.player.LanguagePrefs
 import io.github.diamondrubinny.scary.core.player.OnlineSubtitles
@@ -36,7 +37,11 @@ import io.github.diamondrubinny.scary.ui.home.CONTINUE_MENU_WATCHED_TAG
 import io.github.diamondrubinny.scary.ui.home.HOME_ROWS_TAG
 import io.github.diamondrubinny.scary.ui.home.HomeViewModel
 import io.github.diamondrubinny.scary.ui.home.OnlineSubtitleSource
+import io.github.diamondrubinny.scary.ui.home.PlayerEpisode
 import io.github.diamondrubinny.scary.ui.home.PlayerSession
+import io.github.diamondrubinny.scary.ui.player.PLAYER_EPISODES_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_EPISODE_LIST_TAG
+import io.github.diamondrubinny.scary.ui.player.episodeTag
 import io.github.diamondrubinny.scary.ui.player.ONLINE_SEARCH_TAG
 import io.github.diamondrubinny.scary.ui.player.ONLINE_TOGGLE_TAG
 import io.github.diamondrubinny.scary.ui.player.languageNameIn
@@ -186,6 +191,55 @@ class PlayerTest {
             waitFor(hasText(text(R.string.continue_removed)))
             val store = (rule.activity.application as ScaryApplication).container.watchStore
             assertTrue("The file's saved spot is forgotten", store.entry("d:TESTCLIP") == null)
+        } finally {
+            rule.runOnUiThread { vm.clearWatchHistory() }
+        }
+    }
+
+    /**
+     * "Episodes": a series' file offers the list of its episodes. It opens on the one playing, names each by season
+     * and episode with what was watched in words, and Back closes the list, not the film.
+     */
+    @Test
+    fun theEpisodesOfTheSeriesAreListedWhileOnePlays() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val clip = File(rule.activity.cacheDir, "test-clip.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("test-clip.mp4").use { input -> clip.outputStream().use(input::copyTo) }
+        val vm = viewModel()
+        val session = PlayerSession(
+            key = "t:EPISODES:1",
+            playable = RealDebridRepository.Playable(clip.toURI().toString(), "Show.S01E02.mkv") { null },
+            movieId = null,
+            startAtMs = 0L,
+            episodes = listOf(
+                PlayerEpisode("t:EPISODES:0", "Show.S01E01.mkv", 1, 1, 1f),
+                PlayerEpisode("t:EPISODES:1", "Show.S01E02.mkv", 1, 2, 0f),
+                PlayerEpisode("t:EPISODES:2", "Show.S01E03.mkv", 1, 3, 0.4f),
+            ),
+        )
+        try {
+            rule.runOnUiThread { vm.playForTest(session) }
+            waitFor(hasTestTag(PLAYER_TAG))
+            waitFor(hasText(text(R.string.player_pause)))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            waitFor(hasText(text(R.string.player_play)))
+            rule.onNode(hasTestTag(PLAYER_EPISODES_TAG)).performClick()
+            waitFor(hasTestTag(PLAYER_EPISODE_LIST_TAG))
+            // Every episode is there, and the one playing holds the focus.
+            rule.onNode(hasTestTag(episodeTag("t:EPISODES:0"))).assertExists()
+            rule.onNode(hasTestTag(episodeTag("t:EPISODES:2"))).assertExists()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(episodeTag("t:EPISODES:1")) and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+            // What a screen reader hears: the number, the name and the state, in words.
+            val second = rule.activity.getString(R.string.player_episode_number, 1, 2)
+            rule.onNode(hasContentDescription("$second, Show.S01E02.mkv, ${text(R.string.player_episode_now)}")).assertExists()
+            rule.onNode(hasContentDescription(text(R.string.player_episode_done), substring = true) and hasTestTag(episodeTag("t:EPISODES:0"))).assertExists()
+            rule.onNode(hasContentDescription(rule.activity.getString(R.string.player_episode_watched, 40), substring = true)).assertExists()
+            rule.waitForIdle()
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_EPISODE_LIST_TAG)).fetchSemanticsNodes().isEmpty() }
+            rule.onNode(hasTestTag(PLAYER_TAG)).assertExists()
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
         } finally {
             rule.runOnUiThread { vm.clearWatchHistory() }
         }

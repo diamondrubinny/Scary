@@ -1811,6 +1811,9 @@ class HomeViewModel(
         _resumeChoice.value = null
     }
 
+    /** The files behind the playing session's "Episodes" list; their links never leave this class. */
+    private var episodeFiles: List<RealDebrid.RdFile> = emptyList()
+
     private fun play(file: RealDebrid.RdFile, movieId: String?, startAtMs: Long) {
         val repository = debrid ?: return
         viewModelScope.launch {
@@ -1825,13 +1828,22 @@ class HomeViewModel(
             watchStore?.update { WatchHistory.progress(it, file.key, file.name, movieId, startAtMs, old?.durationMs ?: 0L, System.currentTimeMillis()) }
             // The next episode by its number (core Episodes), in this torrent or in another one of the same series,
             // in either account; for a film in parts, the next part.
-            val next = (repository.files() as? RealDebridRepository.Files.Ready)?.files?.let { files ->
-                Episodes.next(Episodes.Item(file.key, file.name), files.map { Episodes.Item(it.key, it.name) })?.let { item -> files.firstOrNull { it.key == item.key } }
+            val all = (repository.files() as? RealDebridRepository.Files.Ready)?.files.orEmpty()
+            val items = all.map { Episodes.Item(it.key, it.name) }
+            val playing = Episodes.Item(file.key, file.name)
+            val next = Episodes.next(playing, items)?.let { item -> all.firstOrNull { it.key == item.key } }
+            // The player's "Episodes" list: the same series' episodes, in order, with how far each was watched.
+            episodeFiles = Episodes.siblings(playing, items).mapNotNull { item -> if (item.key == file.key) file else all.firstOrNull { it.key == item.key } }
+            val episodes = episodeFiles.map { other ->
+                val number = Episodes.numberOf(other.name)
+                val seen = watchStore?.entry(other.key)
+                val watched = if (seen != null && seen.durationMs > 0) (seen.positionMs.toFloat() / seen.durationMs).coerceIn(0f, 1f) else 0f
+                PlayerEpisode(other.key, other.name, number?.season ?: 0, number?.episode ?: 0, watched)
             }
             // The film SCARY knows this file for (its IMDb id is exact); else the file's name is read when subtitles are searched.
             val film = movieId?.let(::movieById)
             val online = subtitleRepository?.source(file.name, film?.imdbId?.takeIf { it.isNotBlank() }, film?.isSeries ?: false)
-            val session = PlayerSession(file.key, playable, movieId, startAtMs, next, file.subtitles, repository::subtitleFile, online)
+            val session = PlayerSession(file.key, playable, movieId, startAtMs, next, file.subtitles, repository::subtitleFile, online, episodes)
             val replacing = _player.value != null
             _player.value = session
             if (!replacing) push(Screen.Player)
@@ -1874,7 +1886,21 @@ class HomeViewModel(
         play(next, rdFileFilms.value[next.key]?.id ?: session.movieId, watchStore?.entry(next.key)?.positionMs ?: 0L)
     }
 
+    /**
+     * An episode chosen in the player's "Episodes" list: from where the viewer stopped in it, or from its start when
+     * it was watched to the end.
+     */
+    fun playEpisode(key: String) {
+        val session = _player.value ?: return
+        if (key == session.key) return
+        val file = episodeFiles.firstOrNull { it.key == key } ?: return
+        val seen = watchStore?.entry(key)
+        val finished = seen != null && seen.durationMs > 0 && seen.positionMs >= seen.durationMs * WatchHistory.FINISHED_FRACTION
+        play(file, rdFileFilms.value[key]?.id ?: session.movieId, if (finished) 0L else seen?.positionMs ?: 0L)
+    }
+
     fun onPlayerClosed() {
+        episodeFiles = emptyList()
         _player.value = null
         markedWatched.clear()
     }
@@ -3090,7 +3116,7 @@ class HomeViewModel(
             is LaunchResult.OpenedAppOnly -> show(R.string.msg_app_only, result.appLabel, result.movieTitle)
             is LaunchResult.OpenedStoreInstead -> show(R.string.msg_not_installed_store, result.appLabel)
             is LaunchResult.OpenedPageInstead -> show(R.string.msg_not_installed_page, result.appLabel)
-            is LaunchResult.PageElsewhere -> show(R.string.msg_not_installed_elsewhere, result.appLabel, result.address)
+            is LaunchResult.PageElsewhere -> _message.value = UserMessage(++nextMessageId, R.string.msg_not_installed_elsewhere, listOf(result.appLabel, result.address), qr = "https://" + result.address)
             is LaunchResult.Failed -> show(R.string.msg_open_failed, result.targetLabel)
         }
     }

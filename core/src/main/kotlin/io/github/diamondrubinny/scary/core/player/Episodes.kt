@@ -91,6 +91,30 @@ object Episodes {
     }
 
     /**
+     * The list the player offers while [current] plays: every episode of its series among [files], in order, with
+     * [current] in its place. An episode that is there twice (two qualities) is listed once: [current] itself, else
+     * the copy in [current]'s torrent, else the first by name. For a file that gives no episode, the files of its own
+     * torrent that give none either, by name (a film in parts). Empty when there is nothing else to choose.
+     */
+    fun siblings(current: Item, files: Collection<Item>): List<Item> {
+        val all = if (files.any { it.key == current.key }) files else files + current
+        val torrent = torrentOf(current.key)
+        val number = numberOf(current.name)
+        val listed = if (number == null) {
+            all.filter { torrentOf(it.key) == torrent && numberOf(it.name) == null }.sortedWith(compareBy(NATURAL) { it.name })
+        } else {
+            all.filter { it.key == current.key || (numberOf(it.name) != null && sameSeries(current, it)) }
+                .groupBy { numberOf(it.name)!! }
+                .toSortedMap()
+                .values
+                .map { copies ->
+                    copies.minWithOrNull(compareBy<Item> { it.key != current.key }.thenBy { torrentOf(it.key) != torrent }.thenBy(NATURAL) { it.name })!!
+                }
+        }
+        return if (listed.size < 2) emptyList() else listed
+    }
+
+    /**
      * [files] for a list: a series' episodes together and in order, wherever its first file stood, and everything
      * else where it was. Files of one torrent that give no episode keep their torrent together, by name.
      */

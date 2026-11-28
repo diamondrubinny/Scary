@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary (Apache-2.0, see NOTICE). -->
+<resources>
+    <string name="player_episodes">الحلقات</string>
+    <string name="player_parts">الملفات</string>
+    <string name="player_episode_number">الموسم %1$d · الحلقة %2$d</string>
+    <string name="player_episode_now">يُعرض الآن</string>
+    <string name="player_episode_done">تمت المشاهدة</string>
+    <string name="player_episode_watched">تمت مشاهدة %1$d%%</string>
+    <string name="msg_qr_description">رمز لكاميرا الهاتف: يفتح هذا العنوان على الهاتف.</string>
+</resources>
