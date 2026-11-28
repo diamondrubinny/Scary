@@ -3089,6 +3089,8 @@ class HomeViewModel(
             LaunchResult.Opened -> Unit
             is LaunchResult.OpenedAppOnly -> show(R.string.msg_app_only, result.appLabel, result.movieTitle)
             is LaunchResult.OpenedStoreInstead -> show(R.string.msg_not_installed_store, result.appLabel)
+            is LaunchResult.OpenedPageInstead -> show(R.string.msg_not_installed_page, result.appLabel)
+            is LaunchResult.PageElsewhere -> show(R.string.msg_not_installed_elsewhere, result.appLabel, result.address)
             is LaunchResult.Failed -> show(R.string.msg_open_failed, result.targetLabel)
         }
     }

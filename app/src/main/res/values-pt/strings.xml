@@ -36,6 +36,8 @@
     <string name="system_settings_description">Abrir as configurações do sistema</string>
     <string name="install_app">Instalar %1$s</string>
     <string name="msg_not_installed_store">%1$s não está instalado. Abrindo o Google Play.</string>
+    <string name="msg_not_installed_page">%1$s não está instalado. Abrindo a página de download.</string>
+    <string name="msg_not_installed_elsewhere">%1$s não está instalado. Em um celular ou computador, abra: %2$s</string>
     <string name="msg_open_failed">Não foi possível abrir %1$s.</string>
     <string name="msg_catalog_error">Não foi possível carregar a biblioteca de filmes. Reinstale o app para corrigir.</string>
     <string name="loading">Carregando…</string>

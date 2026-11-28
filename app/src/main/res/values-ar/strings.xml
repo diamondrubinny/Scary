@@ -37,6 +37,8 @@
     <string name="system_settings_description">فتح إعدادات النظام</string>
     <string name="install_app">تثبيت %1$s</string>
     <string name="msg_not_installed_store">‏%1$s غير مثبّت. جارٍ فتح Google Play.</string>
+    <string name="msg_not_installed_page">‏%1$s غير مثبّت. جارٍ فتح صفحة التنزيل.</string>
+    <string name="msg_not_installed_elsewhere">‏%1$s غير مثبّت. على هاتف أو حاسوب، افتح: %2$s</string>
     <string name="msg_open_failed">تعذّر فتح %1$s.</string>
     <string name="msg_catalog_error">تعذّر تحميل مكتبة الأفلام. أعد تثبيت التطبيق لإصلاح ذلك.</string>
     <string name="loading">جارٍ التحميل…</string>
