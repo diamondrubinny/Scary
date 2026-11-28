@@ -915,7 +915,7 @@ class HomeViewModel(
     private fun appTiles(apps: List<InstalledApp>, prefs: LauncherPrefs, tvInputList: List<TvInput>): List<AppTile> {
         val installed = AppOrdering.order(apps, InstalledApp::packageName, InstalledApp::label, prefs.pinned, prefs.hidden)
             .map { AppTile.Installed(it) }
-        val stremioInstalled = apps.any { it.packageName == KnownPackages.STREMIO }
+        val stremioInstalled = apps.any { it.packageName in KnownPackages.WATCH_APPS }
         val suggestions = if (stremioInstalled) {
             emptyList()
         } else {

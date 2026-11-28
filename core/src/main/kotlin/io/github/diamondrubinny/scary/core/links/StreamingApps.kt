@@ -44,7 +44,7 @@ object StreamingApps {
     )
 
     /** Apps that are never offered here: SCARY itself, Stremio (it has its own button) and the store. */
-    private val EXCLUDED = setOf(KnownPackages.STREMIO, KnownPackages.PLAY_STORE, "io.github.diamondrubinny.scary")
+    private val EXCLUDED = setOf(KnownPackages.STREMIO, KnownPackages.SCARY_WEB, KnownPackages.PLAY_STORE, "io.github.diamondrubinny.scary")
 
     /** Children's versions ("YouTube Kids") are not where anyone looks for horror. */
     private val excludedWord = wholeWord("kids")
