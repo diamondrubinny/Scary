@@ -897,7 +897,9 @@ class ScaryUiTest {
                 backToHome()
                 // Films like it get a row of their own on the home screen.
                 rule.waitUntil(TIMEOUT_MS) { runCatching { rows.performScrollToKey("because") }.isSuccess }
-                waitFor(hasText(rule.activity.getString(R.string.row_because_loved, movie.title)))
+                // The row is named after the film in the viewer's language, as the film's own page is.
+                val language = Language.fromCode(rule.activity.resources.configuration.locales[0].language)
+                waitFor(hasText(rule.activity.getString(R.string.row_because_loved, movie.displayTitle(language))))
                 openViaSearch(movie)
                 rule.onNode(loved).performScrollTo().performClick()
                 waitFor(love)
@@ -1717,6 +1719,8 @@ class ScaryUiTest {
         runBlocking { (rule.activity.application as ScaryApplication).container.feedRepository.load() }
             ?: throw AssertionError("the app holds no film feed"),
         rule.activity.assets.open("legacy.json").bufferedReader().use { LegacyLibrary.parse(it.readText()) },
+        // The rows begin where the app turned them to for its day (core DailyRotation).
+        (rule.activity.application as ScaryApplication).container.catalogRepository.libraryDay,
     )
 
     /** Opens settings (no PIN on a fresh emulator), switches family night, and goes back home. */

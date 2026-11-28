@@ -17,6 +17,12 @@ object KnownPackages {
 }
 
 object Links {
+    /**
+     * Where Stremio is to be had when it is not on the TV: the owner's own page for it, by their decision (28 Nov
+     * 2026), in place of Google Play. A fixed address of this project's owner; nothing is added to it.
+     */
+    const val STREMIO_PAGE = "https://github.com/diamondrubinny/stremio-scary"
+
     private val imdbPattern = Regex("^tt\\d{7,8}$")
     private val packagePattern = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
 

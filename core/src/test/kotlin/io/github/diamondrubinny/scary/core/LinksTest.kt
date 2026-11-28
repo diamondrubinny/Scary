@@ -48,4 +48,9 @@ class LinksTest {
             assertTrue("rejects $it", rejected)
         }
     }
+
+    @Test
+    fun `Stremio is offered from the owner's own page`() {
+        assertEquals("https://github.com/diamondrubinny/stremio-scary", Links.STREMIO_PAGE)
+    }
 }

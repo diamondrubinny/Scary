@@ -36,6 +36,8 @@
     <string name="system_settings_description">Открыть системные настройки</string>
     <string name="install_app">Установить %1$s</string>
     <string name="msg_not_installed_store">%1$s не установлено. Открываю Google Play.</string>
+    <string name="msg_not_installed_page">%1$s не установлено. Открываю страницу загрузки.</string>
+    <string name="msg_not_installed_elsewhere">%1$s не установлено. На телефоне или компьютере откройте: %2$s</string>
     <string name="msg_open_failed">Не удалось открыть %1$s.</string>
     <string name="msg_catalog_error">Не удалось загрузить библиотеку фильмов. Переустановите приложение.</string>
     <string name="loading">Загрузка…</string>

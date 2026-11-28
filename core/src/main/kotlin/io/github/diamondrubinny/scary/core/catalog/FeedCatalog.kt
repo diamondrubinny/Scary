@@ -4,6 +4,7 @@
 
 package io.github.diamondrubinny.scary.core.catalog
 
+import io.github.diamondrubinny.scary.core.model.Movie
 import io.github.diamondrubinny.scary.core.model.Catalog
 import io.github.diamondrubinny.scary.core.model.Language
 import io.github.diamondrubinny.scary.core.model.MovieCollection
@@ -40,7 +41,11 @@ object FeedCatalog {
     /** The ids of the rows this version can show, in home-screen order. */
     val rowIds: List<String> get() = names.keys.toList()
 
-    fun catalog(feed: FilmFeed.Result, legacy: LegacyLibrary = LegacyLibrary.EMPTY): Catalog {
+    /**
+     * The library made of [feed]. With a [day] (days since 1970 in the viewer's time), each row begins where that day
+     * turns it to (core DailyRotation); without one, the rows are as the feed gives them.
+     */
+    fun catalog(feed: FilmFeed.Result, legacy: LegacyLibrary = LegacyLibrary.EMPTY, day: Long? = null): Catalog {
         // A film with a fear level is one somebody watched and rated by hand: it is "curated", which is what tonight's
         // pick, the moods, family night and the time planner choose from. No other film of the feed is.
         val movies = feed.movies.map { movie -> legacy.fear(movie.imdbId)?.let { movie.copy(fear = it, curated = true) } ?: movie }
@@ -50,11 +55,33 @@ object FeedCatalog {
                     id = row.id,
                     titleHe = name.he,
                     titleEn = name.en,
-                    movieIds = row.movieIds,
+                    movieIds = if (day == null) row.movieIds else DailyRotation.turned(row.movieIds, row.id, day),
                     titles = mapOf(Language.PT.code to name.pt, Language.RU.code to name.ru, Language.AR.code to name.ar),
                 )
             }
         }
         return Catalog(version = FilmFeed.SUPPORTED_VERSION, movies = movies, collections = collections)
     }
+
+    /**
+     * [shown], a film as an online row brought it (Cinemeta, TMDB), with what the feed knows of the same film ([own]):
+     * its names in the viewer's languages, its subgenres, its fear level and that it is one of the library's own.
+     * An online row carries none of these, and a film that reached the screen through one would otherwise show its
+     * English name alone and stay out of the moods, the decades and tonight's pick. What the online row gave
+     * (artwork, cast, a translation of its own) is kept.
+     */
+    fun withOwnFields(shown: Movie, own: Movie): Movie = shown.copy(
+        titleHe = shown.titleHe.ifBlank { own.titleHe },
+        titles = own.titles + shown.titles.filterValues(String::isNotBlank),
+        subgenres = shown.subgenres.ifEmpty { own.subgenres },
+        fear = shown.fear ?: own.fear,
+        curated = shown.curated || own.curated,
+        tags = shown.tags.ifEmpty { own.tags },
+        director = shown.director.ifBlank { own.director },
+        runtimeMin = shown.runtimeMin.takeIf { it > 0 } ?: own.runtimeMin,
+        synopsisHe = shown.synopsisHe.ifBlank { own.synopsisHe },
+        synopsisEn = shown.synopsisEn.ifBlank { own.synopsisEn },
+        synopses = own.synopses + shown.synopses.filterValues(String::isNotBlank),
+        imdbRating = shown.imdbRating ?: own.imdbRating,
+    )
 }

@@ -24,6 +24,10 @@ import io.github.diamondrubinny.scary.data.TvInput
 sealed interface LaunchResult {
     data object Opened : LaunchResult
     data class OpenedStoreInstead(val appLabel: String) : LaunchResult
+    /** The app is not installed and its own page was opened in a browser. */
+    data class OpenedPageInstead(val appLabel: String) : LaunchResult
+    /** The app is not installed and this TV has no browser for its page: the viewer is told the [address] to open elsewhere. */
+    data class PageElsewhere(val appLabel: String, val address: String) : LaunchResult
     /** The app opened, but not on the movie: the viewer searches there for [movieTitle]. */
     data class OpenedAppOnly(val movieTitle: String, val appLabel: String = Launcher.STREMIO_LABEL) : LaunchResult
     data class Failed(val targetLabel: String) : LaunchResult
@@ -136,6 +140,12 @@ class Launcher(
     }
 
     fun openStoreFor(packageName: String, label: String): LaunchResult {
+        // Stremio is offered from the owner's own page, not from Google Play. A TV often has no browser: then the
+        // viewer is told the address, to open on a phone or a computer.
+        if (packageName == KnownPackages.STREMIO) {
+            val page = Intent(Intent.ACTION_VIEW, Links.STREMIO_PAGE.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+            return if (start(page)) LaunchResult.OpenedPageInstead(label) else LaunchResult.PageElsewhere(label, Links.STREMIO_PAGE.removePrefix("https://"))
+        }
         val market = Intent(Intent.ACTION_VIEW, Links.playStoreMarket(packageName).toUri())
         val web = Intent(Intent.ACTION_VIEW, Links.playStoreWeb(packageName).toUri())
         return if (start(market) || start(web)) LaunchResult.OpenedStoreInstead(label) else LaunchResult.Failed(label)

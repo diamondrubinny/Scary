@@ -36,6 +36,8 @@
     <string name="system_settings_description">פתיחת הגדרות המערכת</string>
     <string name="install_app">התקנת %1$s</string>
     <string name="msg_not_installed_store">%1$s לא מותקנת. פותח את חנות Play.</string>
+    <string name="msg_not_installed_page">%1$s לא מותקנת. פותח את עמוד ההורדה שלה.</string>
+    <string name="msg_not_installed_elsewhere">%1$s לא מותקנת. בטלפון או במחשב, פתחו: %2$s</string>
     <string name="msg_open_failed">לא הצלחנו לפתוח את %1$s.</string>
     <string name="msg_catalog_error">לא הצלחנו לטעון את מאגר הסרטים. התקנה מחדש של האפליקציה תפתור את זה.</string>
     <string name="loading">טוען…</string>
