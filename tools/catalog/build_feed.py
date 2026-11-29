@@ -13,7 +13,7 @@ without an app update. Run on a developer machine or in CI, never on the TV:
     ... --previous OLD.json   # the feed published before: nothing leaves quietly, and a shrunken feed is refused
 
 Where films come from:
-  * the base: well-known horror films on Wikidata (CC0) that IMDb calls horror too (build_index.py);
+  * the base: every horror film on Wikidata (CC0) that IMDb calls horror too (build_index.py);
   * new films: Cinemeta's catalogs of this year and last year. A film a few weeks old has no five Wikipedia articles
     yet, which is why the Wikidata list alone never showed anything new;
   * popular now: Cinemeta's own horror catalog, in its order.
@@ -67,6 +67,8 @@ MIN_ROW = 12
 MAX_FILMS = 12_000
 # The feed may not shrink by more than this against the one published before: a bad day at a source is not published.
 MAX_DROP = 0.05
+# Shorter than this is a short film, not a feature: left out when IMDb gives its length (0 means it does not say).
+MIN_MINUTES = 40
 ADULT = re.compile(r"(?<![^\W_])(sex|sexy|porn|porno|xxx|erotic|erotica|erotik|érotique|hentai)(?![^\W_])", re.IGNORECASE)
 
 
@@ -236,6 +238,7 @@ def gather(base, today):
         added += 1
     print(f"{len(base['films'])} films from the base, {added} more from Cinemeta's horror and new-film catalogs", file=sys.stderr)
     out = []
+    shorts = years = adult = 0
     for imdb, film in films.items():
         known_film = info.get(imdb)
         if known_film is None:
@@ -243,6 +246,19 @@ def gather(base, today):
             known_film = {}
         elif not on_shelf(known_film) and imdb not in always:
             continue
+        if imdb not in always:
+            if 0 < known_film.get("m", 0) < MIN_MINUTES:
+                shorts += 1
+                continue
+            if ADULT.search(film["t"]["en"]):
+                adult += 1
+                continue
+        # Wikidata's year is the first release date anyone entered (a festival, a re-release filed by mistake); where
+        # it is more than a year from IMDb's, IMDb's is taken.
+        theirs = known_film.get("y")
+        if theirs and 1895 <= theirs <= today.year and abs(theirs - film["y"]) > 1:
+            film["y"] = theirs
+            years += 1
         other = [g for g in (known_film.get("g") or film.get("g") or []) if g != "Horror" and GENRE.match(g)][:6]
         film.pop("g", None)
         if other:
@@ -254,6 +270,7 @@ def gather(base, today):
         if known_film.get("m"):
             film["m"] = known_film["m"]
         out.append(film)
+    print(f"Cleaning: {shorts} short films (under {MIN_MINUTES} minutes) and {adult} adult titles left out; {years} years corrected to IMDb's", file=sys.stderr)
     about = {imdb: (info.get(imdb) or {}).get("o", "") for imdb in films}
     return out, [i for i in fresh if i in films], [i for i in popular if i in films], about
 
@@ -517,6 +534,8 @@ def check(feed):
     for row in rows:
         assert MIN_ROW <= len(row["films"]) <= MAX_ROW and len(set(row["films"])) == len(row["films"]), row["id"]
         assert set(row["films"]) <= seen, row["id"]
+    named = {lang: sum(lang in f["t"] for f in films) for lang in LANGS}
+    print(f"Names: {named}; with a rating: {sum('r' in f for f in films)}; with a length: {sum('m' in f for f in films)}", file=sys.stderr)
     print(f"OK: {len(films)} films, {len(rows)} rows: " + ", ".join(f"{r['id']} {len(r['films'])}" for r in rows), file=sys.stderr)
 
 
