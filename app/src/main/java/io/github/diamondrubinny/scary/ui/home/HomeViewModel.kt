@@ -915,11 +915,11 @@ class HomeViewModel(
     private fun appTiles(apps: List<InstalledApp>, prefs: LauncherPrefs, tvInputList: List<TvInput>): List<AppTile> {
         val installed = AppOrdering.order(apps, InstalledApp::packageName, InstalledApp::label, prefs.pinned, prefs.hidden)
             .map { AppTile.Installed(it) }
-        val stremioInstalled = apps.any { it.packageName in KnownPackages.WATCH_APPS }
-        val suggestions = if (stremioInstalled) {
+        val watchAppInstalled = apps.any { it.packageName == KnownPackages.SCARY_WEB }
+        val suggestions = if (watchAppInstalled) {
             emptyList()
         } else {
-            listOf(AppTile.Suggestion(KnownPackages.STREMIO, Launcher.STREMIO_LABEL))
+            listOf(AppTile.Suggestion(KnownPackages.SCARY_WEB, Launcher.WATCH_APP_LABEL))
         }
         // A TV's own inputs come first: on a TV with screen, the HDMI devices and the antenna are where many evenings start.
         return tvInputList.map { AppTile.Input(it) } + suggestions + installed + AppTile.AllApps + AppTile.SystemSettings
@@ -2085,7 +2085,7 @@ class HomeViewModel(
         _pinDialog.value = null
         _tmdbDialog.value = null
         _trailerIntro.value = false
-        // Home lands on a clean screen. Coming back from Stremio with Home, this runs before onResumed asks its question.
+        // Home lands on a clean screen. Coming back from SCARY Web with Home, this runs before onResumed asks its question.
         _bucketPrompt.value = null
         backStack.value = listOf(Screen.Home)
         heroId.value = null
@@ -2142,7 +2142,7 @@ class HomeViewModel(
                 }
                 // A series the viewer stopped in the middle of in Stremio opens on that episode.
                 val episode = stremioLibrary.value.firstOrNull { it.imdbId == action.movie.imdbId }?.takeIf { it.offsetMs > 0 }?.videoId
-                launchWithShiver(action.movie, Launcher.STREMIO_LABEL) { launcher.openInStremio(action.movie, episode) }
+                launchWithShiver(action.movie, Launcher.WATCH_APP_LABEL) { launcher.openInWatchApp(action.movie, episode) }
             }
             is GatedAction.Trailer -> report(launcher.openTrailer(action.movie))
             is GatedAction.SearchIn -> {
@@ -2984,15 +2984,15 @@ class HomeViewModel(
         show(R.string.msg_bucket_cleared)
     }
 
-    /** Opens the first film of the list in Stremio (through the PIN when it is locked); the rest follow on return. */
+    /** Opens the first film of the list in SCARY Web (through the PIN when it is locked); the rest follow on return. */
     fun startBucket() {
         val first = latestPrefs?.bucketIds.orEmpty().firstNotNullOfOrNull(::movieById)
         if (first == null) show(R.string.msg_bucket_empty) else playFromBucket(first)
     }
 
     /**
-     * The bucket-list film being opened, until it really opens in Stremio (then it is stored as bucketPlaying). A PIN
-     * left unanswered, a cancelled shiver or a missing Stremio leave nothing behind.
+     * The bucket-list film being opened, until it really opens in SCARY Web (then it is stored as bucketPlaying). A PIN
+     * left unanswered, a cancelled shiver or a missing SCARY Web leave nothing behind.
      */
     private var bucketLaunch: String? = null
 

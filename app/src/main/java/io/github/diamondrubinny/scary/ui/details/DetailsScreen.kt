@@ -252,7 +252,7 @@ fun DetailsScreen(
                         modifier = Modifier.padding(top = 8.dp),
                     ) {
                         ScaryButton(
-                            text = stringResource(R.string.action_watch_stremio),
+                            text = stringResource(R.string.action_watch_app),
                             onClick = { onWatch(movie) },
                             primary = true,
                             focusRequester = watchFocus,

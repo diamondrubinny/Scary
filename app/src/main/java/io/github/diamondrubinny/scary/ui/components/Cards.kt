@@ -276,7 +276,7 @@ fun AppTileCard(
         onClick = onClick,
         modifier = (if (focusRequester != null) modifier.focusRequester(focusRequester) else modifier)
             // SCARY's own tiles carry text, not a banner: they are wider, so their labels are never cut off in any
-            // language ("Установить Stremio"). The setup tile, the first thing a new viewer needs, is the widest.
+            // language ("Установить SCARY Web"). The setup tile, the first thing a new viewer needs, is the widest.
             .width(
                 when (tile) {
                     is AppTile.Installed -> TILE_WIDTH

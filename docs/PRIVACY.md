@@ -87,7 +87,7 @@
 | TMDB (`api.themoviedb.org`, `image.tmdb.org`) | רק עם מפתח שהמשתמש הזין. השורות (13 שורות, שלושה עמודים כל אחת) נקראות שלוש פעמים ביום או ב"רענון הסרטים עכשיו"; התרגומים של סרטי הספרייה פעם ביום | המפתח, מזהי סרטים, שפה, IP, והמסננים הקבועים של כל שורה (ז׳אנר, טווח תאריכים כמו "החודשיים האחרונים" או עשור, מספר מצביעים ודירוג; שום דבר שהמשתמש הקליד) (בשורת "בקרוב בקולנוע" גם טווח תאריכים: מחר עד עוד חצי שנה; ולסרטים שמוצאם לא ברור, למשל סרט אמריקאי עם מפיק אירופי, גם מזהה ה־TMDB של הסרט, כדי לדעת את שפת המקור שלו) | שמות ותקצירים בשפה, שורות נוספות | המשתמש בוחר להזין מפתח | תנאי TMDB (אישי/מסחרי), קרדיט חובה מוצג |
 | שירות זיהוי הדיבור של הטלוויזיה (בדרך כלל Google) | רק כשהמשתמש לוחץ על המיקרופון בחיפוש | ההקלטה עצמה (SCARY לא ניגשת אליה), שפת הממשק | הפיכת דיבור לטקסט | פעולה יזומה; ההרשאות של השירות עצמו | מדיניות הספק, מיקום עיבוד |
 | נגן YouTube מוטמע (`www.youtube.com/iframe_api`, `www.youtube-nocookie.com`, ו־`www.youtube.com` כניסיון אחרון) | רק אחרי "לנגן טריילרים" בשאלה הראשונה; כשהפוקוס נשאר 1.5 שניות על סרט שיש לו טריילר; לא בלי רשת, לא בערב משפחתי, לא בסרט נעול, לא כש"הסרת אנימציות" פעיל | מזהה הסרטון, IP, User-Agent, Referer עם מזהה האפליקציה (נדרש בתנאי YouTube), נתוני ניגון | טריילר ליד הסרט | השאלה בפעם הראשונה (opt-in), וכיבוי בהגדרות. **דורש בדיקה משפטית** | תנאי YouTube API Services ו־Required Minimum Functionality, ‏Google Privacy Policy, ‏DPA / העברה בינלאומית |
-| Stremio / YouTube / Google Play | כשהמשתמש בוחר לצפות, טריילר או חנות | Intent עם מזהה סרט או חיפוש | העברה לאפליקציה אחרת | פעולה יזומה | המדיניות שלהם חלה מאותו רגע |
+| SCARY Web / YouTube / Google Play | כשהמשתמש בוחר לצפות, טריילר או חנות | Intent עם מזהה סרט או חיפוש | העברה לאפליקציה אחרת | פעולה יזומה | המדיניות שלהם חלה מאותו רגע |
 | IMDb (`www.imdb.com`) | רק אם המשתמש סורק את קוד ה־QR "סרקו לשיתוף הסרט" בעמוד סרט, בטלפון שלו | כלום מ־SCARY: הקישור (מזהה IMDb ציבורי) נפתח בטלפון | פרטים, ביקורות ושיתוף בטלפון | פעולה יזומה בטלפון | מדיניות הפרטיות של IMDb חלה מאותו רגע |
 | הדפדפן בטלפון של המשתמש (ברשת הביתית בלבד) | רק כשהמשתמש מפעיל "שלט בטלפון" וסורק את הקוד | הדף של השלט (מתוך האפליקציה), ותשובות לפקודות: סטטוס ותוצאות חיפוש (מזהה, שם, שנים) | שליטה מהטלפון | פעולה יזומה | אין ספק חיצוני. HTTP בתוך הרשת הביתית, עם חתימה והצפנה משלנו (לא TLS): **דורש בדיקת אבטחה מקצועית** |
 | TMDB, חשבון המשתמש (`api.themoviedb.org`, ואישור ב־`www.themoviedb.org`) | רק אם המשתמש מתחבר לחשבון שלו (בנוסף למפתח). סנכרון: בכניסה, בחזרה ל־SCARY (לכל היותר כל 15 דקות) ואחרי שינוי ב"הרשימה שלי" או ב"אהבתי" | ה־session, מזהה החשבון, קריאת רשימת הצפייה, המועדפים והסרטים המדורגים, ומזהי TMDB של סרטי אימה, מתח ותעלומה שנוספו או הוסרו | שמירה על הרשימות מתואמות | פעולה יזומה (התחברות ואישור ב־TMDB), התנתקות בכל עת. **דורש בדיקה משפטית** | תנאי TMDB לשימוש בחשבונות משתמשים, ‏DPA / העברה בינלאומית |
@@ -126,7 +126,7 @@
    - **מה YouTube ‏(Google) מקבלת כשטריילר מתנגן:** את כתובת ה־IP של הטלוויזיה, פרטי המכשיר והדפדפן ואת מזהה הטריילר, לפי מדיניות הפרטיות של Google.
    - **עוגיות ואחסון:** SCARY חוסמת עוגיות בנגן ומוחקת את האחסון שלו כשהוא נסגר.
    - **מתי לא מתנגנים:** בלי רשת או בערב משפחתי.
-9. **אפליקציות אחרות.** צפייה, טריילרים והחנות פותחים את Stremio, YouTube או Google Play, ומאותו רגע חלה מדיניות הפרטיות שלהן.
+9. **אפליקציות אחרות.** צפייה, טריילרים והחנות פותחים את SCARY Web, YouTube או Google Play, ומאותו רגע חלה מדיניות הפרטיות שלהן. כש־SCARY Web לא מותקנת, "צפייה" פותחת בדפדפן של המכשיר את כתובת ההורדה שלה ב־GitHub (או מציגה את הכתובת כשאין דפדפן); SCARY עצמה לא מורידה ולא מתקינה דבר, ו־GitHub רואה את כתובת ה־IP כמו כל אתר.
 10. **זכויותיכם.** כל המידע נמצא אצלכם ונמחק בניקוי הנתונים. לשאלות ובקשות: d@rubinny.net או github.com/diamondrubinny/Scary/issues.
 11. **שינויים.** שינוי מהותי יופיע במסמך זה עם תאריך עדכון.
 
@@ -153,7 +153,7 @@
    - **What YouTube (Google) receives when a trailer plays:** your TV's IP address, device and browser details and the trailer's ID, under Google's privacy policy.
    - **Cookies and storage:** SCARY blocks cookies in the player and deletes its storage when it closes.
    - **When none play:** offline or in family night.
-9. **Other apps.** Watching, trailers and the store open Stremio, YouTube or Google Play; their privacy policies apply from then on.
+9. **Other apps.** Watching, trailers and the store open SCARY Web, YouTube or Google Play; their privacy policies apply from then on. When SCARY Web is not installed, "Watch" opens its download address at GitHub in the device's browser (or shows the address when there is no browser); SCARY itself downloads and installs nothing, and GitHub sees the IP address as any website does.
 10. **Your rights.** All data is on your device and is erased when you clear the app's data. Questions and requests: d@rubinny.net or github.com/diamondrubinny/Scary/issues.
 11. **Changes.** Material changes will appear here with a new date.
 

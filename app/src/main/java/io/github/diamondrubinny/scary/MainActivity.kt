@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
 
         val settings = (application as ScaryApplication).container.settingsRepository
         lifecycleScope.launch {
-            // Sound only while the launcher is visible; leaving for Stremio stops it.
+            // Sound only while the launcher is visible; leaving for SCARY Web stops it.
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 // A trailer playing with sound, or a film in the internal player, has the room to itself meanwhile.
                 combine(settings.prefs.map { it.soundsEnabled }, viewModel.trailerAudible, viewModel.player) { sounds, trailer, film ->
