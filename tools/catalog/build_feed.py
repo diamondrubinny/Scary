@@ -250,7 +250,9 @@ def gather(base, today):
             if 0 < known_film.get("m", 0) < MIN_MINUTES:
                 shorts += 1
                 continue
-            if ADULT.search(film["t"]["en"]):
+            # As for a film Cinemeta adds: an adult title is no horror film. Only among the lesser-known ones, where
+            # nobody vouches for the film; a well-known one stays ("Teenage Sex and Death at Camp Miasma", 2026).
+            if film.get("p", 0) < 5 and ADULT.search(film["t"]["en"]):
                 adult += 1
                 continue
         # Wikidata's year is the first release date anyone entered (a festival, a re-release filed by mistake); where
@@ -270,7 +272,7 @@ def gather(base, today):
         if known_film.get("m"):
             film["m"] = known_film["m"]
         out.append(film)
-    print(f"Cleaning: {shorts} short films (under {MIN_MINUTES} minutes) and {adult} adult titles left out; {years} years corrected to IMDb's", file=sys.stderr)
+    print(f"Cleaning: {shorts} short films (under {MIN_MINUTES} minutes) and {adult} lesser-known adult titles left out; {years} years corrected to IMDb's", file=sys.stderr)
     about = {imdb: (info.get(imdb) or {}).get("o", "") for imdb in films}
     return out, [i for i in fresh if i in films], [i for i in popular if i in films], about
 
