@@ -602,7 +602,7 @@ private fun HeroText(
             modifier = Modifier.padding(top = 4.dp),
         ) {
             ScaryButton(
-                text = stringResource(R.string.action_watch_stremio),
+                text = stringResource(R.string.action_watch_app),
                 onClick = { actions.onWatch(movie) },
                 primary = true,
                 focusRequester = primaryFocus,
@@ -759,7 +759,7 @@ private fun HomeRowView(
                     ContinueCard(
                         item = item,
                         language = language,
-                        // The film's page: "Watch in Stremio" there picks up where the viewer stopped.
+                        // The film's page: "Watch in SCARY Web" there opens the film, a series on the episode the viewer stopped at.
                         onClick = { movie?.let(actions.onOpenDetails) },
                         onLongClick = { continueMenu = item to (row.items.size == 1) },
                         onFocused = { actions.onCardFocused(key, movie?.id) },

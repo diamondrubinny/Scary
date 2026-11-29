@@ -94,7 +94,7 @@ fun LaunchOverlay(state: LaunchingState, language: Language, modifier: Modifier 
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
-        // At the top: the bottom is where status messages appear ("Stremio is not installed…") and would cover it.
+        // At the top: the bottom is where status messages appear ("SCARY Web is not installed…") and would cover it.
         CreditLine(Modifier.align(Alignment.TopCenter).padding(top = 32.dp), short = true)
     }
 }

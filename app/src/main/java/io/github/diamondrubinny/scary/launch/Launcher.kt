@@ -29,7 +29,7 @@ sealed interface LaunchResult {
     /** The app is not installed and this TV has no browser for its page: the viewer is told the [address] to open elsewhere. */
     data class PageElsewhere(val appLabel: String, val address: String) : LaunchResult
     /** The app opened, but not on the movie: the viewer searches there for [movieTitle]. */
-    data class OpenedAppOnly(val movieTitle: String, val appLabel: String = Launcher.STREMIO_LABEL) : LaunchResult
+    data class OpenedAppOnly(val movieTitle: String, val appLabel: String = Launcher.WATCH_APP_LABEL) : LaunchResult
     data class Failed(val targetLabel: String) : LaunchResult
 }
 
@@ -46,13 +46,14 @@ class Launcher(
     }
 
     /**
-     * The film's page in Stremio. A series opens on the episode the viewer stopped at ([episodeId], Stremio's own id for
-     * it) when that is known, else on its page, where its seasons and episodes are; when Stremio does not take the
-     * episode's link, the series' page is tried before the app alone.
+     * The film's page in SCARY Web. A series opens on the episode the viewer stopped at ([episodeId], Stremio's own id
+     * for it) when that is known, else on its page, where its seasons and episodes are; when the app does not take
+     * the episode's link, the series' page is tried before the app alone. Without SCARY Web on the TV the viewer is
+     * led to its newest build ([offerWatchApp]), whatever other app is there.
      */
-    fun openInStremio(movie: Movie, episodeId: String? = null): LaunchResult {
-        // The owner's own app when it is on the TV, else Stremio's; with neither, where to get one.
-        val app = KnownPackages.WATCH_APPS.firstOrNull(apps::isInstalled) ?: return openStoreFor(KnownPackages.STREMIO, STREMIO_LABEL)
+    fun openInWatchApp(movie: Movie, episodeId: String? = null): LaunchResult {
+        val app = KnownPackages.SCARY_WEB
+        if (!apps.isInstalled(app)) return offerWatchApp(WATCH_APP_LABEL)
         val links = when {
             !movie.isSeries -> listOf(Links.stremioMovie(movie.imdbId))
             episodeId != null && episodeId.startsWith(movie.imdbId + ":") ->
@@ -62,9 +63,9 @@ class Launcher(
         for (link in links) {
             if (start(Intent(Intent.ACTION_VIEW, Links.forApp(link, app).toUri()).setPackage(app))) return LaunchResult.Opened
         }
-        return when (launchApp(app, STREMIO_LABEL)) {
+        return when (launchApp(app, WATCH_APP_LABEL)) {
             LaunchResult.Opened -> LaunchResult.OpenedAppOnly(movie.title)
-            else -> LaunchResult.Failed(STREMIO_LABEL)
+            else -> LaunchResult.Failed(WATCH_APP_LABEL)
         }
     }
 
@@ -140,13 +141,18 @@ class Launcher(
         false
     }
 
+    /**
+     * Where to get SCARY Web when it is not on the TV: the newest build its repository published, which a browser
+     * downloads. It is not in Google Play. A TV often has no browser: then the viewer is told the address, to open on
+     * a phone or a computer. SCARY itself downloads and installs nothing here.
+     */
+    private fun offerWatchApp(label: String): LaunchResult {
+        val file = Intent(Intent.ACTION_VIEW, Links.SCARY_WEB_APK.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
+        return if (hasBrowserFor(file) && start(file)) LaunchResult.OpenedPageInstead(label) else LaunchResult.PageElsewhere(label, Links.SCARY_WEB_APK.removePrefix("https://"))
+    }
+
     fun openStoreFor(packageName: String, label: String): LaunchResult {
-        // Stremio is offered from the owner's own page, not from Google Play. A TV often has no browser: then the
-        // viewer is told the address, to open on a phone or a computer.
-        if (packageName == KnownPackages.STREMIO) {
-            val page = Intent(Intent.ACTION_VIEW, Links.STREMIO_PAGE.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
-            return if (hasBrowserFor(page) && start(page)) LaunchResult.OpenedPageInstead(label) else LaunchResult.PageElsewhere(label, Links.STREMIO_PAGE.removePrefix("https://"))
-        }
+        if (packageName == KnownPackages.SCARY_WEB) return offerWatchApp(label)
         val market = Intent(Intent.ACTION_VIEW, Links.playStoreMarket(packageName).toUri())
         val web = Intent(Intent.ACTION_VIEW, Links.playStoreWeb(packageName).toUri())
         return if (start(market) || start(web)) LaunchResult.OpenedStoreInstead(label) else LaunchResult.Failed(label)
@@ -182,7 +188,8 @@ class Launcher(
 
     companion object {
         private const val TAG = "Launcher"
-        const val STREMIO_LABEL = "Stremio"
+        /** The name of the app films are watched in, as its own launcher entry gives it. A name, so not translated. */
+        const val WATCH_APP_LABEL = "SCARY Web"
         private const val GLOBAL_SEARCH = "android.search.action.GLOBAL_SEARCH"
         private const val YOUTUBE_LABEL = "YouTube"
     }

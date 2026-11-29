@@ -98,11 +98,11 @@ class PhoneLayoutTest {
         val container = (rule.activity.application as ScaryApplication).container
         val viewModel = ViewModelProvider(rule.activity, HomeViewModel.factory(container))[HomeViewModel::class.java]
         rule.runOnUiThread { viewModel.openDetails("cm_tt7784604") }
-        waitFor(hasText(text(R.string.action_watch_stremio)))
+        waitFor(hasText(text(R.string.action_watch_app)))
         assertFitsTheWidth("Movie page")
-        val watch = rule.onNode(hasText(text(R.string.action_watch_stremio)), useUnmergedTree = true).fetchSemanticsNode()
+        val watch = rule.onNode(hasText(text(R.string.action_watch_app)), useUnmergedTree = true).fetchSemanticsNode()
         assertTrue("Watch is reachable without scrolling sideways", watch.boundsInRoot.right <= rule.onRoot().fetchSemanticsNode().size.width)
-        rule.onNode(hasText(text(R.string.action_watch_stremio))).assertHeightIsAtLeast(TOUCH_TARGET)
+        rule.onNode(hasText(text(R.string.action_watch_app))).assertHeightIsAtLeast(TOUCH_TARGET)
     }
 
     @Test

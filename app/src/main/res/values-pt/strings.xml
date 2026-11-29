@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="night_pick">O filme da noite</string>
-    <string name="action_watch_stremio">Assistir no Stremio</string>
+    <string name="action_watch_app">Assistir no SCARY Web</string>
     <string name="action_trailer">Trailer</string>
     <string name="action_details">Detalhes</string>
     <string name="row_recent">Abertos recentemente</string>
@@ -91,7 +91,7 @@
     <string name="settings_system">Configurações do sistema da TV</string>
     <string name="settings_about">Sobre</string>
     <string name="settings_about_text">SCARY %1$s. Sem contas e sem rastreamento. As suas preferências ficam nesta TV. Fontes: Karantina, Assistant, Oswald, Rubik, Rubik Wet Paint, Rakkas e Cairo, sob a SIL Open Font License 1.1. Índice de filmes: Wikidata (CC0).</string>
-    <string name="settings_content_notice">O SCARY não hospeda filmes e não procura, guarda nem indica arquivos de vídeo, legais ou não. Ele mostra informações públicas sobre filmes e abre o filme em um app de streaming já instalado neste aparelho, como Stremio, Netflix ou YouTube. O que esses apps reproduzem é responsabilidade deles e sua. Se você conectar sua própria conta Real-Debrid, o SCARY reproduz os arquivos que já estão nela, e só eles: nunca procura fontes nem adiciona nada à conta. O que você guarda lá é responsabilidade sua.</string>
+    <string name="settings_content_notice">O SCARY não hospeda filmes e não procura, guarda nem indica arquivos de vídeo, legais ou não. Ele mostra informações públicas sobre filmes e abre o filme em um app de streaming já instalado neste aparelho, como SCARY Web, Netflix ou YouTube. O que esses apps reproduzem é responsabilidade deles e sua. Se você conectar sua própria conta Real-Debrid, o SCARY reproduz os arquivos que já estão nela, e só eles: nunca procura fontes nem adiciona nada à conta. O que você guarda lá é responsabilidade sua.</string>
     <string name="search_title">Buscar</string>
     <string name="search_hint">Título, diretor, ano ou tipo de terror</string>
     <string name="search_no_results">Nenhum filme encontrado para %1$s.</string>
@@ -127,7 +127,7 @@
     <string name="settings_lock_level">Bloquear a partir do nível de medo</string>
     <string name="settings_lock_level_value">%1$d ou mais</string>
     <string name="settings_change_pin">Trocar o PIN</string>
-    <string name="settings_parental_note">O bloqueio vale para filmes abertos pelo SCARY e para estas configurações. Ele não bloqueia o Stremio nem outros apps. Esqueceu o PIN? Limpar os dados do SCARY nas configurações do sistema da TV o redefine, junto com as outras preferências.</string>
+    <string name="settings_parental_note">O bloqueio vale para filmes abertos pelo SCARY e para estas configurações. Ele não bloqueia o SCARY Web nem outros apps. Esqueceu o PIN? Limpar os dados do SCARY nas configurações do sistema da TV o redefine, junto com as outras preferências.</string>
     <string name="settings_sounds">Sons de ambiente</string>
     <string name="locked_badge">Bloqueado</string>
     <string name="settings_online">Imagens e informações da internet</string>
@@ -210,7 +210,7 @@
         <item>A busca por voz usa o reconhecimento de fala da própria TV (geralmente do Google). A gravação vai para esse serviço, não para o SCARY; o SCARY recebe só o texto reconhecido.</item>
         <item>Trailers que tocam sozinhos (ligados depois que você concorda na primeira pergunta; dá para desligar nas configurações): o player é o do YouTube, no modo de privacidade aprimorada (youtube-nocookie.com, e youtube.com como última tentativa quando um trailer não toca lá). Quando um trailer toca, o YouTube (Google) recebe o endereço IP da sua TV, dados do aparelho e do navegador e o ID do trailer, conforme a política de privacidade do Google. O SCARY bloqueia cookies no player e apaga o armazenamento dele ao fechar. Nenhum trailer toca off-line ou na noite em família.</item>
         <item>Controle pelo celular, só enquanto você o liga nas configurações: a TV serve uma pequena página na sua rede doméstica, que o celular abre ao escanear um código QR. O código contém uma chave de uso único que assina e criptografa cada comando entre o celular e a TV, e a chave nunca é enviada pela rede. Os comandos vão direto do celular para a TV e não são guardados; o texto da busca e a chave do TMDB são usados depois como descrito acima. A página não carrega nada da internet. O controle desliga quando você o desconecta, após 30 minutos sem uso ou quando chegam comandos falsos. Para apertar teclas em outros apps (Stremio, Netflix…), o controle pelo celular usa o serviço de acessibilidade do SCARY, só se você o ativou; ele aperta teclas e não lê nada da tela.</item>
-        <item>Assistir, trailers e a loja abrem o Stremio, o YouTube ou o Google Play. A partir daí valem as políticas de privacidade deles.</item>
+        <item>Assistir, trailers e a loja abrem o SCARY Web, o YouTube ou o Google Play. A partir daí valem as políticas de privacidade deles.</item>
         <item>Atualizações (versão oficial; você pode desligar a verificação automática nas configurações): no máximo a cada seis horas o SCARY pede ao GitHub o arquivo de atualização do repositório oficial. Nada sobre você é enviado; o GitHub vê o endereço IP da TV. Uma atualização só é baixada quando você escolhe \"Atualizar agora\", só é instalada se for assinada com a chave do SCARY, e o Android pede sua confirmação.</item>
         <item>Pergunte ao SCARY (IA; desligado até você concordar, uma vez por serviço; pode ser desligado nas configurações): sua pergunta e informações públicas sobre os filmes que o SCARY oferece para escolher (título, ano, tipo, nível de medo) vão para o serviço de IA que você escolher: Pollinations (grátis, sem chave) ou um serviço com sua própria chave (OpenAI, Anthropic, Google Gemini, Groq, OpenRouter, Mistral, DeepSeek, Pollinations ou um endereço que você informar). O que você assistiu, suas listas e qualquer coisa que identifique você nunca são enviados; algumas palavras sobre seu gosto só se você ativar. As chaves ficam criptografadas na TV e só vão para o próprio serviço. O serviço vê o endereço IP da TV e valem os termos dele; o serviço gratuito pode guardar perguntas e respostas. A conversa não é salva.</item>
         <item>Fontes (só se você usar): um link magnet que você adiciona vai para a sua própria conta Real-Debrid (hash, nome e trackers). Se você configurar uma fonte sua, o que você busca e o IP desta TV vão somente para essa fonte: para um indexador Torznab, suas palavras de busca ou o número IMDb do filme com a chave do indexador (sem criptografia dentro da sua rede de casa quando o endereço dele é http://); para um add-on de fontes, o número IMDb do filme, com as configurações que o endereço dele contiver. O endereço e a chave ficam criptografados nesta TV. O SCARY não vem com indexador, add-on, site nem links, e não guarda buscas.</item>
@@ -387,8 +387,8 @@
     <string name="bucket_title">Bucket list</string>
     <string name="bucket_button_count">Bucket list: filmes nela: %1$d</string>
     <string name="bucket_badge">Número %1$d da bucket list</string>
-    <string name="bucket_explainer">Escolha filmes para ver um depois do outro. Começar abre o primeiro no Stremio; cada vez que você volta ao SCARY, ele pergunta se deve tocar o próximo.</string>
-    <string name="bucket_limits">O SCARY abre a página de cada filme no Stremio, onde você escolhe uma fonte e aperta Play. Ele não vê quando um filme acaba: voltar ao SCARY (Home ou Voltar) é o sinal, julgado pelo tempo fora.</string>
+    <string name="bucket_explainer">Escolha filmes para ver um depois do outro. Começar abre o primeiro no SCARY Web; cada vez que você volta ao SCARY, ele pergunta se deve tocar o próximo.</string>
+    <string name="bucket_limits">O SCARY abre a página de cada filme no SCARY Web, onde você escolhe uma fonte e aperta Play. Ele não vê quando um filme acaba: voltar ao SCARY (Home ou Voltar) é o sinal, julgado pelo tempo fora.</string>
     <string name="bucket_empty_title">A bucket list está vazia</string>
     <string name="bucket_empty_body">Escolha alguns filmes para hoje e o SCARY coloca todos na fila.</string>
     <string name="bucket_pick">Escolher filmes</string>
@@ -814,7 +814,7 @@
     <string name="stremio_signed_out_message">Conta Stremio desconectada</string>
     <string name="msg_stremio_synced">Sincronizado com sua biblioteca no Stremio</string>
     <string name="row_stremio_continue">Continuar no Stremio</string>
-    <string name="stremio_note_continue">Você parou em %1$s no Stremio: Assistir no Stremio continua dali</string>
+    <string name="stremio_note_continue">Você parou em %1$s no Stremio</string>
     <string name="stremio_note_library">Na sua biblioteca do Stremio</string>
     <string name="stremio_note_watched">Assistido no Stremio</string>
     <string name="msg_safe_mode_over">Efeitos e sons voltaram.</string>

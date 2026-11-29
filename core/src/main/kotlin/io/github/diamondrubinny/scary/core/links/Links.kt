@@ -11,13 +11,11 @@ object KnownPackages {
     const val STREMIO = "com.stremio.one"
 
     /**
-     * The owner's own app for watching (github.com/diamondrubinny/stremio-scary; its package name as its build file
-     * gives it, by the owner's word, 28 Nov 2026). "Watch in Stremio" opens it when it is on the TV.
+     * SCARY Web, the owner's own app for watching (github.com/diamondrubinny/stremio-scary; its package name as its
+     * build file gives it). "Watch in SCARY Web" opens it, and nothing else: by the owner's decision (29 Nov 2026)
+     * Stremio is no longer opened in its place, also where it is on the TV and SCARY Web is not.
      */
     const val SCARY_WEB = "io.github.diamondrubinny.scary.web"
-
-    /** The apps "Watch in Stremio" opens, the first one installed: the owner's own before Stremio's. */
-    val WATCH_APPS = listOf(SCARY_WEB, STREMIO)
     const val PLAY_STORE = "com.android.vending"
     const val YOUTUBE_TV = "com.google.android.youtube.tv"
 
@@ -27,17 +25,18 @@ object KnownPackages {
 
 object Links {
     /**
-     * Where Stremio is to be had when it is not on the TV: the owner's own page for it, by their decision (28 Nov
-     * 2026), in place of Google Play. A fixed address of this project's owner; nothing is added to it.
+     * Where SCARY Web is to be had when it is not on the TV: the newest build its repository published, as a file
+     * (by the owner's decision, 29 Nov 2026). The address never changes; GitHub answers it with the latest release's
+     * APK. A fixed address of this project's owner; nothing is added to it.
      */
-    const val STREMIO_PAGE = "https://github.com/diamondrubinny/stremio-scary"
+    const val SCARY_WEB_APK = "https://github.com/diamondrubinny/stremio-scary/releases/latest/download/scary-web.apk"
 
     private val imdbPattern = Regex("^tt\\d{7,8}$")
     private val packagePattern = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$")
 
     /**
-     * Stremio deep link to a movie's detail page. The scheme is not officially documented
-     * and must be verified on the device; callers fall back to opening the app.
+     * A movie's detail page, as Stremio's own link to it. SCARY Web takes the same path under its own scheme
+     * ([forApp]); callers fall back to opening the app.
      */
     fun stremioMovie(imdbId: String): String {
         require(imdbPattern.matches(imdbId)) { "invalid IMDb id" }
@@ -67,11 +66,11 @@ object Links {
      */
     fun isBrowserStub(packageName: String): Boolean = packageName.endsWith(".frameworkpackagestubs")
 
-    /** The scheme of the owner's own app: its links are Stremio's own paths under a scheme of its own. */
+    /** The scheme of SCARY Web: its links are Stremio's own paths under a scheme of its own. */
     const val SCARY_WEB_SCHEME = "scaryweb"
 
     /**
-     * [link] (one of the "stremio:" links above) as the app [packageName] takes it: the owner's app answers to its own
+     * [link] (one of the "stremio:" links above) as the app [packageName] takes it: SCARY Web answers to its own
      * scheme, so that it never claims Stremio's links when both are on the TV; the path is the same.
      */
     fun forApp(link: String, packageName: String): String =
