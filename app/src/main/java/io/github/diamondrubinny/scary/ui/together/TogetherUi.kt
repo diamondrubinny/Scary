@@ -54,7 +54,9 @@ import io.github.diamondrubinny.scary.ui.components.QrImage
 import io.github.diamondrubinny.scary.ui.components.ScaryButton
 import io.github.diamondrubinny.scary.ui.theme.ScaryColors
 import io.github.diamondrubinny.scary.ui.theme.ScaryType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -208,6 +210,9 @@ fun TogetherSync(player: Player, link: TogetherLink, state: TogetherRepository.S
     // What the other TV does.
     LaunchedEffect(player, link) {
         link.events.collect { event ->
+            // What the relay says arrives on its connection's thread; the player answers only on the main one
+            // (build 556's test: "Player is accessed on the wrong thread").
+            withContext(Dispatchers.Main.immediate) {
             when (event) {
                 is Event.Came -> latestSay(latestWords.came.format(event.name))
                 is Event.Left -> latestSay(latestWords.left.format(event.name))
@@ -245,6 +250,7 @@ fun TogetherSync(player: Player, link: TogetherLink, state: TogetherRepository.S
                     Together.Out.Leave -> latestSay(latestWords.left.format(event.from))
                     is Together.Out.Create, is Together.Out.Join -> Unit
                 }
+            }
             }
         }
     }
