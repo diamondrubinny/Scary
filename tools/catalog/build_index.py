@@ -12,8 +12,10 @@ feed (build_feed.py); the app itself reads only the feed. Run on a developer mac
     python3 -I tools/catalog/build_index.py --keep-from OLD.json   # put back films an older copy held (see keep_known)
     python3 -I tools/catalog/build_index.py --with-curated --out BASE.json   # every film, for build_feed.py
 
-"Well-known" means at least MIN_SITELINKS Wikipedias have an article on it; IMDb (through Cinemeta) must call it
-horror too, which drops the films Wikidata mislabels.
+Every horror film Wikidata holds is taken, however few Wikipedias have an article on it (MIN_SITELINKS is 0 since
+29 Nov 2026; it was 5): the lesser-known ones are found by search and on a director's page, while the home rows go on
+asking for well-known films (build_feed.py known_enough). IMDb (through Cinemeta) must call a film horror too, which
+drops the films Wikidata mislabels. Each name is cleaned (clean_titles), and the run ends with what was left out and why.
 For each film: its IMDb id, its title in SCARY's five languages where Wikidata has one, its year, its director, and
 the subgenres SCARY has rows for. No fear level and no synopsis: those are never made up (the app loads the synopsis
 and poster from Cinemeta when the film is opened, as for its other online rows). Films already in the hand-picked
@@ -41,7 +43,7 @@ ENDPOINT = "https://query.wikidata.org/sparql"
 CINEMETA = "https://v3-cinemeta.strem.io/meta/movie/{}.json"
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".cache", "cinemeta-info.json")
 USER_AGENT = "SCARY-catalog-builder/1.0 (https://github.com/diamondrubinny/Scary)"
-MIN_SITELINKS = 5
+MIN_SITELINKS = 0
 LANGS = ["en", "he", "ru", "pt", "ar"]
 IMDB = re.compile(r"^tt\d{7,8}$")
 MAX_TITLE = 120
@@ -141,11 +143,39 @@ def clean(text, limit):
 DISAMBIGUATION = re.compile(r"\s*\((?:[^()]*\b(?:film|movie|סרט|фильм|filme|فيلم)\b[^()]*|\d{4})\)$", re.IGNORECASE)
 
 
+# A label that is no name: Wikidata's own id ("Q12345"), an IMDb id, or nothing but punctuation.
+NOT_A_NAME = re.compile(r"^(?:Q\d+|tt\d+|[\W_]+)$")
+
+
 def title_of(text):
     title = clean(text, MAX_TITLE)
     if title:
         title = DISAMBIGUATION.sub("", title).strip() or None
+    if title and NOT_A_NAME.match(title):
+        return None
     return title
+
+
+# The letters each of SCARY's other languages is written in.
+SCRIPTS = {"he": re.compile(r"[\u0590-\u05FF]"), "ar": re.compile(r"[\u0600-\u06FF\u0750-\u077F]"), "ru": re.compile(r"[\u0400-\u04FF]")}
+LATIN = re.compile(r"[A-Za-z]")
+
+
+def clean_titles(titles):
+    """
+    The names worth keeping of one film. Wikidata often files the English name again under Hebrew, Arabic or Russian;
+    such a name, in Latin letters with none of the language's own, is not that language's name, and the app shows the
+    English one in its place anyway. A name of digits alone ("1408") is kept. A name that only repeats the English
+    one in Portuguese is kept: there it is the film's name. Returns the kept names and how many were dropped.
+    """
+    kept, dropped = {}, 0
+    for lang, title in titles.items():
+        script = SCRIPTS.get(lang)
+        if script and LATIN.search(title) and not script.search(title):
+            dropped += 1
+            continue
+        kept[lang] = title
+    return kept, dropped
 
 
 def chunks(items, size):
@@ -170,7 +200,7 @@ def fetch():
         key = qid(row["f"]["value"])
         # A film with two IMDb ids (a re-release) keeps the first; the most-linked one wins duplicates below.
         films.setdefault(key, {"imdb": imdb, "p": int(row["s"]["value"]), "y": year, "t": {}, "d": None, "s": set()})
-    print(f"{len(films)} films with at least {MIN_SITELINKS} Wikipedias", file=sys.stderr)
+    print(f"{len(films)} horror films on Wikidata with an IMDb id (at least {MIN_SITELINKS} Wikipedias)", file=sys.stderr)
     return describe(films)
 
 
@@ -292,12 +322,28 @@ def build(films):
     skip = EXCLUDED if "--with-curated" in sys.argv else curated_ids() | EXCLUDED
     this_year = datetime.date.today().year
     by_imdb = {}
+    # What is left out before IMDb is asked, counted for the run's report.
+    left = {"no English name": 0, "no year or an impossible one": 0, "a second Wikidata entry of the same film": 0, "excluded by hand": 0}
+    renamed = 0
     for film in films.values():
-        if film["imdb"] in skip or "en" not in film["t"] or not film["y"] or not 1895 <= film["y"] <= this_year:
+        film["t"], dropped = clean_titles(film["t"])
+        renamed += dropped
+        if film["imdb"] in skip:
+            left["excluded by hand"] += 1
+            continue
+        if "en" not in film["t"]:
+            left["no English name"] += 1
+            continue
+        if not film["y"] or not 1895 <= film["y"] <= this_year:
+            left["no year or an impossible one"] += 1
             continue
         current = by_imdb.get(film["imdb"])
+        if current is not None:
+            left["a second Wikidata entry of the same film"] += 1
         if current is None or film["p"] > current["p"]:
             by_imdb[film["imdb"]] = film
+    print("Cleaning: " + ", ".join(f"{count} left out for {why}" for why, count in left.items()), file=sys.stderr)
+    print(f"Cleaning: {renamed} names in Latin letters filed under Hebrew, Arabic or Russian were dropped", file=sys.stderr)
     info = cinemeta_info(sorted(by_imdb))
     genres = {i: v["g"] for i, v in info.items()}
     unknown = [i for i in by_imdb if i not in genres]
