@@ -214,7 +214,7 @@ internal fun pullText(pull: RdPullState): String = when (pull) {
             PullError.LIMIT -> R.string.rd_torrent_error_limit
             PullError.NO_FILE -> R.string.rd_torrent_error_no_file
         },
-    ) + (pull.detail?.let { "\n" + stringResource(R.string.debrid_answer, it) }.orEmpty())
+    ) + (pull.detail?.let { "\n" + stringResource(if (pull.reason == PullError.NO_FILE) R.string.source_file_why else R.string.debrid_answer, it) }.orEmpty())
 }
 
 @Composable
