@@ -48,7 +48,8 @@ YEAR = "https://cinemeta-catalogs.strem.io/year/catalog/movie/year/genre={}{}.js
 THRILLERS = "https://v3-cinemeta.strem.io/catalog/movie/top/genre=Thriller{}.json"
 SERIES = "https://v3-cinemeta.strem.io/catalog/series/top/genre=Horror{}.json"
 THRILLER_PAGES = 30
-SERIES_PAGES = 8
+# Cinemeta's horror series catalog ends near 440 (checked 30 Nov 2026): all of it, for the series tab's rows.
+SERIES_PAGES = 10
 PAGE = 50
 YEAR_PAGES = 40  # A year's mixed catalog: 2,000 films, of which a few dozen are horror.
 # Cinemeta's own horror catalog, most popular first: all of it (it ends near 1,750 films) joins the feed, since
@@ -292,8 +293,13 @@ def thriller_ok(info, today):
 
 
 def series_ok(info, today):
-    # A series so new that nobody rated it yet is let in; an older one needs a fair rating.
-    return on_shelf(info) and ((info.get("r") or 0) >= 6.5 or (not info.get("r") and (info.get("y") or 0) >= today.year - 1))
+    # A series so new that nobody rated it yet is let in; an older one needs a fair rating (6.0: the series tab's
+    # category rows need more than the must-see row's handful, which keeps asking for 6.5).
+    return on_shelf(info) and ((info.get("r") or 0) >= 6.0 or (not info.get("r") and (info.get("y") or 0) >= today.year - 1))
+
+
+# What each series is about, for the series rows' word rules only: never written to the feed.
+SERIES_ABOUT = {}
 
 
 def extras(today, taken):
@@ -319,7 +325,11 @@ def extras(today, taken):
             span = re.match(r"^\d{4}\s*[–-]\s*(\d{4})?", str(meta.get("releaseInfo") or "")) if kind == "series" else None
             taken.add(imdb)
             picked.append((kind, imdb, info, span))
-            rows[kind].append(imdb)
+            # The must-see row keeps its bar; the category rows (build_rows) take the rest too.
+            if kind != "series" or (info.get("r") or 0) >= 6.5 or not info.get("r"):
+                rows[kind].append(imdb)
+            if kind == "series":
+                SERIES_ABOUT[imdb] = info.get("o", "")
     described = {film["imdb"]: film for film in INDEX.by_imdb([imdb for _, imdb, _, _ in picked]).values()}
     films = []
     for kind, imdb, info, span in picked:
@@ -459,6 +469,26 @@ SUBGENRE_ROWS = [
 ]
 
 
+# The series tab's category rows, in the order the tab shows them. The ids of the first two are the app's own series
+# categories (core Categories), so the app can go on filling them from Cinemeta. None shares an id with the app's
+# online series rows (CinemetaRepository: series_mystery, series_scifi, series_new…), which stay as they are.
+NOT_A_STORY = {"Reality-TV", "Game-Show", "Talk-Show", "Short", "Biography", "History", "Music", "News"}
+NOT_A_STORY_WORDS = words("host(?:s|ed by)?\\b", "web series", "youtube", "podcast", "reality", "documentary", "docu", "true stor",
+                          "real-life", "real life", "investigat\\w* (?:real|actual)", "re-?enact", "comedians?\\b", "sketch")
+SERIES_ROWS = [
+    ("series_ghosts", lambda f, text, today: bool(words(*SUPERNATURAL, *HAUNTED).search(text))),
+    ("series_monsters", lambda f, text, today: bool(words(*ZOMBIES, *VAMPIRES, *CREATURES).search(text))),
+    ("series_killers", lambda f, text, today: bool(words("serial killer", "killer", "slasher", "murder", "masked", "stalk").search(text))
+        and not MONSTERS.search(text)),
+    ("series_crime_mystery", lambda f, text, today: "Mystery" in f.get("g", []) or "Crime" in f.get("g", [])),
+    ("series_anthology", lambda f, text, today: bool(words("anthology", "each episode", "each season", "every episode", "stand-?alone").search(text))),
+    ("series_scifi_horror", lambda f, text, today: "Sci-Fi" in f.get("g", [])),
+    ("series_comedy", lambda f, text, today: "Comedy" in f.get("g", [])),
+    ("series_fresh", lambda f, text, today: f["y"] >= today.year - 2),
+    ("series_classic", lambda f, text, today: f["y"] <= 2005 and f.get("r", 0) >= 6.5),
+]
+
+
 def build_rows(films, fresh, popular, about, today, more=None):
     everywhere, per_row = overrides()
     by_id = {f["imdb"]: f for f in films if f["imdb"] not in everywhere}
@@ -490,6 +520,17 @@ def build_rows(films, fresh, popular, about, today, more=None):
     add("classics", [f["imdb"] for f in sorted(classics, key=by_fame)])
     add("thrillers", (more or {}).get("thriller", []))
     add("series_must", (more or {}).get("series", []))
+    # The series tab's rows, one subject each, from what each series is about (its description and IMDb's genres),
+    # best rated first. A series may be in more than one. A row with fewer than MIN_ROW series is left out.
+    # Stories only: a hosted show, a web series or true accounts (BuzzFeed Unsolved, Joe Bob Briggs, A Haunting led
+    # the first trial's rows by their ratings) are not what these rows are for. The best known first, as for films.
+    series = sorted(
+        (f for f in by_id.values() if f.get("k") == "series" and not set(f.get("g", [])) & NOT_A_STORY
+         and not NOT_A_STORY_WORDS.search(SERIES_ABOUT.get(f["imdb"], ""))),
+        key=by_fame,
+    )
+    for row_id, fits in SERIES_ROWS:
+        add(row_id, [f["imdb"] for f in series if fits(f, f["t"]["en"] + ". " + SERIES_ABOUT.get(f["imdb"], ""), today)])
     return rows, everywhere
 
 

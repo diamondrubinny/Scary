@@ -36,6 +36,15 @@ object FeedCatalog {
         "classics" to Name("קלאסיקות שאסור לפספס", "Classics you can't skip", "Clássicos imperdíveis", "Классика, которую нельзя пропустить", "كلاسيكيات لا تُفوَّت"),
         "thrillers" to Name("מותחנים אפלים", "Dark thrillers", "Suspenses sombrios", "Мрачные триллеры", "أفلام إثارة قاتمة"),
         "series_must" to Name("סדרות אימה שחובה לראות", "Horror series you can't skip", "Séries de terror imperdíveis", "Хоррор-сериалы, которые нельзя пропустить", "مسلسلات رعب لا تُفوَّت"),
+        "series_ghosts" to Name("רוחות, שדים ובתים רדופים", "Ghosts, demons and haunted houses", "Fantasmas, demônios e casas assombradas", "Призраки, демоны и дома с привидениями", "أشباح وشياطين وبيوت مسكونة"),
+        "series_monsters" to Name("זומבים, ערפדים ומפלצות", "Zombies, vampires and monsters", "Zumbis, vampiros e monstros", "Зомби, вампиры и чудовища", "زومبي ومصاصو دماء ووحوش"),
+        "series_killers" to Name("רוצחים ומסכות", "Killers and masks", "Assassinos e máscaras", "Убийцы и маски", "قتلة وأقنعة"),
+        "series_crime_mystery" to Name("תעלומות ופשע אפל", "Dark mysteries and crime", "Mistérios e crimes sombrios", "Мрачные тайны и преступления", "ألغاز وجرائم مظلمة"),
+        "series_anthology" to Name("סיפור אחר בכל עונה", "A new story every season", "Uma história nova a cada temporada", "Новая история каждый сезон", "قصة جديدة كل موسم"),
+        "series_scifi_horror" to Name("אימה ומדע בדיוני", "Horror and science fiction", "Terror e ficção científica", "Ужасы и фантастика", "رعب وخيال علمي"),
+        "series_comedy" to Name("אימה עם חיוך", "Horror with a grin", "Terror com um sorriso", "Ужасы с усмешкой", "رعب مع ابتسامة"),
+        "series_fresh" to Name("סדרות אימה חדשות", "New horror series", "Séries de terror novas", "Новые хоррор-сериалы", "مسلسلات رعب جديدة"),
+        "series_classic" to Name("סדרות אימה קלאסיות", "Classic horror series", "Séries de terror clássicas", "Классические хоррор-сериалы", "مسلسلات رعب كلاسيكية"),
     )
 
     /** The ids of the rows this version can show, in home-screen order. */
