@@ -122,6 +122,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.okhttp)
     // WebMessageListener: the trailer page reports playing, ended and error from one fixed origin only.
     implementation(libs.androidx.webkit)
     // The internal player for the viewer's own Real-Debrid files (docs/INTERNAL_PLAYER_PLAN.md). Apache 2.0.

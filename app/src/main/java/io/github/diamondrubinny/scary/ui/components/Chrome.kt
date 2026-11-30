@@ -99,11 +99,13 @@ fun TopBar(
     /** "Who is watching?", shown as the name of the viewer on screen; none on a TV with one viewer. */
     profileName: String? = null,
     onOpenProfiles: () -> Unit = {},
+    /** "Brother night": joining a friend's film by its code; none when null. */
+    onTogether: (() -> Unit)? = null,
 ) {
     if (scaryLayout.narrow) {
         NarrowTopBar(
             onOpenSettings, onOpenSearch, onSurprise, modifier, familyNight, sleepAtMillis,
-            tab, onSelectTab, onOpenBucket, bucketCount, onAsk, onOpenRealDebrid, profileName, onOpenProfiles,
+            tab, onSelectTab, onOpenBucket, bucketCount, onAsk, onOpenRealDebrid, profileName, onOpenProfiles, onTogether,
         )
         return
     }
@@ -140,7 +142,7 @@ fun TopBar(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            TopBarButtons(onOpenSettings, onOpenSearch, onSurprise, onOpenBucket, bucketCount, onAsk, onOpenRealDebrid, profileName, onOpenProfiles)
+            TopBarButtons(onOpenSettings, onOpenSearch, onSurprise, onOpenBucket, bucketCount, onAsk, onOpenRealDebrid, profileName, onOpenProfiles, onTogether)
             Row(Modifier.padding(start = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (sleepAtMillis != null) SleepCountdown(sleepAtMillis)
                 Clock()
@@ -170,6 +172,7 @@ private fun NarrowTopBar(
     onOpenRealDebrid: (() -> Unit)?,
     profileName: String?,
     onOpenProfiles: () -> Unit,
+    onTogether: (() -> Unit)?,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -197,7 +200,7 @@ private fun NarrowTopBar(
                 )
             }
             if (tab != null) HomeTabs(tab, onSelectTab)
-            TopBarButtons(onOpenSettings, onOpenSearch, onSurprise, onOpenBucket, bucketCount, onAsk, onOpenRealDebrid, profileName, onOpenProfiles)
+            TopBarButtons(onOpenSettings, onOpenSearch, onSurprise, onOpenBucket, bucketCount, onAsk, onOpenRealDebrid, profileName, onOpenProfiles, onTogether)
         }
     }
 }
@@ -213,6 +216,7 @@ private fun TopBarButtons(
     onOpenRealDebrid: (() -> Unit)?,
     profileName: String?,
     onOpenProfiles: () -> Unit,
+    onTogether: (() -> Unit)?,
 ) {
     // Whose lists these are, and the way to someone else's: first, where the eye starts.
     if (profileName != null) {
@@ -233,6 +237,10 @@ private fun TopBarButtons(
     }
     NavWord(stringResource(R.string.nav_search), stringResource(R.string.search_title), onOpenSearch)
     NavWord(stringResource(R.string.nav_surprise), stringResource(R.string.surprise_me), onSurprise)
+    // Brother night: a friend's code, to watch their film together (docs/BROTHER_NIGHT_PLAN.md).
+    if (onTogether != null) {
+        NavWord(stringResource(R.string.together_button), stringResource(R.string.together_join_title), onTogether, Modifier.testTag(TOGETHER_NAV_TAG))
+    }
     // The viewer's own files, one press away instead of a row far down Settings (asked for by the owner, 0.6.2).
     if (onOpenRealDebrid != null) {
         NavWord(stringResource(R.string.rd_title), stringResource(R.string.rd_title), onOpenRealDebrid, Modifier.testTag(REAL_DEBRID_NAV_TAG))
@@ -381,6 +389,8 @@ fun CreditLine(modifier: Modifier = Modifier, short: Boolean = false) {
         modifier = modifier,
     )
 }
+
+const val TOGETHER_NAV_TAG = "togetherNav"
 
 /** Test tags of the bucket list's button and of the films and series tabs. */
 const val BUCKET_BUTTON_TAG = "bucketButton"

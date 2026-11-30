@@ -153,12 +153,16 @@ class AppContainer(context: Context) {
     /** The viewer's own Torznab indexer, only in a build with the sources feature and once they set it. */
     val sources = io.github.diamondrubinny.scary.data.SourcesRepository(secretStore)
 
+    /** Brother night: watching one film together on two TVs, through the relay (docs/BROTHER_NIGHT_PLAN.md). */
+    val together = io.github.diamondrubinny.scary.data.TogetherRepository(appContext.getString(R.string.together_relay_url))
+
     /** SCARY's own WireGuard tunnel, only once the viewer gives a settings file from their VPN provider. */
     val vpn = io.github.diamondrubinny.scary.data.VpnRepository(appContext, secretStore).also { repository ->
         // With the kill switch on, nothing goes to Real-Debrid or the viewer's source while the tunnel is not up.
         realDebrid.blocked = { repository.blocked }
         torBox.blocked = { repository.blocked }
         sources.blocked = { repository.blocked }
+        together.blocked = { repository.blocked }
         // In a build without the sources feature the phone cannot add one either.
         if (appContext.resources.getBoolean(R.bool.rd_sources_enabled)) {
             phoneRemote.sources = io.github.diamondrubinny.scary.remote.PhoneRemoteServer.Sources { address, key ->

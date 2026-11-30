@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary (Apache-2.0, see NOTICE). -->
+<resources>
+    <string name="together_title">سهرة الإخوة</string>
+    <string name="together_give_code">أعطِ صديقك هذا الرمز. يكتبه على تلفازه: الشاشة الرئيسية › سهرة الإخوة.</string>
+    <string name="together_connecting">جارٍ الاتصال…</string>
+    <string name="together_waiting">بانتظار صديقك…</string>
+    <string name="together_joined">انضم %1$s. عندما يكون جاهزًا، اضغط تشغيل وتبدآن معًا.</string>
+    <string name="together_qr">رمز QR للرمز %1$s، لإرساله من الهاتف</string>
+    <string name="together_note">كل واحد يشغّل من حسابه. بين التلفازين يمرّ الإيقاف والتشغيل والموضع في الفيلم فقط.</string>
+    <string name="together_back_to_film">العودة إلى الفيلم</string>
+    <string name="together_leave">مغادرة سهرة الإخوة</string>
+    <string name="together_problem_unreachable">لا يمكن الوصول إلى خادم سهرة الإخوة. حاول لاحقًا.</string>
+    <string name="together_problem_no_room">لا توجد غرفة بهذا الرمز. تحقق منه مع صديقك.</string>
+    <string name="together_problem_full">في هذه الغرفة تلفازان بالفعل.</string>
+    <string name="together_problem_too_many">محاولات كثيرة. انتظر دقيقة وحاول مجددًا.</string>
+    <string name="together_problem_bad_code">الرمز 8 أحرف وأرقام.</string>
+    <string name="together_problem_blocked">الـVPN متوقف ومفتاح الحظر يعمل، لذلك لم يُرسل شيء.</string>
+    <string name="together_came">انضم %1$s إلى سهرة الإخوة</string>
+    <string name="together_left">غادر %1$s سهرة الإخوة</string>
+    <string name="together_they_play">ضغط %1$s تشغيل. تشاهدان معًا، استمتعا!</string>
+    <string name="together_they_paused">أوقف %1$s. تكملان معًا</string>
+    <string name="together_they_jumped">انتقل %1$s إلى %2$s</string>
+    <string name="together_waiting_for">بانتظار %1$s…</string>
+    <string name="together_ready">%1$s جاهز. اضغط تشغيل لتبدآ معًا</string>
+    <string name="together_join_title">الانضمام إلى سهرة الإخوة</string>
+    <string name="together_join_hint">الرمز من 8 خانات من صديقك</string>
+    <string name="together_join">انضمام</string>
+    <string name="together_joined_play">سهرة الإخوة مع %1$s: شغّل الفيلم من حسابك، وسيبدأ معًا</string>
+    <string name="together_button">سهرة الإخوة</string>
+    <string name="together_default_name">صديق</string>
+</resources>

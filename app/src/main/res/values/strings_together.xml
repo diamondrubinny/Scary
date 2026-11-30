@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary (Apache-2.0, see NOTICE). -->
+<resources>
+    <string name="together_title">Brother night</string>
+    <string name="together_give_code">Give your friend this code. They type it on their TV: home screen › Brother night.</string>
+    <string name="together_connecting">Connecting…</string>
+    <string name="together_waiting">Waiting for your friend…</string>
+    <string name="together_joined">%1$s joined. When they are ready, press Play and you start together.</string>
+    <string name="together_qr">QR code of the code %1$s, to send from a phone</string>
+    <string name="together_note">Each of you plays from your own account. Only pause, play and the place in the film go between the TVs.</string>
+    <string name="together_back_to_film">Back to the film</string>
+    <string name="together_leave">Leave Brother night</string>
+    <string name="together_problem_unreachable">The Brother night server cannot be reached. Try again later.</string>
+    <string name="together_problem_no_room">No room has this code. Check it with your friend.</string>
+    <string name="together_problem_full">This room already has two TVs.</string>
+    <string name="together_problem_too_many">Too many tries. Wait a minute and try again.</string>
+    <string name="together_problem_bad_code">A code is 8 letters and digits.</string>
+    <string name="together_problem_blocked">The VPN is off and the kill switch is on, so nothing was sent.</string>
+    <string name="together_came">%1$s joined Brother night</string>
+    <string name="together_left">%1$s left Brother night</string>
+    <string name="together_they_play">%1$s pressed Play. Watching together, enjoy!</string>
+    <string name="together_they_paused">%1$s paused. You go on together</string>
+    <string name="together_they_jumped">%1$s jumped to %2$s</string>
+    <string name="together_waiting_for">Waiting for %1$s…</string>
+    <string name="together_ready">%1$s is ready. Press Play to start together</string>
+    <string name="together_join_title">Join Brother night</string>
+    <string name="together_join_hint">The 8-character code from your friend</string>
+    <string name="together_join">Join</string>
+    <string name="together_joined_play">Brother night with %1$s: play the film from your own account, and it starts together</string>
+    <string name="together_button">Brother night</string>
+    <string name="together_default_name">A friend</string>
+</resources>

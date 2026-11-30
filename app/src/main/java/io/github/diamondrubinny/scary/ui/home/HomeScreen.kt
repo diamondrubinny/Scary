@@ -137,6 +137,8 @@ class HomeActions(
     val onOpenDetails: (Movie) -> Unit,
     val onWatch: (Movie) -> Unit,
     val onTrailer: (Movie) -> Unit,
+    /** Brother night: joining a friend's film by its code (docs/BROTHER_NIGHT_PLAN.md); none when null. */
+    val onTogether: (() -> Unit)? = null,
     /** "Find sources" for the hero's film; offered in place of "Watch" when [HomeScreen]'s findSources is on. */
     val onFindSources: (Movie) -> Unit = {},
     val onTile: (AppTile) -> Unit,
@@ -346,6 +348,7 @@ fun HomeScreen(
             onAsk = if (state.aiEnabled) ({ actions.onAsk(null, null) }) else null,
             // Family night leaves personal files out, so their word is not offered either.
             onOpenRealDebrid = if (state.familyNight) null else actions.onOpenRealDebrid,
+            onTogether = if (state.familyNight) null else actions.onTogether,
             profileName = if (state.profiles.size >= 2) {
                 io.github.diamondrubinny.scary.core.profiles.Profiles.active(state.profiles, state.activeProfileId).name
                     .ifEmpty { stringResource(R.string.profile_default_name) }

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary (Apache-2.0, see NOTICE). -->
+<resources>
+    <string name="together_title">ערב אחים</string>
+    <string name="together_give_code">תנו לחבר את הקוד. הוא מזין אותו בטלוויזיה שלו: מסך הבית › ערב אחים.</string>
+    <string name="together_connecting">מתחבר…</string>
+    <string name="together_waiting">מחכים לחבר…</string>
+    <string name="together_joined">%1$s הצטרף. כשהוא מוכן, לחצו המשך ותתחילו יחד.</string>
+    <string name="together_qr">קוד QR של הקוד %1$s, לשליחה מהטלפון</string>
+    <string name="together_note">כל אחד מנגן מהחשבון שלו. בין הטלוויזיות עוברים רק עצירה, המשך והמקום בסרט.</string>
+    <string name="together_back_to_film">חזרה לסרט</string>
+    <string name="together_leave">יציאה מערב האחים</string>
+    <string name="together_problem_unreachable">אין חיבור לשרת של ערב אחים. נסו שוב מאוחר יותר.</string>
+    <string name="together_problem_no_room">אין חדר עם הקוד הזה. בדקו אותו מול החבר.</string>
+    <string name="together_problem_full">בחדר הזה כבר יש שתי טלוויזיות.</string>
+    <string name="together_problem_too_many">יותר מדי ניסיונות. חכו דקה ונסו שוב.</string>
+    <string name="together_problem_bad_code">קוד הוא 8 אותיות וספרות.</string>
+    <string name="together_problem_blocked">ה־VPN כבוי ומתג החסימה פועל, ולכן שום דבר לא נשלח.</string>
+    <string name="together_came">%1$s הצטרף לערב האחים</string>
+    <string name="together_left">%1$s יצא מערב האחים</string>
+    <string name="together_they_play">%1$s לחץ המשך. צופים יחד, תהנו!</string>
+    <string name="together_they_paused">%1$s עצר. ממשיכים יחד</string>
+    <string name="together_they_jumped">%1$s קפץ ל־%2$s</string>
+    <string name="together_waiting_for">מחכים ל־%1$s…</string>
+    <string name="together_ready">%1$s מוכן. לחצו המשך כדי להתחיל יחד</string>
+    <string name="together_join_title">הצטרפות לערב אחים</string>
+    <string name="together_join_hint">הקוד בן 8 התווים מהחבר</string>
+    <string name="together_join">הצטרפות</string>
+    <string name="together_joined_play">ערב אחים עם %1$s: נגנו את הסרט מהחשבון שלכם, והוא יתחיל יחד</string>
+    <string name="together_button">ערב אחים</string>
+    <string name="together_default_name">חבר</string>
+</resources>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary (Apache-2.0, see NOTICE). -->
+<resources>
+    <string name="together_title">Noite dos irmãos</string>
+    <string name="together_give_code">Dê este código ao seu amigo. Ele digita na TV dele: tela inicial › Noite dos irmãos.</string>
+    <string name="together_connecting">Conectando…</string>
+    <string name="together_waiting">Esperando seu amigo…</string>
+    <string name="together_joined">%1$s entrou. Quando ele estiver pronto, aperte Play e vocês começam juntos.</string>
+    <string name="together_qr">Código QR do código %1$s, para enviar pelo celular</string>
+    <string name="together_note">Cada um assiste pela própria conta. Entre as TVs passam só pausa, play e o ponto do filme.</string>
+    <string name="together_back_to_film">Voltar ao filme</string>
+    <string name="together_leave">Sair da Noite dos irmãos</string>
+    <string name="together_problem_unreachable">Não foi possível falar com o servidor da Noite dos irmãos. Tente mais tarde.</string>
+    <string name="together_problem_no_room">Nenhuma sala tem esse código. Confira com seu amigo.</string>
+    <string name="together_problem_full">Esta sala já tem duas TVs.</string>
+    <string name="together_problem_too_many">Tentativas demais. Espere um minuto e tente de novo.</string>
+    <string name="together_problem_bad_code">O código tem 8 letras e números.</string>
+    <string name="together_problem_blocked">A VPN está desligada e o bloqueio está ativo, então nada foi enviado.</string>
+    <string name="together_came">%1$s entrou na Noite dos irmãos</string>
+    <string name="together_left">%1$s saiu da Noite dos irmãos</string>
+    <string name="together_they_play">%1$s apertou Play. Assistindo juntos, aproveitem!</string>
+    <string name="together_they_paused">%1$s pausou. Vocês seguem juntos</string>
+    <string name="together_they_jumped">%1$s pulou para %2$s</string>
+    <string name="together_waiting_for">Esperando %1$s…</string>
+    <string name="together_ready">%1$s está pronto. Aperte Play para começar juntos</string>
+    <string name="together_join_title">Entrar na Noite dos irmãos</string>
+    <string name="together_join_hint">O código de 8 caracteres do seu amigo</string>
+    <string name="together_join">Entrar</string>
+    <string name="together_joined_play">Noite dos irmãos com %1$s: dê play no filme pela sua conta, e ele começa junto</string>
+    <string name="together_button">Noite dos irmãos</string>
+    <string name="together_default_name">Um amigo</string>
+</resources>
