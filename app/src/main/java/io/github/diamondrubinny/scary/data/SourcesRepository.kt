@@ -317,43 +317,63 @@ class SourcesRepository(private val secrets: SecretStore) {
      * Where the .torrent file behind [link] is asked for: always at one of the viewer's own indexers, whatever host
      * the link itself names. The indexer whose host the link names is taken, or the only indexer there is; of the
      * link, only the path and what follows it are used. So an answer cannot send SCARY to an address the viewer did
-     * not set up. Null when there is no such indexer, when it is not reached over HTTPS directly (a home-network
-     * address, or searches going through Tor: neither can fetch a file here), or when the link is not an address.
+     * not set up. A [FileResult.Missing] when there is no such indexer, when it is not reached over HTTPS directly (a
+     * home-network address, or searches going through Tor: neither can fetch a file here), or when the link is not an
+     * address.
      */
-    private fun fileAddress(link: String): String? {
-        if (throughTor) return null
-        val asked = runCatching { URI(link) }.getOrNull() ?: return null
-        val path = asked.rawPath?.takeIf { it.startsWith("/") } ?: return null
+    private fun fileAddress(link: String): FileAddress {
+        if (throughTor) return FileAddress.None("searches go through Tor, and the file is never asked for outside it")
+        val asked = runCatching { URI(link) }.getOrNull() ?: return FileAddress.None("the release's link is not an address")
+        val path = asked.rawPath?.takeIf { it.startsWith("/") } ?: return FileAddress.None("the release's link has no path")
         val indexers = configs.filterIsInstance<Config.Indexer>().mapNotNull { config -> runCatching { URI(config.address) }.getOrNull() }
             .filter { it.scheme == "https" && !it.host.isNullOrBlank() }
-        val home = indexers.firstOrNull { it.host.equals(asked.host, ignoreCase = true) } ?: indexers.singleOrNull() ?: return null
-        if (LanHttp.target(home.toString()) != null) return null
-        return "https://" + home.rawAuthority + path + (asked.rawQuery?.let { "?$it" }.orEmpty())
+        val home = indexers.firstOrNull { it.host.equals(asked.host, ignoreCase = true) } ?: indexers.singleOrNull()
+            ?: return FileAddress.None(if (indexers.isEmpty()) "no indexer is set up at an https address" else "the link names ${asked.host}, which is none of your indexers")
+        if (LanHttp.target(home.toString()) != null) return FileAddress.None("the indexer is on the home network")
+        return FileAddress.At("https://" + home.rawAuthority + path + (asked.rawQuery?.let { "?$it" }.orEmpty()))
+    }
+
+    private sealed interface FileAddress {
+        data class At(val url: String) : FileAddress
+        data class None(val why: String) : FileAddress
+    }
+
+    /**
+     * What asking for a release's .torrent file gave: its magnet link, or why there is none, in a few technical
+     * words for the screen ([Missing.why]). The words never hold the address: it holds the indexer's key.
+     */
+    sealed interface FileResult {
+        data class Found(val magnet: Magnets.Magnet) : FileResult
+        data class Missing(val why: String) : FileResult
     }
 
     /**
      * The magnet link of [release]. One that came with a link or a hash has it already. One that came only as a
      * .torrent file's address gets its hash from that file, asked for at the viewer's own indexer ([fileAddress]) and
      * read strictly (core TorrentFile); an indexer that answers with a redirect to a magnet link is taken at its word,
-     * and one to another address is followed only back to the same indexer. Null when the file could not be had.
-     * The address is never logged: it holds the indexer's key.
+     * and one to another address is followed only back to the same indexer. The address is never logged: it holds
+     * the indexer's key.
      */
-    suspend fun magnetOf(release: Releases.Candidate): Magnets.Magnet? = withContext(Dispatchers.IO) {
-        val link = release.torrentLink ?: return@withContext release.magnet
-        if (blocked()) return@withContext null
-        var address = fileAddress(link) ?: return@withContext null
+    suspend fun magnetOf(release: Releases.Candidate): FileResult = withContext(Dispatchers.IO) {
+        val link = release.torrentLink ?: return@withContext FileResult.Found(release.magnet)
+        if (blocked()) return@withContext FileResult.Missing("the VPN is off and the kill switch holds requests")
+        var address = when (val first = fileAddress(link)) {
+            is FileAddress.At -> first.url
+            is FileAddress.None -> return@withContext FileResult.Missing(first.why)
+        }
         repeat(MAX_FILE_HOPS) {
             var connection: HttpURLConnection? = null
             try {
                 connection = (URL(address).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = TIMEOUT_MS
-                    readTimeout = TIMEOUT_MS
+                    // The indexer fetches the file from the site itself first, which can take a while.
+                    readTimeout = FILE_TIMEOUT_MS
                     instanceFollowRedirects = false
                     setRequestProperty("Accept", "application/x-bittorrent, application/octet-stream")
                     setRequestProperty("User-Agent", "SCARY-launcher")
                 }
-                when (connection.responseCode) {
+                when (val code = connection.responseCode) {
                     HttpURLConnection.HTTP_OK -> {
                         val bytes = connection.inputStream.use { stream ->
                             val out = ByteArrayOutputStream()
@@ -362,30 +382,53 @@ class SourcesRepository(private val secrets: SecretStore) {
                                 val n = stream.read(buffer)
                                 if (n < 0) break
                                 out.write(buffer, 0, n)
-                                if (out.size() > TorrentFile.MAX_BYTES) return@withContext null
+                                if (out.size() > TorrentFile.MAX_BYTES) return@withContext FileResult.Missing("the file is larger than ${TorrentFile.MAX_BYTES / 1_048_576} MB")
                             }
                             out.toByteArray()
                         }
-                        return@withContext TorrentFile.infoHash(bytes)?.let { Magnets.Magnet(it, release.title.take(255)) }
+                        val hash = TorrentFile.infoHash(bytes)
+                        return@withContext if (hash != null) {
+                            FileResult.Found(Magnets.Magnet(hash, release.title.take(255)))
+                        } else {
+                            val type = connection.contentType?.substringBefore(';')?.trim()?.take(40)?.filter { it.isLetterOrDigit() || it in "/.+-" }
+                            FileResult.Missing("the indexer answered ${type ?: "something"}, not a torrent file")
+                        }
                     }
                     in REDIRECTS -> {
-                        val to = connection.getHeaderField("Location")?.takeIf { it.length <= Magnets.MAX_LENGTH } ?: return@withContext null
-                        if (to.startsWith("magnet:", ignoreCase = true)) return@withContext Magnets.parse(to)?.let { it.copy(name = it.name ?: release.title.take(255)) }
+                        val to = connection.getHeaderField("Location") ?: return@withContext FileResult.Missing("HTTP $code without an address")
+                        if (to.length > Magnets.MAX_LENGTH) return@withContext FileResult.Missing("the indexer sent a link too long to read")
+                        if (to.startsWith("magnet:", ignoreCase = true)) {
+                            return@withContext Magnets.parse(to)?.let { FileResult.Found(it.copy(name = it.name ?: release.title.take(255))) }
+                                ?: FileResult.Missing("the indexer sent a magnet link with no hash")
+                        }
                         // Anywhere else: only its path, asked for at the same indexer again.
-                        address = fileAddress(runCatching { URI(address).resolve(to).toString() }.getOrNull() ?: return@withContext null) ?: return@withContext null
+                        val next = runCatching { URI(address).resolve(to).toString() }.getOrNull() ?: return@withContext FileResult.Missing("HTTP $code to an address that cannot be read")
+                        address = when (val again = fileAddress(next)) {
+                            is FileAddress.At -> again.url
+                            is FileAddress.None -> return@withContext FileResult.Missing(again.why)
+                        }
                     }
-                    else -> return@withContext null
+                    else -> return@withContext FileResult.Missing(
+                        when (code) {
+                            401, 403 -> "HTTP $code: the indexer refused (its key, or a password in front of it)"
+                            404 -> "HTTP 404: the indexer no longer has this release"
+                            in 500..599 -> "HTTP $code: the indexer could not get the file from the site"
+                            else -> "HTTP $code"
+                        },
+                    )
                 }
+            } catch (e: java.net.SocketTimeoutException) {
+                return@withContext FileResult.Missing("no answer within ${FILE_TIMEOUT_MS / 1000} seconds")
             } catch (e: IOException) {
                 Log.w(TAG, "Torrent file request failed: ${e.javaClass.simpleName}")
-                return@withContext null
+                return@withContext FileResult.Missing("the indexer could not be reached (${e.javaClass.simpleName})")
             } catch (e: IllegalArgumentException) {
-                return@withContext null
+                return@withContext FileResult.Missing("the address could not be read")
             } finally {
                 connection?.disconnect()
             }
         }
-        null
+        FileResult.Missing("too many redirects")
     }
 
     enum class Health { OK, NOT_CONFIGURED, UNREACHABLE, REFUSED, UNREADABLE, TOR_OFF }
@@ -560,6 +603,7 @@ class SourcesRepository(private val secrets: SecretStore) {
 
         /** A .torrent file's address may lead on once or twice (to a magnet link, usually); never further. */
         private const val MAX_FILE_HOPS = 3
+        private const val FILE_TIMEOUT_MS = 45_000
 
         /** Where a Tor app on the device listens for SOCKS (Orbot's and Tor's own default port). */
         private const val TOR_SOCKS_PORT = 9050

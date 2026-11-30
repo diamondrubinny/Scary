@@ -1562,13 +1562,14 @@ class HomeViewModel(
         _rdTorrents.update { it.copy(pull = RdPullState.Working) }
         pullWatch?.cancel()
         pullWatch = viewModelScope.launch {
-            val magnet = from.magnetOf(release)
-            if (magnet == null) {
-                _rdTorrents.update { it.copy(pull = RdPullState.Failed(RealDebridRepository.PullError.NO_FILE)) }
-                return@launch
+            when (val file = from.magnetOf(release)) {
+                is io.github.diamondrubinny.scary.data.SourcesRepository.FileResult.Missing ->
+                    _rdTorrents.update { it.copy(pull = RdPullState.Failed(RealDebridRepository.PullError.NO_FILE, file.why)) }
+                is io.github.diamondrubinny.scary.data.SourcesRepository.FileResult.Found -> {
+                    _rdTorrents.update { it.copy(pull = RdPullState.Idle) }
+                    pullMagnet(file.magnet.uri, service)
+                }
             }
-            _rdTorrents.update { it.copy(pull = RdPullState.Idle) }
-            pullMagnet(magnet.uri, service)
         }
     }
 
