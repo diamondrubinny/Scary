@@ -137,6 +137,8 @@ class HomeActions(
     val onOpenDetails: (Movie) -> Unit,
     val onWatch: (Movie) -> Unit,
     val onTrailer: (Movie) -> Unit,
+    /** "Find sources" for the hero's film; offered in place of "Watch" when [HomeScreen]'s findSources is on. */
+    val onFindSources: (Movie) -> Unit = {},
     val onTile: (AppTile) -> Unit,
     val onToggleEffects: () -> Unit,
     val onOpenSettings: () -> Unit,
@@ -186,6 +188,7 @@ val SidePadding: Dp
 /** The list of home rows, for UI tests. */
 const val HOME_ROWS_TAG = "homeRows"
 const val HERO_TITLE_TAG = "heroTitle"
+const val HERO_FIND_SOURCES_TAG = "heroFindSources"
 
 /** Test tag of a home row's list of cards. */
 fun rowTag(rowKey: String): String = "row:$rowKey"
@@ -210,6 +213,11 @@ fun HomeScreen(
     scrollToRow: String? = null,
     onScrolledToRow: () -> Unit = {},
     trailer: TrailerSettings = TrailerSettings.Off,
+    /**
+     * The hero offers "Find sources" in place of "Watch" (the owner's choice, 30 Nov 2026): when sources are on and a
+     * Real-Debrid or TorBox account is signed in. Without one there is nothing to find sources for, and "Watch" stays.
+     */
+    findSources: Boolean = false,
 ) {
     val heroFocus = remember { FocusRequester() }
     val restoreFocus = remember { FocusRequester() }
@@ -361,6 +369,7 @@ fun HomeScreen(
                 locked = state.hero?.let(state::isLocked) ?: false,
                 trailer = trailer,
                 compact = rowsFocused,
+                findSources = findSources,
             )
         }
         if (state.catalogError) {
@@ -403,6 +412,7 @@ fun HomeScreen(
                             actions = actions,
                             locked = state.hero?.let(state::isLocked) ?: false,
                             trailer = trailer,
+                            findSources = findSources,
                         )
                     }
                 }
@@ -501,10 +511,11 @@ private fun Hero(
     trailer: TrailerSettings,
     /** The rows have the focus: no synopsis and a smaller trailer, so the rows get the room. */
     compact: Boolean = false,
+    findSources: Boolean = false,
 ) {
     if (scaryLayout.narrow) {
         // One column: the text and its buttons, full width; no trailer window beside it (and none playing by itself).
-        HeroText(movie, isNightPick, language, primaryFocus, actions, Modifier.padding(horizontal = SidePadding).fillMaxWidth(), fillHeight = false)
+        HeroText(movie, isNightPick, language, primaryFocus, actions, Modifier.padding(horizontal = SidePadding).fillMaxWidth(), fillHeight = false, findSources = findSources)
         return
     }
     val height by animateDpAsState(
@@ -521,7 +532,7 @@ private fun Hero(
             .height(height),
         verticalAlignment = Alignment.Bottom,
     ) {
-        HeroText(movie, isNightPick, language, primaryFocus, actions, Modifier.fillMaxWidth(0.62f), showSynopsis = !compact)
+        HeroText(movie, isNightPick, language, primaryFocus, actions, Modifier.fillMaxWidth(0.62f), showSynopsis = !compact, findSources = findSources)
         Spacer(Modifier.weight(1f))
         if (movie != null) {
             AutoTrailer(movie = movie, locked = locked, settings = trailer, playerSize = if (compact) HeroTrailerCompactSize else HeroTrailerSize)
@@ -553,6 +564,7 @@ private fun HeroText(
     showSynopsis: Boolean = true,
     /** Fills the hero's fixed height (the TV layout); false in one column, where it is as tall as its text. */
     fillHeight: Boolean = true,
+    findSources: Boolean = false,
 ) {
     Column(
         modifier = if (fillHeight) modifier.fillMaxHeight() else modifier,
@@ -601,12 +613,22 @@ private fun HeroText(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.padding(top = 4.dp),
         ) {
-            ScaryButton(
-                text = stringResource(R.string.action_watch_app),
-                onClick = { actions.onWatch(movie) },
-                primary = true,
-                focusRequester = primaryFocus,
-            )
+            if (findSources) {
+                ScaryButton(
+                    text = stringResource(R.string.rd_sources_find),
+                    onClick = { actions.onFindSources(movie) },
+                    primary = true,
+                    focusRequester = primaryFocus,
+                    modifier = Modifier.testTag(HERO_FIND_SOURCES_TAG),
+                )
+            } else {
+                ScaryButton(
+                    text = stringResource(R.string.action_watch_app),
+                    onClick = { actions.onWatch(movie) },
+                    primary = true,
+                    focusRequester = primaryFocus,
+                )
+            }
             ScaryButton(stringResource(R.string.action_trailer), onClick = { actions.onTrailer(movie) })
             ScaryButton(stringResource(R.string.action_details), onClick = { actions.onOpenDetails(movie) })
         }

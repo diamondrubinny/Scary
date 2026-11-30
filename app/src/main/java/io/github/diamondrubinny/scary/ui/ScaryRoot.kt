@@ -286,6 +286,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
             onOpenDetails = { if (viewModel.uiState.value.picking) viewModel.toggleBucket(it, language) else viewModel.openDetails(it.id) },
             onWatch = viewModel::watch,
             onTrailer = viewModel::trailer,
+            onFindSources = viewModel::openSourcesFor,
             onTile = { tile -> if (tile == AppTile.SetAsHome) requestDefaultHome() else viewModel.openTile(tile, settingsLabel) },
             onToggleEffects = viewModel::toggleEffects,
             onOpenSettings = viewModel::openSettings,
@@ -893,6 +894,8 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                         scrollToRow = scrollToRow,
                         onScrolledToRow = viewModel::onScrolledToRow,
                         trailer = trailerSettings,
+                        findSources = sourcesEnabled && !state.familyNight &&
+                            (realDebridState is RealDebridRepository.State.SignedIn || torBoxState is RealDebridRepository.State.SignedIn),
                     )
                 }
             }
