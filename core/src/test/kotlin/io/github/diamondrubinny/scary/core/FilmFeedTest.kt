@@ -133,9 +133,13 @@ class FilmFeedTest {
         assertTrue("Thousands of films: ${result.movies.size}", result.movies.size >= 3_500)
         assertTrue("New films are there", result.rows.any { it.id == "new_nightmares" })
         assertTrue("Thrillers and series have their rows", result.rows.map { it.id }.containsAll(listOf("thrillers", "series_must")))
-        assertTrue("A horror row holds no thriller and no series", result.rows.filter { it.id !in setOf("thrillers", "series_must") }.all { row ->
+        assertTrue("A horror row holds no thriller and no series", result.rows.filter { it.id != "thrillers" && !it.id.startsWith("series_") }.all { row ->
             row.movieIds.all { id -> result.movies.first { it.id == id }.let { !it.isSeries && it.genre == Genre.HORROR } }
         })
+        // The series tab's rows (one per subject since 30 Nov 2026) hold series and nothing else.
+        val seriesRows = result.rows.filter { it.id.startsWith("series_") }
+        assertTrue("The series tab has rows by subject: ${seriesRows.map { it.id }}", seriesRows.size >= 5)
+        assertTrue("A series row holds series only", seriesRows.all { row -> row.movieIds.all { id -> result.movies.first { it.id == id }.isSeries } })
         assertTrue("Every row has a dozen films", result.rows.all { it.movieIds.size >= 12 })
         // The best-known horror films, which the hand-picked library used to hold, are in the feed.
         for (imdb in listOf("tt0054215", "tt0081505", "tt0078748", "tt0077651")) assertTrue(imdb, result.movies.any { it.imdbId == imdb })

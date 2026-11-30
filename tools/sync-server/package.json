@@ -1,0 +1,23 @@
+{
+  "name": "scary-sync-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Brother night: relays play, pause and position between two SCARY TVs watching the same film. Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "dist/src/main.js",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/main.js",
+    "test": "tsc -p tsconfig.json && node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "ws": "8.22.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@types/ws": "8.18.1",
+    "typescript": "5.9.3"
+  }
+}
