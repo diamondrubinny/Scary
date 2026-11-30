@@ -349,7 +349,9 @@ class ScaryUiTest {
         rule.onNodeWithContentDescription(text(R.string.search_title)).performClick()
         waitFor(hasSetTextAction())
         rule.onNode(hasSetTextAction()).performTextInput("prince of darkness")
-        val film = hasContentDescription("Prince of Darkness", substring = true)
+        // John Carpenter's, by its year: search also lists other films of that name from Cinemeta (an Egyptian
+        // "The Prince of Darkness", 2002, came first in build 540), in whatever order their answers arrive.
+        val film = hasContentDescription("Prince of Darkness, 1987", substring = true)
         waitFor(film)
         rule.onAllNodes(film)[0].performClick()
         waitFor(hasText(text(R.string.row_more_like)))
