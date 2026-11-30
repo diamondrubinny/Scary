@@ -6,11 +6,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "main": "dist/src/main.js",
-<<<<<<< HEAD
   "engines": { "node": ">=18" },
-=======
-  "engines": { "node": ">=20" },
->>>>>>> origin/main
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/src/main.js",
