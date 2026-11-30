@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="night_pick">הסרט של הלילה</string>
-    <string name="action_watch_stremio">צפייה ב־Stremio</string>
+    <string name="action_watch_app">צפייה ב־SCARY Web</string>
     <string name="action_trailer">טריילר</string>
     <string name="action_details">פרטים</string>
     <string name="row_recent">נפתחו לאחרונה</string>
@@ -91,7 +91,7 @@
     <string name="settings_system">הגדרות המערכת של הטלוויזיה</string>
     <string name="settings_about">אודות</string>
     <string name="settings_about_text">‏SCARY %1$s. אין חשבונות ואין מעקב. ההעדפות שלך נשמרות רק בטלוויזיה הזו. גופנים: Karantina, Assistant, Oswald, Rubik,‏ Rubik Wet Paint,‏ Rakkas ו־Cairo ברישיון SIL Open Font License 1.1. אינדקס הסרטים: Wikidata ‏(CC0).</string>
-    <string name="settings_content_notice">‏SCARY לא מארחת סרטים, ולא מחפשת, שומרת או מקשרת לקובצי וידאו, חוקיים או לא. היא מציגה מידע ציבורי על סרטים ופותחת את הסרט באפליקציית צפייה שכבר מותקנת במכשיר הזה, כמו Stremio,‏ Netflix או YouTube. מה שהאפליקציות האלה מציגות הוא באחריותן ובאחריותכם. אם תחברו את חשבון ה־Real-Debrid שלכם, SCARY תנגן את הקבצים שכבר נמצאים בו, ורק אותם: היא לא מחפשת מקורות ולא מוסיפה דבר לחשבון. מה שנמצא בחשבון הוא באחריותכם.</string>
+    <string name="settings_content_notice">‏SCARY לא מארחת סרטים, ולא מחפשת, שומרת או מקשרת לקובצי וידאו, חוקיים או לא. היא מציגה מידע ציבורי על סרטים ופותחת את הסרט באפליקציית צפייה שכבר מותקנת במכשיר הזה, כמו SCARY Web,‏ Netflix או YouTube. מה שהאפליקציות האלה מציגות הוא באחריותן ובאחריותכם. אם תחברו את חשבון ה־Real-Debrid שלכם, SCARY תנגן את הקבצים שכבר נמצאים בו, ורק אותם: היא לא מחפשת מקורות ולא מוסיפה דבר לחשבון. מה שנמצא בחשבון הוא באחריותכם.</string>
     <string name="search_title">חיפוש</string>
     <string name="search_hint">שם סרט, במאי, שנה או סוג אימה</string>
     <string name="search_no_results">לא מצאנו סרטים עבור %1$s.</string>
@@ -127,7 +127,7 @@
     <string name="settings_lock_level">נעילה מרמת פחד</string>
     <string name="settings_lock_level_value">%1$d ומעלה</string>
     <string name="settings_change_pin">החלפת הקוד</string>
-    <string name="settings_parental_note">הנעילה חלה על סרטים שנפתחים מ־SCARY ועל ההגדרות האלה. היא לא נועלת את Stremio או אפליקציות אחרות. שכחתם את הקוד? מחיקת הנתונים של SCARY בהגדרות המערכת של הטלוויזיה מאפסת אותו, יחד עם שאר ההעדפות.</string>
+    <string name="settings_parental_note">הנעילה חלה על סרטים שנפתחים מ־SCARY ועל ההגדרות האלה. היא לא נועלת את SCARY Web או אפליקציות אחרות. שכחתם את הקוד? מחיקת הנתונים של SCARY בהגדרות המערכת של הטלוויזיה מאפסת אותו, יחד עם שאר ההעדפות.</string>
     <string name="settings_sounds">צלילי אווירה</string>
     <string name="locked_badge">נעול</string>
     <string name="settings_online">תמונות ומידע מהאינטרנט</string>
@@ -210,7 +210,7 @@
         <item>חיפוש קולי עובר לשירות זיהוי הדיבור של הטלוויזיה עצמה (בדרך כלל Google). ההקלטה נשלחת לשירות הזה ולא ל־SCARY, ו־SCARY מקבלת רק את הטקסט שזוהה.</item>
         <item>טריילרים שמתנגנים מעצמם (פעילים אחרי שהסכמתם כשנשאלתם בפעם הראשונה, ואפשר לכבות אותם בהגדרות): הנגן הוא של YouTube, במצב הפרטיות המשופרת שלו (youtube-nocookie.com, ו־youtube.com כניסיון אחרון כשטריילר לא מתנגן שם). כשטריילר מתנגן, YouTube ‏(Google) מקבלת את כתובת ה־IP של הטלוויזיה, פרטי המכשיר והדפדפן ואת מזהה הטריילר, לפי מדיניות הפרטיות של Google. ‏SCARY חוסמת עוגיות בנגן ומוחקת את האחסון שלו כשהוא נסגר. טריילרים לא מתנגנים בלי רשת או בערב משפחתי.</item>
         <item>שלט בטלפון, רק כשמפעילים אותו בהגדרות: הטלוויזיה מגישה דף קטן ברשת הביתית, והטלפון פותח אותו בסריקת קוד QR. הקוד מכיל מפתח חד־פעמי שחותם ומצפין כל פקודה בין הטלפון לטלוויזיה, והמפתח לא נשלח ברשת אף פעם. הפקודות עוברות ישירות מהטלפון לטלוויזיה ולא נשמרות; טקסט החיפוש ומפתח ה־TMDB משמשים אחר כך כמתואר למעלה. הדף לא טוען דבר מהאינטרנט. השלט כבה כשמנתקים אותו, אחרי 30 דקות בלי שימוש, או כשמגיעות פקודות מזויפות. כדי ללחוץ על מקשים באפליקציות אחרות (Stremio, Netflix…), השלט בטלפון משתמש בשירות הנגישות של SCARY, רק אם הפעלתם אותו; השירות לוחץ על מקשים ולא קורא דבר מהמסך.</item>
-        <item>צפייה, טריילרים והחנות פותחים את Stremio, YouTube או Google Play. מאותו רגע חלה מדיניות הפרטיות שלהם.</item>
+        <item>צפייה, טריילרים והחנות פותחים את SCARY Web, YouTube או Google Play. מאותו רגע חלה מדיניות הפרטיות שלהם.</item>
         <item>עדכונים (בגרסה הרשמית; אפשר לכבות את הבדיקה האוטומטית בהגדרות): לכל היותר פעם בשש שעות SCARY מבקש מ־GitHub את קובץ העדכון של הריפו הרשמי. שום מידע עליכם לא נשלח; GitHub רואה את כתובת ה־IP של הטלוויזיה. עדכון מורד רק כשבוחרים \"עדכון עכשיו\", מותקן רק אם הוא חתום במפתח של SCARY, ו־Android מבקש אישור.</item>
         <item>\"שאלו את SCARY\" (AI; כבוי עד שמסכימים, פעם אחת לכל שירות; אפשר לכבות בהגדרות): השאלה שלכם ופרטים ציבוריים על הסרטים ש־SCARY מציע לבחור מהם (שם, שנה, סוג, רמת פחד) נשלחים לשירות ה־AI שבחרתם: Pollinations (חינמי, בלי מפתח) או שירות עם מפתח משלכם (OpenAI, ‏Anthropic, ‏Google Gemini, ‏Groq, ‏OpenRouter, ‏Mistral, ‏DeepSeek, ‏Pollinations או כתובת שתזינו). מה שצפיתם, הרשימות שלכם וכל פרט מזהה לעולם לא נשלחים; כמה מילים על הטעם שלכם רק אם הפעלתם את זה. המפתחות מוצפנים בטלוויזיה ונשלחים רק לשירות שלהם. השירות רואה את כתובת ה־IP של הטלוויזיה והתנאים שלו חלים; השירות החינמי עשוי לשמור שאלות ותשובות. השיחה לא נשמרת.</item>
         <item>מקורות (רק אם אתם משתמשים בהם): קישור מגנט שאתם מוסיפים נשלח לחשבון ה-Real-Debrid שלכם (ה-hash, השם וה-trackers שלו). אם הגדרתם מקור משלכם, מה שאתם מחפשים וכתובת ה-IP של הטלוויזיה נשלחים למקור הזה בלבד: לאינדקסר Torznab נשלחים מילות החיפוש או מספר ה-IMDb של הסרט עם מפתח האינדקסר (לא מוצפן בתוך הרשת הביתית כשהכתובת שלו היא http://); לתוסף מקורות נשלח מספר ה-IMDb של הסרט, עם ההגדרות שבכתובת שלו. הכתובת והמפתח נשמרים מוצפנים בטלוויזיה הזו. SCARY לא מגיע עם אינדקסר, תוסף, אתר או קישורים, ולא שומר חיפושים.</item>
@@ -387,8 +387,8 @@
     <string name="bucket_title">Bucket list</string>
     <string name="bucket_button_count">Bucket list: סרטים ברשימה: %1$d</string>
     <string name="bucket_badge">מספר %1$d ב־Bucket list</string>
-    <string name="bucket_explainer">בוחרים סרטים לצפייה אחד אחרי השני. \"התחלה\" פותח את הראשון ב־Stremio, ובכל פעם שחוזרים ל־SCARY היא שואלת אם לנגן את הבא.</string>
-    <string name="bucket_limits">SCARY פותחת את עמוד הסרט ב־Stremio, ושם בוחרים מקור ולוחצים Play. היא לא רואה מתי סרט נגמר: החזרה ל־SCARY (Home או Back) היא הסימן, לפי הזמן שעבר.</string>
+    <string name="bucket_explainer">בוחרים סרטים לצפייה אחד אחרי השני. \"התחלה\" פותח את הראשון ב־SCARY Web, ובכל פעם שחוזרים ל־SCARY היא שואלת אם לנגן את הבא.</string>
+    <string name="bucket_limits">SCARY פותחת את עמוד הסרט ב־SCARY Web, ושם בוחרים מקור ולוחצים Play. היא לא רואה מתי סרט נגמר: החזרה ל־SCARY (Home או Back) היא הסימן, לפי הזמן שעבר.</string>
     <string name="bucket_empty_title">ה־Bucket list ריק</string>
     <string name="bucket_empty_body">בחרו כמה סרטים להערב, ו־SCARY תסדר אותם בתור.</string>
     <string name="bucket_pick">בחירת סרטים</string>
@@ -814,7 +814,7 @@
     <string name="stremio_signed_out_message">חשבון Stremio נותק</string>
     <string name="msg_stremio_synced">סונכרן עם הספרייה ב־Stremio</string>
     <string name="row_stremio_continue">להמשיך ב־Stremio</string>
-    <string name="stremio_note_continue">עצרתם ב־%1$s ב־Stremio: "צפייה ב־Stremio" ממשיכה משם</string>
+    <string name="stremio_note_continue">עצרתם ב־%1$s ב־Stremio</string>
     <string name="stremio_note_library">בספרייה שלכם ב־Stremio</string>
     <string name="stremio_note_watched">נצפה ב־Stremio</string>
     <string name="msg_safe_mode_over">האפקטים והצלילים חזרו.</string>

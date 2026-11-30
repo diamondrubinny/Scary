@@ -52,8 +52,8 @@ class LinksTest {
     }
 
     @Test
-    fun `Stremio is offered from the owner's own page`() {
-        assertEquals("https://github.com/diamondrubinny/stremio-scary", Links.STREMIO_PAGE)
+    fun `SCARY Web is offered as the newest build its owner published`() {
+        assertEquals("https://github.com/diamondrubinny/stremio-scary/releases/latest/download/scary-web.apk", Links.SCARY_WEB_APK)
     }
 
     @Test
@@ -62,11 +62,9 @@ class LinksTest {
         assertEquals("scaryweb:///detail/movie/tt0081505/tt0081505", Links.forApp(film, KnownPackages.SCARY_WEB))
         assertEquals("scaryweb:///detail/series/tt6763664", Links.forApp(Links.stremioSeries("tt6763664"), KnownPackages.SCARY_WEB))
         assertEquals("scaryweb:///detail/series/tt6763664/tt6763664:1:2", Links.forApp(Links.stremioEpisode("tt6763664:1:2"), KnownPackages.SCARY_WEB))
-        // Stremio keeps its own links, and nothing else is rewritten.
+        // Another app keeps the links as they are, and nothing else is rewritten.
         assertEquals(film, Links.forApp(film, KnownPackages.STREMIO))
         assertEquals("https://example.org/x", Links.forApp("https://example.org/x", KnownPackages.SCARY_WEB))
-        // The owner's app is tried first.
-        assertEquals(listOf(KnownPackages.SCARY_WEB, KnownPackages.STREMIO), KnownPackages.WATCH_APPS)
     }
 
     @Test

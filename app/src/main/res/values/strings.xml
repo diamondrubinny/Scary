@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name" translatable="false">SCARY</string>
     <string name="night_pick">Tonight\'s pick</string>
-    <string name="action_watch_stremio">Watch in Stremio</string>
+    <string name="action_watch_app">Watch in SCARY Web</string>
     <string name="action_trailer">Trailer</string>
     <string name="action_details">Details</string>
     <string name="row_recent">Recently opened</string>
@@ -92,7 +92,7 @@
     <string name="settings_system">TV system settings</string>
     <string name="settings_about">About</string>
     <string name="settings_about_text">SCARY %1$s. No accounts and no tracking. Your preferences stay on this TV. Fonts: Karantina, Assistant, Oswald, Rubik, Rubik Wet Paint, Rakkas and Cairo under the SIL Open Font License 1.1. Film index: Wikidata (CC0).</string>
-    <string name="settings_content_notice">SCARY hosts no movies, and does not search for, store or link to video files, legal or otherwise. It shows public movie information and opens the movie in a streaming app already installed on this device, such as Stremio, Netflix or YouTube. What those apps play is up to them and to you. If you connect your own Real-Debrid account, SCARY plays the files already in it, and only those: it never searches for sources or adds anything to the account. What you keep there is your responsibility.</string>
+    <string name="settings_content_notice">SCARY hosts no movies, and does not search for, store or link to video files, legal or otherwise. It shows public movie information and opens the movie in a streaming app already installed on this device, such as SCARY Web, Netflix or YouTube. What those apps play is up to them and to you. If you connect your own Real-Debrid account, SCARY plays the files already in it, and only those: it never searches for sources or adds anything to the account. What you keep there is your responsibility.</string>
     <string name="search_title">Search</string>
     <string name="search_hint">Title, director, year or kind of horror</string>
     <string name="search_no_results">No movies found for %1$s.</string>
@@ -128,7 +128,7 @@
     <string name="settings_lock_level">Lock from fear level</string>
     <string name="settings_lock_level_value">%1$d and up</string>
     <string name="settings_change_pin">Change PIN</string>
-    <string name="settings_parental_note">The lock covers movies opened from SCARY and these settings. It does not lock Stremio or other apps. Forgot the PIN? Clearing SCARY’s data in the TV system settings resets it, along with your other preferences.</string>
+    <string name="settings_parental_note">The lock covers movies opened from SCARY and these settings. It does not lock SCARY Web or other apps. Forgot the PIN? Clearing SCARY’s data in the TV system settings resets it, along with your other preferences.</string>
     <string name="settings_sounds">Ambient sounds</string>
     <string name="locked_badge">Locked</string>
     <string name="settings_online">Artwork and info from the internet</string>
@@ -212,7 +212,7 @@
         <item>Voice search hands over to this TV\'s own speech recognizer (usually Google). The recording goes to that service, not to SCARY; SCARY only receives the recognized text.</item>
         <item>Trailers that play by themselves (on once you agree when first asked; you can turn them off in settings): the player is YouTube\'s, in its privacy-enhanced mode (youtube-nocookie.com, and youtube.com as a last try when a trailer will not play there). When a trailer plays, YouTube (Google) receives your TV\'s IP address, device and browser details and the trailer\'s ID, under Google\'s privacy policy. SCARY blocks cookies in the player and deletes its storage when it closes. No trailer plays offline or in family night.</item>
         <item>Phone remote, only while you turn it on in settings: the TV serves a small page on your home network, which your phone opens by scanning a QR code. The code holds a one-time key that signs and encrypts every command between the phone and the TV, and the key is never sent over the network. Commands go straight from the phone to the TV and are not stored; search text and the TMDB key are then used as described above. The page loads nothing from the internet. The remote turns off when you disconnect it, after 30 minutes without use, or when forged commands arrive. To press keys in other apps (Stremio, Netflix…), the phone remote uses SCARY\'s accessibility service, only if you turned it on; it presses keys and reads nothing on the screen.</item>
-        <item>Watching, trailers and the store open Stremio, YouTube or Google Play. From that point their own privacy policies apply.</item>
+        <item>Watching, trailers and the store open SCARY Web, YouTube or Google Play. From that point their own privacy policies apply.</item>
         <item>Updates (official builds; you can turn the automatic check off in settings): at most every six hours SCARY asks GitHub for the official repository\'s update file. Nothing about you is sent; GitHub sees the TV\'s IP address. An update is downloaded only when you choose \"Update now\", installed only if it is signed with SCARY\'s key, and Android asks you to confirm.</item>
         <item>Ask SCARY (AI; off until you agree, once for each service; can be turned off in settings): your question and public facts about the films SCARY offers it to choose from (titles, years, kinds, fear level) go to the AI service you choose: Pollinations (free, no key) or a service with your own key (OpenAI, Anthropic, Google Gemini, Groq, OpenRouter, Mistral, DeepSeek, Pollinations, or an address you give). What you watched, your lists and anything that identifies you are never sent; a few words on your taste only if you turn that on. Keys are encrypted on this TV and sent only to their own service. The service sees the TV\'s IP address and its own terms apply; the free service may keep questions and answers. The chat is not saved.</item>
         <item>Sources (only if you use them): a magnet link you add goes to your own Real-Debrid account (its hash, name and trackers). If you set up a source of your own, what you search for and this TV\'s IP address go to that source only: to a Torznab indexer, your search words or the film\'s IMDb number with the indexer\'s key (unencrypted inside your home network when its address is http://); to a stream add-on, the film\'s IMDb number, with whatever settings its address holds. The address and key are kept encrypted on this TV. SCARY comes with no indexer, add-on, site or links, and keeps no searches.</item>
@@ -386,8 +386,8 @@
     <string name="bucket_title">Bucket list</string>
     <string name="bucket_button_count">Bucket list: films in it: %1$d</string>
     <string name="bucket_badge">Number %1$d in the bucket list</string>
-    <string name="bucket_explainer">Pick films to watch one after another. Start opens the first one in Stremio; each time you come back to SCARY, it asks whether to play the next.</string>
-    <string name="bucket_limits">SCARY opens each film\'s page in Stremio, where you choose a source and press Play. It cannot see when a film ends: coming back to SCARY (Home or Back) is the sign, judged by the time away.</string>
+    <string name="bucket_explainer">Pick films to watch one after another. Start opens the first one in SCARY Web; each time you come back to SCARY, it asks whether to play the next.</string>
+    <string name="bucket_limits">SCARY opens each film\'s page in SCARY Web, where you choose a source and press Play. It cannot see when a film ends: coming back to SCARY (Home or Back) is the sign, judged by the time away.</string>
     <string name="bucket_empty_title">The bucket list is empty</string>
     <string name="bucket_empty_body">Pick a few films for tonight, and SCARY will line them up.</string>
     <string name="bucket_pick">Pick films</string>
@@ -808,7 +808,7 @@
     <string name="stremio_signed_out_message">Stremio account disconnected</string>
     <string name="msg_stremio_synced">Synced with your Stremio library</string>
     <string name="row_stremio_continue">Continue in Stremio</string>
-    <string name="stremio_note_continue">You stopped at %1$s in Stremio: Watch in Stremio picks it up</string>
+    <string name="stremio_note_continue">You stopped at %1$s in Stremio</string>
     <string name="stremio_note_library">In your Stremio library</string>
     <string name="stremio_note_watched">Watched in Stremio</string>
     <string name="msg_safe_mode_over">Effects and sounds are back on.</string>

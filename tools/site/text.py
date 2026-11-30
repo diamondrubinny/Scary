@@ -43,11 +43,11 @@ T = {
 },
 "f4_t": {"en": "Bucket list", "he": "Bucket list", "ar": "Bucket list", "pt": "Bucket list", "ru": "Bucket list"},
 "f4_d": {
- "en": "Pick a few films, press Start, and they play one after another: each time you come back from Stremio, SCARY offers the next one.",
- "he": "בוחרים כמה סרטים, לוחצים \"התחלה\", והם מתנגנים אחד אחרי השני: בכל חזרה מ־Stremio,‏ SCARY מציעה את הבא.",
- "ar": "اختر بعض الأفلام واضغط «ابدأ»، فتُعرض واحدًا تلو الآخر: في كل عودة من Stremio يعرض عليك SCARY الفيلم التالي.",
- "pt": "Escolha alguns filmes, aperte Começar e eles tocam um depois do outro: cada vez que você volta do Stremio, o SCARY oferece o próximo.",
- "ru": "Выберите несколько фильмов, нажмите «Начать», и они пойдут один за другим: каждый раз, когда вы возвращаетесь из Stremio, SCARY предлагает следующий.",
+ "en": "Pick a few films, press Start, and they play one after another: each time you come back from SCARY Web, SCARY offers the next one.",
+ "he": "בוחרים כמה סרטים, לוחצים \"התחלה\", והם מתנגנים אחד אחרי השני: בכל חזרה מ־SCARY Web,‏ SCARY מציעה את הבא.",
+ "ar": "اختر بعض الأفلام واضغط «ابدأ»، فتُعرض واحدًا تلو الآخر: في كل عودة من SCARY Web يعرض عليك SCARY الفيلم التالي.",
+ "pt": "Escolha alguns filmes, aperte Começar e eles tocam um depois do outro: cada vez que você volta do SCARY Web, o SCARY oferece o próximo.",
+ "ru": "Выберите несколько фильмов, нажмите «Начать», и они пойдут один за другим: каждый раз, когда вы возвращаетесь из SCARY Web, SCARY предлагает следующий.",
 },
 "f6_t": {"en": "How much time do you have?", "he": "כמה זמן יש לך?", "ar": "كم لديك من الوقت؟", "pt": "Quanto tempo você tem?", "ru": "Сколько у вас времени?"},
 "f6_d": {

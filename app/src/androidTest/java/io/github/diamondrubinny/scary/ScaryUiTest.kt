@@ -483,7 +483,7 @@ class ScaryUiTest {
             hasContentDescription("Кроваво-красное", substring = true) or hasContentDescription("Profondo rosso", substring = true) or hasContentDescription("أحمر داكن", substring = true)
         waitFor(deepRed, ONLINE_TIMEOUT_MS)
         rule.onAllNodes(deepRed)[0].performClick()
-        waitFor(hasText(text(R.string.action_watch_stremio)))
+        waitFor(hasText(text(R.string.action_watch_app)))
         pressBack()
     }
 
@@ -1520,7 +1520,7 @@ class ScaryUiTest {
     @Test
     fun goingDownTheRowsShowsEachWholeRowWithItsTitleAndGoingUpBringsTheHeroBack() {
         waitForHomeFocus()
-        val watch = hasText(text(R.string.action_watch_stremio)) and isFocused()
+        val watch = hasText(text(R.string.action_watch_app)) and isFocused()
         val donate = hasContentDescription(text(R.string.donate_qr_description))
         waitFor(watch)
         rule.onNode(donate).assertExists()
@@ -1532,7 +1532,7 @@ class ScaryUiTest {
         }
         // And back up to the hero (Up lands on its nearest button), which comes back whole.
         val inRows = isFocused() and hasAnyAncestor(hasTestTag(HOME_ROWS_TAG))
-        val heroButton = listOf(R.string.action_watch_stremio, R.string.action_trailer, R.string.action_details)
+        val heroButton = listOf(R.string.action_watch_app, R.string.action_trailer, R.string.action_details)
             .map { hasText(text(it)) }.reduce { a, b -> a or b }
         fun onHero() = rule.onAllNodes(heroButton and isFocused()).fetchSemanticsNodes().isNotEmpty()
         fun cardInRows() = rule.onAllNodes(inRows).fetchSemanticsNodes().firstOrNull()?.id
@@ -1554,7 +1554,7 @@ class ScaryUiTest {
         waitForHomeFocus()
         val movie = bundledMovies().first { it.title == "The Shining" }
         rule.activity.startActivity(Intent(rule.activity, MainActivity::class.java).putExtra(DEBUG_OPEN, "details:${movie.id}"))
-        val watch = hasText(text(R.string.action_watch_stremio)) and isFocused()
+        val watch = hasText(text(R.string.action_watch_app)) and isFocused()
         // The page's heading is the film's name in the viewer's language (the feed has it in Hebrew: "הניצוץ").
         val language = Language.fromCode(rule.activity.resources.configuration.locales[0].language)
         val title = isHeading() and hasContentDescription(movie.displayTitle(language))
