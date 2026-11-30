@@ -15,7 +15,11 @@ A relay has to stay connected to both TVs for the whole evening. GitHub Pages se
 Actions job is a build that ends; neither keeps a live connection open for viewers. So the code lives here, in the
 repository, and runs on a server of your own.
 
+<<<<<<< HEAD
 ## Install (Ubuntu, Node 18 or newer: `apt-get install -y nodejs npm` gives 18 on 24.04)
+=======
+## Install (Ubuntu, Node 20 or newer)
+>>>>>>> origin/main
 
 Run as root on the server. It needs a DNS name pointing at the server; the example uses `sync.scary.network`.
 

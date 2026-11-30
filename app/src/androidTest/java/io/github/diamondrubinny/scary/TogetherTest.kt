@@ -54,11 +54,21 @@ class TogetherTest {
     fun theFriendsPauseAndPlayReachThisPlayerAndThisPlayersAreToldBack() {
         val clip = File(rule.activity.cacheDir, "test-clip.mp4")
         InstrumentationRegistry.getInstrumentation().context.assets.open("test-clip.mp4").use { input -> clip.outputStream().use(input::copyTo) }
-        val state = MutableStateFlow(TogetherRepository.State(Phase.WAITING, code = "ABCDEFGH", hosting = true))
+        // No room yet: the button makes one, as the relay would, and its code comes back.
+        val state = MutableStateFlow(TogetherRepository.State())
         val events = MutableSharedFlow<Event>(extraBufferCapacity = 8)
         val sent = CopyOnWriteArrayList<Together.Out>()
         var hosted = 0
-        val link = TogetherLink(state, events, send = { sent += it }, host = { hosted++ }, leave = {})
+        val link = TogetherLink(
+            state,
+            events,
+            send = { sent += it },
+            host = {
+                hosted++
+                state.value = TogetherRepository.State(Phase.WAITING, code = "ABCDEFGH", hosting = true)
+            },
+            leave = {},
+        )
         val session = PlayerSession(
             key = "test:together",
             playable = RealDebridRepository.Playable(clip.toURI().toString(), "Test clip") { null },
