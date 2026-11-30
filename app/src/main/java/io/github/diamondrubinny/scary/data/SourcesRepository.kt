@@ -321,13 +321,16 @@ class SourcesRepository(private val secrets: SecretStore) {
      * home-network address, or searches going through Tor: neither can fetch a file here), or when the link is not an
      * address.
      */
-    private fun fileAddress(link: String): FileAddress {
+    private fun fileAddress(link: String, sameHostOnly: Boolean = false): FileAddress {
         if (throughTor) return FileAddress.None("searches go through Tor, and the file is never asked for outside it")
         val asked = runCatching { URI(link) }.getOrNull() ?: return FileAddress.None("the release's link is not an address")
         val path = asked.rawPath?.takeIf { it.startsWith("/") } ?: return FileAddress.None("the release's link has no path")
         val indexers = configs.filterIsInstance<Config.Indexer>().mapNotNull { config -> runCatching { URI(config.address) }.getOrNull() }
             .filter { it.scheme == "https" && !it.host.isNullOrBlank() }
-        val home = indexers.firstOrNull { it.host.equals(asked.host, ignoreCase = true) } ?: indexers.singleOrNull()
+        // The release's own link may name the indexer by another name (Jackett names the address it was set up at);
+        // a redirect may not: an address on another host is another site, and SCARY does not go there.
+        val home = indexers.firstOrNull { it.host.equals(asked.host, ignoreCase = true) }
+            ?: (if (sameHostOnly) return FileAddress.None("the indexer sent the file on to another site (${asked.host?.take(60)})") else indexers.singleOrNull())
             ?: return FileAddress.None(if (indexers.isEmpty()) "no indexer is set up at an https address" else "the link names ${asked.host}, which is none of your indexers")
         if (LanHttp.target(home.toString()) != null) return FileAddress.None("the indexer is on the home network")
         return FileAddress.At("https://" + home.rawAuthority + path + (asked.rawQuery?.let { "?$it" }.orEmpty()))
@@ -361,6 +364,7 @@ class SourcesRepository(private val secrets: SecretStore) {
             is FileAddress.At -> first.url
             is FileAddress.None -> return@withContext FileResult.Missing(first.why)
         }
+        var hops = 0
         repeat(MAX_FILE_HOPS) {
             var connection: HttpURLConnection? = null
             try {
@@ -403,14 +407,21 @@ class SourcesRepository(private val secrets: SecretStore) {
                         }
                         // Anywhere else: only its path, asked for at the same indexer again.
                         val next = runCatching { URI(address).resolve(to).toString() }.getOrNull() ?: return@withContext FileResult.Missing("HTTP $code to an address that cannot be read")
-                        address = when (val again = fileAddress(next)) {
+                        hops++
+                        address = when (val again = fileAddress(next, sameHostOnly = true)) {
                             is FileAddress.At -> again.url
                             is FileAddress.None -> return@withContext FileResult.Missing(again.why)
                         }
                     }
                     else -> return@withContext FileResult.Missing(
-                        when (code) {
-                            401, 403 -> "HTTP $code: the indexer refused (its key, or a password in front of it)"
+                        (if (hops > 0) "after $hops redirect(s), " else "") + when (code) {
+                            // A password in front of the indexer (a web server's) says so in this header; the
+                            // indexer's own refusal of its key does not.
+                            401, 403 -> if (connection.getHeaderField("WWW-Authenticate") != null) {
+                                "HTTP $code: a password in front of the indexer asked for itself"
+                            } else {
+                                "HTTP $code: the indexer refused its own key in the link"
+                            }
                             404 -> "HTTP 404: the indexer no longer has this release"
                             in 500..599 -> "HTTP $code: the indexer could not get the file from the site"
                             else -> "HTTP $code"
