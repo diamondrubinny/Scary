@@ -168,6 +168,12 @@ object Torznab {
         private var capture = false
         private var title = ""
         private var links = ArrayList<String>()
+        // Where the .torrent file is, best first: the enclosure, then <link>. <guid> only names the release, and
+        // Jackett fills it with the site's page about it, listed before <link> (the owner's TV, 30 Nov 2026: that page
+        // was asked for as the file, and the indexer's password refused it).
+        private var enclosure: String? = null
+        private var link: String? = null
+        private var guid: String? = null
         private var size = 0L
         private var seeders = -1
         private var infoHash: String? = null
@@ -189,6 +195,9 @@ object Torznab {
                 inItem = items++ < MAX_ITEMS
                 title = ""
                 links = ArrayList()
+                enclosure = null
+                link = null
+                guid = null
                 size = 0L
                 seeders = -1
                 infoHash = null
@@ -202,7 +211,10 @@ object Torznab {
                     text.setLength(0)
                 }
                 "enclosure" -> {
-                    attributes.getValue("url")?.takeIf { it.length <= MAX_FIELD }?.let { links += it }
+                    attributes.getValue("url")?.takeIf { it.length <= MAX_FIELD }?.let {
+                        links += it
+                        if (enclosure == null) enclosure = it
+                    }
                     if (size == 0L) size = attributes.getValue("length")?.toLongOrNull()?.coerceAtLeast(0) ?: 0L
                 }
                 "attr" -> {
@@ -228,7 +240,14 @@ object Torznab {
                 val value = text.toString().trim()
                 when (element) {
                     "title" -> title = value.filterNot(Char::isISOControl).take(MAX_TITLE)
-                    "link", "guid" -> links += value
+                    "link" -> {
+                        links += value
+                        if (link == null) link = value
+                    }
+                    "guid" -> {
+                        links += value
+                        if (guid == null) guid = value
+                    }
                     "size" -> if (size == 0L) size = value.toLongOrNull()?.coerceAtLeast(0) ?: 0L
                     "jackettindexer", "prowlarrindexer" -> source = value.filterNot(Char::isISOControl).take(60)
                 }
@@ -245,8 +264,8 @@ object Torznab {
                     return
                 }
                 // Neither: the release is a link to a .torrent file. It is kept with that link, to be read when chosen.
-                val link = links.firstOrNull(::isFileLink) ?: return
-                candidates += Releases.Candidate(title, Magnets.Magnet(standIn(link), title.take(255)), source, size, seeders, Releases.tags(title), torrentLink = link)
+                val file = listOfNotNull(enclosure, link, guid).firstOrNull(::isFileLink) ?: return
+                candidates += Releases.Candidate(title, Magnets.Magnet(standIn(file), title.take(255)), source, size, seeders, Releases.tags(title), torrentLink = file)
             }
         }
     }

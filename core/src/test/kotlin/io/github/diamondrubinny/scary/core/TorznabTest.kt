@@ -167,4 +167,19 @@ class TorznabTest {
         assertEquals(Torznab.Answer.Unreadable, Torznab.capsAnswer("not xml"))
         assertEquals(Torznab.Answer.Unreadable, Torznab.capsAnswer("""<!DOCTYPE caps [<!ENTITY x "y">]><caps/>"""))
     }
+
+    @Test
+    fun `the torrent file is the link or the enclosure, never the site's page in guid`() {
+        // As Jackett writes it: <guid> (the site's page about the release) before <link> (the indexer's download).
+        val answer = Torznab.parse(feed("""<item><title>Pose.2026.1080p.WEB-DL</title>
+            <guid>https://site.example/Pose-2026-torrent-123.html</guid>
+            <link>https://indexer.example/dl/site/?jackett_apikey=k&amp;path=p&amp;file=Pose</link>
+            <enclosure url="https://indexer.example/dl/site/?jackett_apikey=k&amp;path=p&amp;file=Pose" length="2600000000" type="application/x-bittorrent"/>
+            </item>
+            <item><title>Only.Guid.1080p</title><guid>https://indexer.example/dl/9.torrent</guid></item>""")) as Torznab.Answer.Results
+        assertEquals(
+            listOf("https://indexer.example/dl/site/?jackett_apikey=k&path=p&file=Pose", "https://indexer.example/dl/9.torrent"),
+            answer.candidates.map { it.torrentLink },
+        )
+    }
 }
