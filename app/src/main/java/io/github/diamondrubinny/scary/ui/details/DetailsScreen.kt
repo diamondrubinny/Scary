@@ -251,12 +251,24 @@ fun DetailsScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.padding(top = 8.dp),
                     ) {
-                        ScaryButton(
-                            text = stringResource(R.string.action_watch_app),
-                            onClick = { onWatch(movie) },
-                            primary = true,
-                            focusRequester = watchFocus,
-                        )
+                        // With an account signed in, "Find sources" takes the watch button's place, as on the home
+                        // screen (the owner's choice, 1 Dec 2026); without one, "Watch" stays.
+                        if (onFindSources != null) {
+                            ScaryButton(
+                                text = stringResource(R.string.rd_sources_find),
+                                onClick = onFindSources,
+                                primary = true,
+                                focusRequester = watchFocus,
+                                modifier = Modifier.testTag(FIND_SOURCES_TAG),
+                            )
+                        } else {
+                            ScaryButton(
+                                text = stringResource(R.string.action_watch_app),
+                                onClick = { onWatch(movie) },
+                                primary = true,
+                                focusRequester = watchFocus,
+                            )
+                        }
                         if (continueEntry != null) {
                             ScaryButton(
                                 text = io.github.diamondrubinny.scary.ui.player.continueDetail(continueEntry),
@@ -270,9 +282,6 @@ fun DetailsScreen(
                                 onClick = { if (realDebridFiles.size == 1 && episodes.isEmpty()) onPlayRealDebrid(realDebridFiles[0]) else chooseFile = true },
                                 modifier = Modifier.testTag(PLAY_RD_TAG),
                             )
-                        }
-                        if (onFindSources != null) {
-                            ScaryButton(stringResource(R.string.rd_sources_find), onClick = onFindSources, modifier = Modifier.testTag(FIND_SOURCES_TAG))
                         }
                         // Noir: three weights. "Watch" is the filled one, the ways to play are framed, and what the viewer
                         // marks about the film (list, watched, loved…) is words, in the same order as before.
