@@ -235,6 +235,10 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
     val sourcesEnabled = booleanResource(R.bool.rd_sources_enabled)
     val rdMatches by viewModel.rdMatches.collectAsStateWithLifecycle()
     val playerSession by viewModel.player.collectAsStateWithLifecycle()
+    // Brother night (docs/BROTHER_NIGHT_PLAN.md): the room, the join dialog, and the name the friend sees.
+    val togetherRepo = viewModel.together
+    val togetherState by (togetherRepo?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(io.github.diamondrubinny.scary.data.TogetherRepository.State()) }).collectAsStateWithLifecycle()
+    var joiningTogether by remember { mutableStateOf(false) }
     val watchHistory by viewModel.watchHistory.collectAsStateWithLifecycle()
     val stremioState by viewModel.stremioState.collectAsStateWithLifecycle()
     val stremioLibrary by viewModel.stremioLibrary.collectAsStateWithLifecycle()
@@ -305,6 +309,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
             onDismissTasteInvite = viewModel::dismissTasteInvite,
             onAsk = { chip, prompt -> viewModel.openAsk(chip, prompt) },
             onOpenRealDebrid = viewModel::openRealDebrid,
+            onTogether = if (viewModel.together != null) ({ joiningTogether = true }) else null,
             onOpenProfiles = viewModel::openProfiles,
             onContinue = viewModel::continueWatching,
             onForgetContinue = viewModel::forgetWatching,
@@ -532,6 +537,18 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                             )
                         },
                         settings = viewModel.playerSettings,
+                        together = togetherRepo?.let { repo ->
+                            val myName = togetherName(state)
+                            remember(repo, playing.movieId, myName) {
+                                io.github.diamondrubinny.scary.ui.together.TogetherLink(
+                                    state = repo.state,
+                                    events = repo.events,
+                                    send = repo::send,
+                                    host = viewModel.togetherFilm(playing.movieId)?.let { film -> { repo.host(myName, film) } },
+                                    leave = repo::leave,
+                                )
+                            }
+                        },
                     )
                 }
                 state.loading -> LoadingView()
@@ -1052,6 +1069,27 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
             pinDialog?.let { dialog ->
                 PinDialog(state = dialog, onSubmit = viewModel::submitPin, onDismiss = viewModel::dismissPin)
             }
+            if (joiningTogether && togetherRepo != null) {
+                val myName = togetherName(state)
+                io.github.diamondrubinny.scary.ui.together.TogetherJoinDialog(
+                    state = togetherState,
+                    onJoin = { code -> togetherRepo.join(code, myName) },
+                    onDismiss = {
+                        joiningTogether = false
+                        if (togetherState.phase != io.github.diamondrubinny.scary.data.TogetherRepository.Phase.TOGETHER) togetherRepo.leave()
+                    },
+                )
+            }
+            // Joined a friend's room: their film's page opens, and the dialog closes.
+            LaunchedEffect(togetherState.phase, togetherState.film) {
+                val film = togetherState.film
+                if (joiningTogether && film != null && !togetherState.hosting &&
+                    togetherState.phase == io.github.diamondrubinny.scary.data.TogetherRepository.Phase.TOGETHER
+                ) {
+                    joiningTogether = false
+                    viewModel.openTogetherFilm(film, togetherState.peers.firstOrNull().orEmpty())
+                }
+            }
 
             MessageBanner(
                 message = message,
@@ -1091,3 +1129,9 @@ private enum class AiDialogKind { PROVIDER, KEY, KEY_FOR, URL, MODEL }
 private val RowsCacheWindow = LazyLayoutCacheWindow(aheadFraction = 0.5f, behindFraction = 0.25f)
 
 private val CardsCacheWindow = LazyLayoutCacheWindow(aheadFraction = 0.5f, behindFraction = 0.25f)
+
+/** The name a friend sees in Brother night: the viewer's profile, else a plain word. */
+@Composable
+private fun togetherName(state: io.github.diamondrubinny.scary.ui.home.HomeUiState): String =
+    io.github.diamondrubinny.scary.core.profiles.Profiles.active(state.profiles, state.activeProfileId).name
+        .ifEmpty { stringResource(R.string.together_default_name) }

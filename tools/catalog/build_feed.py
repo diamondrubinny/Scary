@@ -210,11 +210,18 @@ def gather(base, today):
     # Films no rule finds and SCARY wants (overrides.json): Cinemeta lists three genres at most, and for Alien none of
     # them is horror.
     always = included()
-    info = cinemeta_details(sorted(set(films) | set(popular) | always), known)
+    recent = recent_releases(today)
+    info = cinemeta_details(sorted(set(films) | set(popular) | always | set(recent)), known)
     wanted = []
-    for imdb in dict.fromkeys(popular + fresh + sorted(always)):
+    # A film just out is let in on Wikidata's word that it is horror: Cinemeta's genres for it are often not there yet
+    # (Stiletto had none on 1 Dec 2026). The other rules still apply: not for children, no documentary, no hidden country.
+    def just_out(known_film):
+        genres = set(known_film.get("g") or [])
+        return not genres & INDEX.OFF_THEME and not INDEX.hidden(known_film.get("c"))
+
+    for imdb in dict.fromkeys(popular + fresh + sorted(always) + sorted(recent)):
         known_film = info.get(imdb)
-        if imdb in films or not known_film or not (on_shelf(known_film) or imdb in always):
+        if imdb in films or not known_film or not (on_shelf(known_film) or imdb in always or (imdb in recent and just_out(known_film))):
             continue
         name = known_film.get("n")
         if not name or ADULT.search(name) or not known_film.get("y") or not 1895 <= known_film["y"] <= today.year:
@@ -245,7 +252,7 @@ def gather(base, today):
         if known_film is None:
             # Not reachable now: the film stays as the base has it, without a rating.
             known_film = {}
-        elif not on_shelf(known_film) and imdb not in always:
+        elif not on_shelf(known_film) and imdb not in always and not (imdb in recent and just_out(known_film)):
             continue
         if imdb not in always:
             if 0 < known_film.get("m", 0) < MIN_MINUTES:
@@ -268,7 +275,12 @@ def gather(base, today):
             film["g"] = other
         if known_film.get("r"):
             film["r"] = known_film["r"]
-        if known_film.get("rel"):
+        # The latest release up to today: a film that reached cinemas after a festival counts from cinemas.
+        out_by_now = [d for d in (known_film.get("rel", ""), recent.get(imdb, "")) if d and d <= today.isoformat()]
+        if out_by_now:
+            film["rel"] = max(out_by_now)
+        elif known_film.get("rel"):
+            # Not out yet anywhere: the app shows it as coming.
             film["rel"] = known_film["rel"]
         if known_film.get("m"):
             film["m"] = known_film["m"]
@@ -281,6 +293,31 @@ def gather(base, today):
 # A thriller for SCARY is a dark one: crime, mystery or drama, not a spy film or a caper (Casino Royale and Tenet led the
 # first trial's row).
 NOT_A_DARK_THRILLER = {"Action", "Adventure", "Comedy", "Sci-Fi", "Fantasy", "Romance", "Musical", "War", "Western", "Sport"}
+
+
+def recent_releases(today, days=400):
+    """
+    IMDb id -> the latest day a horror film was released anywhere, as Wikidata has it, for films out in the last
+    [days] (never a day still to come). Cinemeta's release date is a film's first screening, often a festival months
+    before cinemas (Hokum: May 2026 there, in cinemas 19 Nov), so without this "New nightmares" missed what is on now.
+    Only dates given to the day count: a year alone would read as 1 January.
+    """
+    since = (today - datetime.timedelta(days=days)).isoformat()
+    rows = INDEX.sparql(f"""
+        SELECT ?imdb (MAX(?d) AS ?date) WHERE {{
+          VALUES ?genre {{ {" ".join("wd:" + q for q in INDEX.HORROR_GENRES)} }}
+          ?f wdt:P31 wd:Q11424; wdt:P136 ?genre; wdt:P345 ?imdb;
+             p:P577/psv:P577 [wikibase:timeValue ?d; wikibase:timePrecision 11].
+          FILTER(?d >= "{since}T00:00:00Z"^^xsd:dateTime && ?d <= "{today.isoformat()}T23:59:59Z"^^xsd:dateTime)
+        }} GROUP BY ?imdb""")
+    out = {}
+    for row in rows:
+        imdb = row["imdb"]["value"]
+        day = row["date"]["value"][:10]
+        if IMDB.match(imdb) and re.match(r"^\d{4}-\d{2}-\d{2}$", day):
+            out[imdb] = max(out.get(imdb, ""), day)
+    print(f"{len(out)} horror films released in the last {days} days, by Wikidata's dates", file=sys.stderr)
+    return out
 
 
 def thriller_ok(info, today):
@@ -505,7 +542,10 @@ def build_rows(films, fresh, popular, about, today, more=None):
     # The horror films: a thriller or a series is in its own row only.
     everyone = [f for f in by_id.values() if "k" not in f]
     # New: out in the last twelve months (never one that is not out yet), in Cinemeta's order of popularity.
-    add("new_nightmares", [i for i in fresh if i in by_id and year_ago <= by_id[i].get("rel", "") <= today.isoformat()])
+    # The newest first: what is in cinemas now leads, then back through the year. Never one not out yet.
+    # A film of this year or the last: an old one re-released somewhere (Beware Boiúna, 2022, out again in Nov 2026) is not new.
+    new = [f for f in everyone if year_ago <= f.get("rel", "") <= today.isoformat() and f["y"] >= today.year - 1]
+    add("new_nightmares", [f["imdb"] for f in sorted(new, key=lambda f: (f["rel"], f.get("p", 0), f.get("r", 0)), reverse=True)])
     # Popular now: Cinemeta's order; without it, the best known films of the last five years.
     recent = sorted((f for f in everyone if f["y"] >= today.year - 5 and f.get("r", 0) >= 5.5), key=by_fame)
     add("popular", popular[:POPULAR_ROW] or [f["imdb"] for f in recent])

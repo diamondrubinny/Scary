@@ -178,6 +178,8 @@ fun PlayerScreen(
     bookmarks: List<Bookmark>,
     actions: PlayerActions,
     settings: WatchStore? = null,
+    /** Brother night: watching this film with a friend on their TV; none when null. */
+    together: io.github.diamondrubinny.scary.ui.together.TogetherLink? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -237,6 +239,9 @@ fun PlayerScreen(
     var nightOn by remember { mutableStateOf(settings?.nightSound == true && NightSound.supported) }
     var showBookmarks by remember { mutableStateOf(false) }
     var showEpisodes by remember { mutableStateOf(false) }
+    var showTogether by remember { mutableStateOf(false) }
+    val togetherFocus = remember { FocusRequester() }
+    val togetherState = together?.state?.collectAsState()?.value
     val episodeFocus = remember { FocusRequester() }
     var toast by remember { mutableStateOf<String?>(null) }
     var toastId by remember { mutableIntStateOf(0) }
@@ -542,7 +547,7 @@ fun PlayerScreen(
                 sinceSave = 0
                 latestActions.onProgress(position, duration)
             }
-            if (playing && !showBookmarks && !showTracks && !showEpisodes && System.currentTimeMillis() - lastInteraction > HIDE_AFTER_MS) controlsVisible = false
+            if (playing && !showBookmarks && !showTracks && !showEpisodes && !showTogether && System.currentTimeMillis() - lastInteraction > HIDE_AFTER_MS) controlsVisible = false
         }
     }
     // The window shows what the service has for this film as soon as it opens (when the viewer allows searching online).
@@ -580,7 +585,7 @@ fun PlayerScreen(
         delay(TOAST_MS)
         toast = null
     }
-    LaunchedEffect(controlsVisible, failed, showBookmarks, showTracks, showEpisodes, nextCountdown >= 0) {
+    LaunchedEffect(controlsVisible, failed, showBookmarks, showTracks, showEpisodes, showTogether, nextCountdown >= 0) {
         withFrameNanos { }
         runCatching {
             when {
@@ -588,6 +593,7 @@ fun PlayerScreen(
                 showTracks -> tracksFocus.requestFocus()
                 showBookmarks -> bookmarkListFocus.requestFocus()
                 showEpisodes -> episodeFocus.requestFocus()
+                showTogether -> togetherFocus.requestFocus()
                 controlsVisible || failed -> playPauseFocus.requestFocus()
                 else -> rootFocus.requestFocus()
             }
@@ -608,6 +614,10 @@ fun PlayerScreen(
             }
             showEpisodes -> {
                 showEpisodes = false
+                poke()
+            }
+            showTogether -> {
+                showTogether = false
                 poke()
             }
             else -> latestActions.onClose()
@@ -647,7 +657,7 @@ fun PlayerScreen(
                     if (event.type == KeyEventType.KeyUp) back()
                     return@onPreviewKeyEvent true
                 }
-                val hidden = !controlsVisible && !showBookmarks && !showTracks && !showEpisodes && nextCountdown < 0
+                val hidden = !controlsVisible && !showBookmarks && !showTracks && !showEpisodes && !showTogether && nextCountdown < 0
                 if (hidden && (code == AndroidKeyEvent.KEYCODE_DPAD_CENTER || code == AndroidKeyEvent.KEYCODE_ENTER)) {
                     when (event.type) {
                         KeyEventType.KeyDown -> {
@@ -837,6 +847,25 @@ fun PlayerScreen(
                 modifier = Modifier.align(Alignment.CenterEnd).padding(32.dp),
             )
         }
+        if (together != null && togetherState != null) {
+            io.github.diamondrubinny.scary.ui.together.TogetherSync(player, together, togetherState, ::say)
+        }
+        if (showTogether && togetherState != null && together != null) {
+            io.github.diamondrubinny.scary.ui.together.TogetherPanel(
+                state = togetherState,
+                onLeave = {
+                    together.leave()
+                    showTogether = false
+                    poke()
+                },
+                onClose = {
+                    showTogether = false
+                    poke()
+                },
+                focusRequester = togetherFocus,
+                modifier = Modifier.align(Alignment.CenterEnd).padding(32.dp),
+            )
+        }
         if (showEpisodes) {
             EpisodePanel(
                 episodes = session.episodes,
@@ -853,7 +882,7 @@ fun PlayerScreen(
                 modifier = Modifier.align(Alignment.CenterEnd).padding(32.dp),
             )
         }
-        AnimatedVisibility(visible = controlsVisible && !failed && !showBookmarks && !showTracks && !showEpisodes, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
+        AnimatedVisibility(visible = controlsVisible && !failed && !showBookmarks && !showTracks && !showEpisodes && !showTogether, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
             Column(
                 Modifier
                     .fillMaxWidth()
@@ -908,6 +937,21 @@ fun PlayerScreen(
                     }
                     if (session.next != null) {
                         ScaryButton(stringResource(R.string.player_next), onClick = latestActions.onPlayNext)
+                    }
+                    // Brother night: a code for a friend, or the room this film is already in.
+                    if (together != null && (together.host != null || togetherState?.active == true)) {
+                        ScaryButton(
+                            stringResource(R.string.together_button),
+                            onClick = {
+                                if (togetherState?.active != true) {
+                                    // The host waits for the friend, paused, and starts when they are ready.
+                                    player.pause()
+                                    together.host?.invoke()
+                                }
+                                showTogether = true
+                            },
+                            modifier = Modifier.testTag(io.github.diamondrubinny.scary.ui.together.TOGETHER_BUTTON_TAG),
+                        )
                     }
                     if (session.episodes.size > 1) {
                         // "Episodes" for a series; a film in parts has files, not episodes.

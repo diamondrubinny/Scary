@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary (Apache-2.0, see NOTICE). -->
+<resources>
+    <string name="together_title">Братский вечер</string>
+    <string name="together_give_code">Дайте другу этот код. Он вводит его на своём телевизоре: главный экран › Братский вечер.</string>
+    <string name="together_connecting">Подключение…</string>
+    <string name="together_waiting">Ждём друга…</string>
+    <string name="together_joined">%1$s присоединился. Когда он будет готов, нажмите «Играть», и вы начнёте вместе.</string>
+    <string name="together_qr">QR-код с кодом %1$s, чтобы отправить с телефона</string>
+    <string name="together_note">Каждый смотрит со своего аккаунта. Между телевизорами передаются только пауза, воспроизведение и место в фильме.</string>
+    <string name="together_back_to_film">Назад к фильму</string>
+    <string name="together_leave">Выйти из братского вечера</string>
+    <string name="together_problem_unreachable">Сервер братского вечера недоступен. Попробуйте позже.</string>
+    <string name="together_problem_no_room">Комнаты с таким кодом нет. Проверьте его у друга.</string>
+    <string name="together_problem_full">В этой комнате уже два телевизора.</string>
+    <string name="together_problem_too_many">Слишком много попыток. Подождите минуту и попробуйте снова.</string>
+    <string name="together_problem_bad_code">Код — это 8 букв и цифр.</string>
+    <string name="together_problem_blocked">VPN выключен, а блокировка включена, поэтому ничего не отправлено.</string>
+    <string name="together_came">%1$s присоединился к братскому вечеру</string>
+    <string name="together_left">%1$s вышел из братского вечера</string>
+    <string name="together_they_play">%1$s нажал «Играть». Смотрите вместе, приятного просмотра!</string>
+    <string name="together_they_paused">%1$s поставил на паузу. Продолжаете вместе</string>
+    <string name="together_they_jumped">%1$s перешёл к %2$s</string>
+    <string name="together_waiting_for">Ждём %1$s…</string>
+    <string name="together_ready">%1$s готов. Нажмите «Играть», чтобы начать вместе</string>
+    <string name="together_join_title">Присоединиться к братскому вечеру</string>
+    <string name="together_join_hint">Код из 8 символов от друга</string>
+    <string name="together_join">Присоединиться</string>
+    <string name="together_joined_play">Братский вечер с %1$s: включите фильм со своего аккаунта, и он начнётся вместе</string>
+    <string name="together_button">Братский вечер</string>
+    <string name="together_default_name">Друг</string>
+</resources>

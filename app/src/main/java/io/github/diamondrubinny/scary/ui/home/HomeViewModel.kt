@@ -158,6 +158,8 @@ class HomeViewModel(
     private val tunnel: io.github.diamondrubinny.scary.data.VpnRepository? = null,
     /** The viewer's TorBox account, a second one beside Real-Debrid; null in tests that do not need it. */
     private val torBox: io.github.diamondrubinny.scary.data.TorBoxRepository? = null,
+    /** Brother night's room (docs/BROTHER_NIGHT_PLAN.md); null in tests that do not need it. */
+    val together: io.github.diamondrubinny.scary.data.TogetherRepository? = null,
 ) : ViewModel() {
 
     private sealed interface CatalogState {
@@ -1900,6 +1902,23 @@ class HomeViewModel(
         play(file, rdFileFilms.value[key]?.id ?: session.movieId, if (finished) 0L else seen?.positionMs ?: 0L)
     }
 
+    /** The film a Brother night room is made for: the one playing, when SCARY knows its IMDb id. */
+    fun togetherFilm(movieId: String?): io.github.diamondrubinny.scary.core.together.Together.Film? {
+        val movie = movieId?.let(::movieById) ?: return null
+        return movie.imdbId.takeIf { Regex("^tt\\d{7,9}$").matches(it) }?.let {
+            io.github.diamondrubinny.scary.core.together.Together.Film(it, io.github.diamondrubinny.scary.core.together.Together.cleanText(movie.title, io.github.diamondrubinny.scary.core.together.Together.MAX_TITLE))
+        }
+    }
+
+    /**
+     * A friend's room was joined: their film's page opens here, with what to do next. Its sources are this viewer's
+     * own; nothing is added to their account without their choice.
+     */
+    fun openTogetherFilm(film: io.github.diamondrubinny.scary.core.together.Together.Film, host: String) {
+        show(R.string.together_joined_play, host)
+        openDetails(Cinemeta.ID_PREFIX + film.imdbId)
+    }
+
     fun onPlayerClosed() {
         episodeFiles = emptyList()
         _player.value = null
@@ -3209,6 +3228,7 @@ class HomeViewModel(
                     vpn = container.vpnWatcher,
                     tunnel = container.vpn,
                     torBox = container.torBox,
+                    together = container.together,
                 )
             }
         }
