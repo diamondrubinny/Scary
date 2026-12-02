@@ -821,6 +821,7 @@
     <string name="diag_quality">Origin check (films kept out of rows about a place · waiting for a language): %1$s</string>
     <string name="diag_film_quality">Film check (left out of the rows: incomplete · shorter than 45 min · no rating · rated under 5 · no fear in it): %1$s</string>
     <string name="diag_startup">Start: %1$s (time to the first rows, last and average of the last starts)</string>
+    <string name="diag_drawing">Drawing: %1$s per frame. This TV is slow for the moving background, so it is held still until SCARY starts again.</string>
     <string name="diag_none">No crashes or freezes recorded.</string>
     <string name="diag_clear">Clear diagnostics</string>
 </resources>

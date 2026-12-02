@@ -10,6 +10,7 @@ import androidx.compose.runtime.LongState
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
+import io.github.diamondrubinny.scary.core.stability.FramePace
 import kotlinx.coroutines.delay
 
 /**
@@ -24,20 +25,42 @@ import kotlinx.coroutines.delay
  * Read it in the draw phase only (inside a draw or graphicsLayer block), so a step never recomposes anything.
  */
 @Composable
-fun rememberAmbientTime(running: Boolean): LongState {
+fun rememberAmbientTime(running: Boolean, onTooSlow: (medianMs: Long) -> Unit = {}): LongState {
     val time = remember { mutableLongStateOf(0L) }
     LaunchedEffect(running) {
-        if (!running) return@LaunchedEffect
+        if (!running || SlowDrawing.detected) return@LaunchedEffect
+        // On a TV that cannot draw a frame in a step, the background is held still for the rest of the run (core
+        // FramePace): left moving, it would keep the TV drawing without rest.
+        val pace = FramePace(AMBIENT_STEP_MS)
         var last = withFrameMillis { it }
         while (true) {
             delay(AMBIENT_STEP_MS)
             val now = withFrameMillis { it }
+            pace.add(now - last)
             // After a pause (the screen was covered, the TV slept) the effects go on from where they were.
             time.longValue += (now - last).coerceIn(0L, MAX_STEP_MS)
             last = now
+            if (pace.tooSlow) {
+                SlowDrawing.detected = true
+                onTooSlow(pace.medianMs() ?: 0L)
+                return@LaunchedEffect
+            }
         }
     }
     return time
+}
+
+/**
+ * This TV was found too slow for moving effects ([rememberAmbientTime]); from then on, for as long as SCARY runs, the
+ * screen moves as when motion is reduced. Read in composition, so the screens that animate follow at once.
+ */
+object SlowDrawing {
+    private val state = androidx.compose.runtime.mutableStateOf(false)
+    var detected: Boolean
+        get() = state.value
+        set(value) {
+            state.value = value
+        }
 }
 
 const val AMBIENT_STEPS_PER_SECOND = 12

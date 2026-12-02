@@ -4,6 +4,7 @@
 # Copyright 2026 diamondrubinny. See the LICENSE and NOTICE files.
 # What SCARY costs a weak TV in its first minutes: memory, processor, frames and freezes, sampled from a cold start.
 # For the owner's report that the TV stops answering (1 Dec 2026). Prints everything to the job's log.
+# Run again on 2 Dec with the background held still on a slow TV (core FramePace): the drawing thread should rest.
 set -u
 PKG=io.github.diamondrubinny.scary
 ACT=$PKG/.MainActivity

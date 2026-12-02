@@ -8,6 +8,7 @@ import io.github.diamondrubinny.scary.remote.PhoneRemoteServer
 import io.github.diamondrubinny.scary.launch.HomeButtonService
 import io.github.diamondrubinny.scary.core.remote.RemoteProtocol.Command
 import android.os.SystemClock
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import android.annotation.SuppressLint
@@ -30,6 +31,7 @@ import io.github.diamondrubinny.scary.data.LanguageStore
 import io.github.diamondrubinny.scary.ui.theme.ScaryFonts
 import io.github.diamondrubinny.scary.launch.HomeRole
 import io.github.diamondrubinny.scary.stability.CrashGuard
+import io.github.diamondrubinny.scary.stability.HealthLog
 import io.github.diamondrubinny.scary.ui.home.LauncherStatus
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -170,7 +172,18 @@ class MainActivity : ComponentActivity() {
             )
             if (!deliver) return true
         }
-        return super.dispatchKeyEvent(event)
+        // A key that reaches an element the screen has just taken away (home rows rebuilt while the viewer presses a
+        // key) makes the toolkit throw. On the owner's TV that crashed SCARY, the TV's home screen, over and over
+        // (build 561, 2 Dec 2026: IllegalStateException in dispatchKeyEvent). The key is dropped instead, the focus
+        // goes back to the screen, and where it was thrown is kept for Settings › About › Diagnostics.
+        return try {
+            super.dispatchKeyEvent(event)
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "A key could not be delivered: ${e.javaClass.simpleName}")
+            HealthLog.recordCaught(this, e)
+            window.decorView.requestFocus()
+            true
+        }
     }
 
     /**
@@ -271,6 +284,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val TAG = "MainActivity"
         const val DEBUG_OPEN = "scary.debug.open"
         const val DEBUG_QUERY = "scary.debug.query"
         val ARROWS = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
