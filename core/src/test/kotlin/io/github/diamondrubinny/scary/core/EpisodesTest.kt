@@ -150,4 +150,22 @@ class EpisodesTest {
         // A lone episode has nothing to choose from either.
         assertEquals(emptyList<Episodes.Item>(), Episodes.siblings(Episodes.Item("d:2", "Show.S01E01.mkv"), files))
     }
+
+    @Test
+    fun `a season starts at the first episode not yet finished, never at its biggest file`() {
+        val season = listOf(
+            Episodes.Item("t:A:0", "Show.S01E10.Finale.1080p.mkv"),
+            Episodes.Item("t:A:1", "Show.S01E02.1080p.mkv"),
+            Episodes.Item("t:A:2", "Show.S01E01.1080p.mkv"),
+            Episodes.Item("t:A:3", "Show.S01E03.1080p.mkv"),
+        )
+        assertEquals("t:A:2", Episodes.whereToStart(season) { false }?.key)
+        // Episodes 1 and 2 watched to the end: on with 3.
+        assertEquals("t:A:3", Episodes.whereToStart(season) { it == "t:A:2" || it == "t:A:1" }?.key)
+        // All watched: from the start again.
+        assertEquals("t:A:2", Episodes.whereToStart(season) { true }?.key)
+        // A film, or a single episode, is not a season: the caller plays its main file.
+        assertEquals(null, Episodes.whereToStart(listOf(Episodes.Item("d:1", "A Film 1999.mkv"))) { false })
+        assertEquals(null, Episodes.whereToStart(listOf(Episodes.Item("d:2", "Show.S01E01.mkv"), Episodes.Item("d:3", "Extras.mkv"))) { false })
+    }
 }

@@ -133,7 +133,12 @@ class FilmFeedTest {
         assertTrue("Thousands of films: ${result.movies.size}", result.movies.size >= 3_500)
         assertTrue("New films are there", result.rows.any { it.id == "new_nightmares" })
         assertTrue("Thrillers and series have their rows", result.rows.map { it.id }.containsAll(listOf("thrillers", "series_must")))
-        assertTrue("A horror row holds no thriller and no series", result.rows.filter { it.id != "thrillers" && !it.id.startsWith("series_") }.all { row ->
+        // The thriller rows ("Dark thrillers", and "Crime and investigation" since 2 Dec 2026) hold thrillers only.
+        val thrillerRows = setOf("thrillers", "crime_thriller")
+        assertTrue("A thriller row holds thrillers only", result.rows.filter { it.id in thrillerRows }.all { row ->
+            row.movieIds.all { id -> result.movies.first { it.id == id }.let { !it.isSeries && it.genre != Genre.HORROR } }
+        })
+        assertTrue("A horror row holds no thriller and no series", result.rows.filter { it.id !in thrillerRows && !it.id.startsWith("series_") }.all { row ->
             row.movieIds.all { id -> result.movies.first { it.id == id }.let { !it.isSeries && it.genre == Genre.HORROR } }
         })
         // The series tab's rows (one per subject since 30 Nov 2026) hold series and nothing else.

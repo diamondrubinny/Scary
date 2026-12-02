@@ -115,6 +115,19 @@ object Episodes {
     }
 
     /**
+     * Where watching a series' files begins, when [files] are a series' episodes (two or more that give a number): the
+     * first episode, in order, that is not [finished]; the first one when all are. Null for anything else (a film, a
+     * film in parts, a single episode), where the caller plays its main file as before. A season that just arrived in
+     * the account starts here rather than at its biggest file, which was often the finale.
+     */
+    fun whereToStart(files: Collection<Item>, finished: (key: String) -> Boolean): Item? {
+        val numbered = files.mapNotNull { item -> numberOf(item.name)?.let { it to item } }
+        if (numbered.size < 2) return null
+        val inOrder = numbered.sortedWith(compareBy<Pair<Number, Item>> { it.first }.thenBy(NATURAL) { it.second.name }).map { it.second }
+        return inOrder.firstOrNull { !finished(it.key) } ?: inOrder.first()
+    }
+
+    /**
      * [files] for a list: a series' episodes together and in order, wherever its first file stood, and everything
      * else where it was. Files of one torrent that give no episode keep their torrent together, by name.
      */

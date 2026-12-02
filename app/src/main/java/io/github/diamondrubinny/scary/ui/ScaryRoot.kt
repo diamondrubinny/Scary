@@ -500,7 +500,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
         )
     }
 
-    ScaryTheme(reduceMotion = !state.effectsEnabled || !systemAnimations) {
+    ScaryTheme(reduceMotion = !state.effectsEnabled || !systemAnimations || io.github.diamondrubinny.scary.ui.fx.SlowDrawing.detected) {
         Box(Modifier.fillMaxSize().background(ScaryColors.Void).remoteKeysPastHiddenKeyboard()) {
             val current = screen
             val details = (current as? Screen.Details)?.let { viewModel.details(it.movieId, similarFor) }
@@ -510,7 +510,10 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
             // the rows above it costs the TV one picture per frame instead of every gradient again; the picture itself
             // is redrawn only when the slow ambient clock steps.
             if (current != Screen.Player) {
-                val ambient = rememberAmbientTime(running = !LocalReduceMotion.current)
+                val slowContext = LocalContext.current
+                val ambient = rememberAmbientTime(running = !LocalReduceMotion.current) { medianMs ->
+                    io.github.diamondrubinny.scary.stability.HealthLog.recordSlowDrawing(slowContext, medianMs)
+                }
                 Box(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
                     // A locked movie's art stays off the screen, as on its card.
                     MovieBackdrop(backdropMovie?.let { if (state.isLocked(it)) it.copy(posterUrl = null, backgroundUrl = null, logoUrl = null) else it }, ambient)
@@ -684,6 +687,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                     onAiSettings = viewModel::openSettings,
                     realDebridFiles = rdMatches?.takeIf { it.first == details.movie.id }?.second.orEmpty(),
                     onPlayRealDebrid = { file -> viewModel.playRealDebrid(file, details.movie.id) },
+                    finishedKeys = remember(watchHistory) { watchHistory.filter { viewModel.finished(it.key) }.mapTo(HashSet()) { it.key } },
                     onFindSources = if (sourcesEnabled && (realDebridState is RealDebridRepository.State.SignedIn || torBoxState is RealDebridRepository.State.SignedIn) && !state.familyNight) {
                         { viewModel.openSourcesFor(details.movie) }
                     } else {

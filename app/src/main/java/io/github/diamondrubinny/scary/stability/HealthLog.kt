@@ -31,6 +31,7 @@ object HealthLog {
     private const val QUALITY = "quality"
     private const val FILM_QUALITY = "film_quality"
     private const val STARTS = "starts"
+    private const val DRAWING = "drawing"
     private const val MAX_STARTS = 5
     private const val OWN_PACKAGE = "io.github.diamondrubinny.scary"
     private const val FRAMES = 4
@@ -51,6 +52,8 @@ object HealthLog {
         val filmQuality: String? = null,
         /** "16.11 21:10 · 3.2 s · 3.0 s on average of 5": how long SCARY took, from opening, to show its first rows. */
         val startup: String? = null,
+        /** "02.12 15:49 · 250 ms": the moving background was held still, and how long this TV took per frame. */
+        val drawing: String? = null,
     )
 
     fun read(context: Context): Report {
@@ -64,6 +67,7 @@ object HealthLog {
             prefs.getString(QUALITY, null),
             prefs.getString(FILM_QUALITY, null),
             startupLine(prefs.getString(STARTS, null)),
+            prefs.getString(DRAWING, null),
         )
     }
 
@@ -74,6 +78,21 @@ object HealthLog {
         val root = generateSequence(error) { it.cause.takeIf { cause -> cause !== it } }.take(5).last()
         val line = "${stamp()} · ${root.javaClass.simpleName} ${where(root.stackTrace)}"
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit(commit = true) { putString(CRASH, line) }
+    }
+
+    /**
+     * A failure SCARY caught and lived through (a key the toolkit could not deliver, 2 Dec 2026), shown as the last
+     * crash with "caught": where it was thrown, in the toolkit's own frames too, since SCARY's frame alone said only
+     * that it came from a key press.
+     */
+    fun recordCaught(context: Context, error: Throwable) {
+        val line = "${stamp()} · caught ${error.javaClass.simpleName} ${where(error.stackTrace, ownOnly = false)}"
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putString(CRASH, line) }
+    }
+
+    /** The moving background was held still on this TV: frames took [medianMs] each (core FramePace). */
+    fun recordSlowDrawing(context: Context, medianMs: Long) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { putString(DRAWING, "${stamp()} · $medianMs ms") }
     }
 
     /** The online catalog's last answer: "OK" or the kind of failure (an HTTP code, a network error's type). */
@@ -141,8 +160,8 @@ object HealthLog {
     }
 
     /** "at HomeViewModel.kt:512 (buildState) ← …": SCARY's own frames first, else the top of the stack. */
-    private fun where(frames: Array<StackTraceElement>): String {
-        val own = frames.filter { it.className.startsWith(OWN_PACKAGE) }
+    private fun where(frames: Array<StackTraceElement>, ownOnly: Boolean = true): String {
+        val own = if (ownOnly) frames.filter { it.className.startsWith(OWN_PACKAGE) } else emptyList()
         val shown = (own.ifEmpty { frames.toList() }).take(FRAMES)
         return shown.joinToString(" ← ", prefix = "at ") { "${it.fileName ?: it.className.substringAfterLast('.')}:${it.lineNumber} (${it.methodName})" }
     }
