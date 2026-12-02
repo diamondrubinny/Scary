@@ -9,4 +9,5 @@
     <string name="player_episode_watched">נצפה %1$d%%</string>
     <string name="msg_qr_description">קוד למצלמת הטלפון: הוא פותח את הכתובת הזאת בטלפון.</string>
     <string name="episode_play_next">לנגן: עונה %1$d · פרק %2$d</string>
+    <string name="player_find_episodes">חיפוש פרקים נוספים</string>
 </resources>

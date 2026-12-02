@@ -9,4 +9,5 @@
     <string name="player_episode_watched">Просмотрено %1$d%%</string>
     <string name="msg_qr_description">Код для камеры телефона: открывает этот адрес на телефоне.</string>
     <string name="episode_play_next">Смотреть: сезон %1$d · серия %2$d</string>
+    <string name="player_find_episodes">Найти другие серии</string>
 </resources>

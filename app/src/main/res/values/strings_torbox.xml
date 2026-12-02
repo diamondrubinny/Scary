@@ -29,4 +29,10 @@
     <string name="rd_torrent_error_no_file">The source did not give this release\'s torrent file, so nothing was added. Try another release.</string>
     <string name="source_file_why">Why: %1$s</string>
     <string name="debrid_answer">The account\'s own answer: %1$s</string>
+    <string name="tb_unreachable">TorBox could not be reached. Try again later.</string>
+    <string name="tb_torrent_error_slots">Your TorBox account has no free place for another torrent. Delete one, or wait for one to finish.</string>
+    <string name="tb_torrent_error_refused">TorBox blocks this file, so it cannot be added. Try another release or another film.</string>
+    <string name="tb_torrent_error_too_big">This torrent is too big for your TorBox plan.</string>
+    <string name="tb_torrent_error_dead">TorBox could not fetch this torrent, so it was removed from your account.</string>
+    <string name="tb_torrent_error_not_allowed">Your TorBox plan does not allow this. Check your plan on TorBox\'s site, or send the release to another account.</string>
 </resources>

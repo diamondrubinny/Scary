@@ -203,7 +203,18 @@ internal fun pullText(pull: RdPullState): String = when (pull) {
     RdPullState.Invalid -> stringResource(R.string.rd_torrent_invalid)
     is RdPullState.Downloading -> stringResource(R.string.rd_torrent_downloading, pull.progress)
     is RdPullState.Failed -> stringResource(
-        when (pull.reason) {
+        // The message names the account the torrent went to: TorBox's refusals are TorBox's, not Real-Debrid's.
+        if (pull.service == io.github.diamondrubinny.scary.data.DebridAccounts.Service.TORBOX) when (pull.reason) {
+            PullError.UNREACHABLE -> R.string.tb_unreachable
+            PullError.SLOTS_FULL -> R.string.tb_torrent_error_slots
+            PullError.REFUSED -> R.string.tb_torrent_error_refused
+            PullError.TOO_BIG -> R.string.tb_torrent_error_too_big
+            PullError.NO_VIDEO -> R.string.rd_torrent_error_no_video
+            PullError.DEAD -> R.string.tb_torrent_error_dead
+            PullError.NOT_ALLOWED -> R.string.tb_torrent_error_not_allowed
+            PullError.LIMIT -> R.string.rd_torrent_error_limit
+            PullError.NO_FILE -> R.string.rd_torrent_error_no_file
+        } else when (pull.reason) {
             PullError.UNREACHABLE -> R.string.rd_unreachable
             PullError.SLOTS_FULL -> R.string.rd_torrent_error_slots
             PullError.REFUSED -> R.string.rd_torrent_error_refused

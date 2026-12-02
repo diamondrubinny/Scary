@@ -128,6 +128,19 @@ object Episodes {
     }
 
     /**
+     * The words to search the viewer's sources by for more of [name]'s season: the series' [title] when SCARY knows
+     * it, else the words before the episode's number in the file's name, then the season ("The Midnight Club S01").
+     * Null when [name] gives no episode, or nothing names the series.
+     */
+    fun seasonQuery(name: String, title: String? = null): String? {
+        val found = find(name) ?: return null
+        val series = title?.trim()?.takeIf { it.isNotEmpty() }
+            ?: name.take(found.start).replace(Regex("[._\\[\\]()]+"), " ").replace(Regex("\\s+"), " ").trim().trimEnd('-', ' ').trim()
+        if (series.isEmpty()) return null
+        return "%s S%02d".format(java.util.Locale.ROOT, series, found.number.season)
+    }
+
+    /**
      * [files] for a list: a series' episodes together and in order, wherever its first file stood, and everything
      * else where it was. Files of one torrent that give no episode keep their torrent together, by name.
      */

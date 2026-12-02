@@ -29,4 +29,10 @@
     <string name="rd_torrent_error_no_file">A fonte não entregou o arquivo torrent deste lançamento, então nada foi adicionado. Tente outro lançamento.</string>
     <string name="source_file_why">Motivo: %1$s</string>
     <string name="debrid_answer">A resposta da própria conta: %1$s</string>
+    <string name="tb_unreachable">Não foi possível acessar o TorBox. Tente mais tarde.</string>
+    <string name="tb_torrent_error_slots">Sua conta TorBox não tem vaga para mais um torrent. Exclua um ou espere um terminar.</string>
+    <string name="tb_torrent_error_refused">O TorBox bloqueia este arquivo, então ele não pode ser adicionado. Tente outra versão ou outro filme.</string>
+    <string name="tb_torrent_error_too_big">Este torrent é grande demais para o seu plano do TorBox.</string>
+    <string name="tb_torrent_error_dead">O TorBox não conseguiu baixar este torrent, por isso ele foi removido da sua conta.</string>
+    <string name="tb_torrent_error_not_allowed">Seu plano do TorBox não permite isso. Confira seu plano no site do TorBox ou envie a versão para outra conta.</string>
 </resources>

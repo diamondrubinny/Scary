@@ -29,4 +29,10 @@
     <string name="rd_torrent_error_no_file">لم يقدّم المصدر ملف التورنت لهذا الإصدار، فلم يُضَف شيء. جرّب إصدارًا آخر.</string>
     <string name="source_file_why">السبب: %1$s</string>
     <string name="debrid_answer">ردّ الحساب نفسه: %1$s</string>
+    <string name="tb_unreachable">تعذّر الوصول إلى TorBox. حاول مرة أخرى لاحقًا.</string>
+    <string name="tb_torrent_error_slots">لا يوجد في حسابك على TorBox مكان شاغر لتورنت آخر. احذف واحدًا أو انتظر حتى ينتهي أحدها.</string>
+    <string name="tb_torrent_error_refused">يحظر TorBox هذا الملف، لذلك لا يمكن إضافته. جرّب إصدارًا آخر أو فيلمًا آخر.</string>
+    <string name="tb_torrent_error_too_big">هذا التورنت أكبر مما تسمح به خطتك على TorBox.</string>
+    <string name="tb_torrent_error_dead">لم يتمكن TorBox من جلب هذا التورنت، لذلك أُزيل من حسابك.</string>
+    <string name="tb_torrent_error_not_allowed">خطتك على TorBox لا تسمح بذلك. تحقّق من خطتك على موقع TorBox، أو أرسل الإصدار إلى حساب آخر.</string>
 </resources>

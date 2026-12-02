@@ -29,4 +29,10 @@
     <string name="rd_torrent_error_no_file">Источник не выдал торрент-файл этого релиза, поэтому ничего не добавлено. Попробуйте другой релиз.</string>
     <string name="source_file_why">Причина: %1$s</string>
     <string name="debrid_answer">Ответ самого аккаунта: %1$s</string>
+    <string name="tb_unreachable">Не удалось связаться с TorBox. Попробуйте позже.</string>
+    <string name="tb_torrent_error_slots">В вашем аккаунте TorBox нет свободного места для ещё одного торрента. Удалите один или дождитесь окончания загрузки.</string>
+    <string name="tb_torrent_error_refused">TorBox блокирует этот файл, поэтому добавить его нельзя. Попробуйте другой релиз или другой фильм.</string>
+    <string name="tb_torrent_error_too_big">Этот торрент слишком большой для вашего тарифа TorBox.</string>
+    <string name="tb_torrent_error_dead">TorBox не смог загрузить этот торрент, поэтому он удалён из аккаунта.</string>
+    <string name="tb_torrent_error_not_allowed">Ваш тариф TorBox этого не позволяет. Проверьте тариф на сайте TorBox или отправьте релиз в другой аккаунт.</string>
 </resources>

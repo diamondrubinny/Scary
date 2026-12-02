@@ -314,7 +314,7 @@ sealed interface Screen {
     /** Adding a magnet link to the viewer's Real-Debrid account, and its newest torrents (the sources feature). */
     data object RdTorrents : Screen
     /** Searching the viewer's own indexer for a release to add (the sources feature); with [movieId], for that film. */
-    data class RdSources(val movieId: String? = null) : Screen
+    data class RdSources(val movieId: String? = null, val query: String? = null) : Screen
     /** "Who is watching?": choosing, adding and changing profiles. */
     data object Profiles : Screen
     /** The internal player, playing the session in HomeViewModel.player. */
@@ -336,7 +336,12 @@ sealed interface RdPullState {
     data object Invalid : RdPullState
     data class Downloading(val progress: Int) : RdPullState
     /** [detail]: what the account itself answered, shown under the words. */
-    data class Failed(val reason: io.github.diamondrubinny.scary.data.RealDebridRepository.PullError, val detail: String? = null) : RdPullState
+    data class Failed(
+        val reason: io.github.diamondrubinny.scary.data.RealDebridRepository.PullError,
+        val detail: String? = null,
+        /** The account the torrent was sent to, so the message names it; null when none was asked yet. */
+        val service: io.github.diamondrubinny.scary.data.DebridAccounts.Service? = null,
+    ) : RdPullState
 }
 
 /** What the viewer's indexer answered for the last search. */
@@ -379,6 +384,8 @@ class PlayerSession(
     val online: OnlineSubtitleSource? = null,
     /** The series' episodes (or a film's parts) among the viewer's files, in order, this file included; empty when it stands alone. */
     val episodes: List<PlayerEpisode> = emptyList(),
+    /** For a series' episode: what "Find more episodes" searches the viewer's sources for ("Show S01"); else null. */
+    val moreEpisodesQuery: String? = null,
 )
 
 /**

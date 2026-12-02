@@ -29,4 +29,10 @@
     <string name="rd_torrent_error_no_file">המקור לא מסר את קובץ הטורנט של התוצאה הזו, ולכן לא נוסף דבר. נסו תוצאה אחרת.</string>
     <string name="source_file_why">הסיבה: %1$s</string>
     <string name="debrid_answer">התשובה של החשבון עצמו: %1$s</string>
+    <string name="tb_unreachable">לא הצלחנו להגיע ל-TorBox. נסו שוב מאוחר יותר.</string>
+    <string name="tb_torrent_error_slots">אין בחשבון ה-TorBox שלכם מקום פנוי לטורנט נוסף. מחקו אחד, או חכו שאחד יסתיים.</string>
+    <string name="tb_torrent_error_refused">TorBox חוסם את הקובץ הזה, ולכן אי אפשר להוסיף אותו. נסו מהדורה אחרת או סרט אחר.</string>
+    <string name="tb_torrent_error_too_big">הטורנט הזה גדול מדי לתוכנית ה-TorBox שלכם.</string>
+    <string name="tb_torrent_error_dead">TorBox לא הצליח להוריד את הטורנט הזה, ולכן הוא הוסר מהחשבון.</string>
+    <string name="tb_torrent_error_not_allowed">התוכנית שלכם ב-TorBox לא מאפשרת את זה. בדקו את התוכנית באתר של TorBox, או שלחו את המהדורה לחשבון אחר.</string>
 </resources>
