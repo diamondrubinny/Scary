@@ -336,7 +336,12 @@ sealed interface RdPullState {
     data object Invalid : RdPullState
     data class Downloading(val progress: Int) : RdPullState
     /** [detail]: what the account itself answered, shown under the words. */
-    data class Failed(val reason: io.github.diamondrubinny.scary.data.RealDebridRepository.PullError, val detail: String? = null) : RdPullState
+    data class Failed(
+        val reason: io.github.diamondrubinny.scary.data.RealDebridRepository.PullError,
+        val detail: String? = null,
+        /** The account the torrent was sent to, so the message names it; null when none was asked yet. */
+        val service: io.github.diamondrubinny.scary.data.DebridAccounts.Service? = null,
+    ) : RdPullState
 }
 
 /** What the viewer's indexer answered for the last search. */

@@ -1587,13 +1587,15 @@ class HomeViewModel(
         _rdTorrents.update { it.copy(pull = RdPullState.Working) }
         pullWatch?.cancel()
         pullWatch = viewModelScope.launch {
+            // The account it goes to, as DebridAccounts.pull picks it, so a refusal names the right one.
+            val target = service ?: repository.services.firstOrNull()
             val result = repository.pull(magnet, service)
             _rdTorrents.update {
                 it.copy(
                     pull = when (result) {
                         is RealDebridRepository.Pull.Ready -> RdPullState.Idle
                         is RealDebridRepository.Pull.Downloading -> RdPullState.Downloading(result.progress)
-                        is RealDebridRepository.Pull.Failed -> RdPullState.Failed(result.reason, result.detail)
+                        is RealDebridRepository.Pull.Failed -> RdPullState.Failed(result.reason, result.detail, target)
                     },
                 )
             }
@@ -1615,6 +1617,10 @@ class HomeViewModel(
     private fun firstToPlay(files: List<RealDebrid.RdFile>): RealDebrid.RdFile? =
         Episodes.whereToStart(files.map { Episodes.Item(it.key, it.name) }, ::finished)?.let { start -> files.firstOrNull { it.key == start.key } }
             ?: RealDebrid.mainFile(files)
+
+    private fun serviceOfTorrent(id: String): io.github.diamondrubinny.scary.data.DebridAccounts.Service =
+        if (io.github.diamondrubinny.scary.core.torbox.TorBox.parseStatusId(id) != null) io.github.diamondrubinny.scary.data.DebridAccounts.Service.TORBOX
+        else io.github.diamondrubinny.scary.data.DebridAccounts.Service.REAL_DEBRID
 
     /** Whether the viewer watched [key] to the end (past the credits), by SCARY's own history of their files. */
     fun finished(key: String): Boolean {
@@ -1647,7 +1653,7 @@ class HomeViewModel(
                 }
                 RealDebrid.TorrentState.FAILED -> {
                     repository.deleteTorrent(torrentId)
-                    _rdTorrents.update { it.copy(pull = RdPullState.Failed(RealDebridRepository.PullError.DEAD)) }
+                    _rdTorrents.update { it.copy(pull = RdPullState.Failed(RealDebridRepository.PullError.DEAD, service = serviceOfTorrent(torrentId))) }
                     refreshRdTorrents()
                     return
                 }
