@@ -47,6 +47,11 @@ YEAR = "https://cinemeta-catalogs.strem.io/year/catalog/movie/year/genre={}{}.js
 # Beside horror films: the most popular thrillers, and horror series, each in a row of its own.
 THRILLERS = "https://v3-cinemeta.strem.io/catalog/movie/top/genre=Thriller{}.json"
 SERIES = "https://v3-cinemeta.strem.io/catalog/series/top/genre=Horror{}.json"
+# Dark suspense series beside the horror ones: Cinemeta's most popular thriller and mystery series (the series tab's
+# "Dark suspense" row).
+SERIES_THRILLERS = "https://v3-cinemeta.strem.io/catalog/series/top/genre=Thriller{}.json"
+SERIES_MYSTERIES = "https://v3-cinemeta.strem.io/catalog/series/top/genre=Mystery{}.json"
+SERIES_DARK_PAGES = 6
 THRILLER_PAGES = 30
 # Cinemeta's horror series catalog ends near 440 (checked 30 Nov 2026): all of it, for the series tab's rows.
 SERIES_PAGES = 10
@@ -124,6 +129,7 @@ def details(meta):
     if match:
         year = int(match.group(1))
     directors = text_list(meta.get("director"))
+    writers = [w for w in text_list(meta.get("writer")) if isinstance(w, str)][:12]
     country = meta.get("country") if isinstance(meta.get("country"), str) else ""
     name = INDEX.title_of(meta.get("name")) if isinstance(meta.get("name"), str) else None
     description = meta.get("description") if isinstance(meta.get("description"), str) else ""
@@ -135,6 +141,8 @@ def details(meta):
         "o": " ".join(description.split())[:MAX_ABOUT],
         "g": genres, "r": rating, "rel": released, "y": year, "c": country[:120], "n": name,
         "d": INDEX.clean(directors[0], MAX_NAME) if directors else None,
+        # For the rows only (Stephen King's), never written to the feed.
+        "w": [INDEX.clean(w, MAX_NAME) for w in writers if INDEX.clean(w, MAX_NAME)],
     }
 
 
@@ -287,6 +295,11 @@ def gather(base, today):
         out.append(film)
     print(f"Cleaning: {shorts} short films (under {MIN_MINUTES} minutes) and {adult} lesser-known adult titles left out; {years} years corrected to IMDb's", file=sys.stderr)
     about = {imdb: (info.get(imdb) or {}).get("o", "") for imdb in films}
+    for imdb in films:
+        countries = [c.strip().lower() for c in ((info.get(imdb) or {}).get("c") or "").split(",") if c.strip()]
+        FILM_COUNTRY[imdb] = countries[0] if countries else ""
+        FILM_COUNTRIES[imdb] = set(countries)
+        FILM_WRITERS[imdb] = (info.get(imdb) or {}).get("w") or []
     return out, [i for i in fresh if i in films], [i for i in popular if i in films], about
 
 
@@ -330,13 +343,26 @@ def thriller_ok(info, today):
 
 
 def series_ok(info, today):
-    # A series so new that nobody rated it yet is let in; an older one needs a fair rating (6.0: the series tab's
+    # A series so new that nobody rated it yet is let in; an older one needs a fair rating (5.5: the series tab's
     # category rows need more than the must-see row's handful, which keeps asking for 6.5).
-    return on_shelf(info) and ((info.get("r") or 0) >= 6.0 or (not info.get("r") and (info.get("y") or 0) >= today.year - 1))
+    return on_shelf(info) and ((info.get("r") or 0) >= 5.5 or (not info.get("r") and (info.get("y") or 0) >= today.year - 1))
+
+
+def dark_series_ok(info, today):
+    """A thriller or mystery series that is dark (crime, mystery or drama, no comedy or action caper) and well rated."""
+    genres = set(info.get("g") or [])
+    return (
+        genres & {"Thriller", "Mystery"} and genres & {"Crime", "Mystery", "Drama"} and not genres & NOT_A_DARK_THRILLER
+        and not genres & INDEX.OFF_THEME and not INDEX.hidden(info.get("c")) and (info.get("r") or 0) >= 7.0
+    )
 
 
 # What each series is about, for the series rows' word rules only: never written to the feed.
 SERIES_ABOUT = {}
+# Each film's first country and its writers (Cinemeta), for the rows about a place and Stephen King's; never written.
+FILM_COUNTRY = {}
+FILM_COUNTRIES = {}
+FILM_WRITERS = {}
 
 
 def extras(today, taken):
@@ -346,12 +372,17 @@ def extras(today, taken):
     and, for each kind, its row.
     """
     picked, rows = [], {}
-    for kind, url, pages, fits in (("thriller", THRILLERS, THRILLER_PAGES, thriller_ok), ("series", SERIES, SERIES_PAGES, series_ok)):
+    for kind, url, pages, fits in (
+        ("thriller", THRILLERS, THRILLER_PAGES, thriller_ok),
+        ("series", SERIES, SERIES_PAGES, series_ok),
+        ("series_dark", SERIES_THRILLERS, SERIES_DARK_PAGES, dark_series_ok),
+        ("series_dark", SERIES_MYSTERIES, SERIES_DARK_PAGES, dark_series_ok),
+    ):
         metas = catalog(lambda extra, u=url: u.format(extra), pages)
         if metas is None:
             print(f"Cinemeta's {kind} catalog did not answer: none this time", file=sys.stderr)
             continue
-        rows[kind] = []
+        rows.setdefault(kind, [])
         for meta in metas:
             imdb = meta.get("imdb_id") or meta.get("id")
             if not isinstance(imdb, str) or not IMDB.match(imdb) or imdb in taken:
@@ -359,13 +390,13 @@ def extras(today, taken):
             info = details(meta)
             if not fits(info, today) or not info.get("n") or ADULT.search(info["n"]) or not info.get("y") or not 1895 <= info["y"] <= today.year:
                 continue
-            span = re.match(r"^\d{4}\s*[–-]\s*(\d{4})?", str(meta.get("releaseInfo") or "")) if kind == "series" else None
+            span = re.match(r"^\d{4}\s*[–-]\s*(\d{4})?", str(meta.get("releaseInfo") or "")) if kind != "thriller" else None
             taken.add(imdb)
             picked.append((kind, imdb, info, span))
             # The must-see row keeps its bar; the category rows (build_rows) take the rest too.
             if kind != "series" or (info.get("r") or 0) >= 6.5 or not info.get("r"):
                 rows[kind].append(imdb)
-            if kind == "series":
+            if kind != "thriller":
                 SERIES_ABOUT[imdb] = info.get("o", "")
     described = {film["imdb"]: film for film in INDEX.by_imdb([imdb for _, imdb, _, _ in picked]).values()}
     films = []
@@ -373,7 +404,8 @@ def extras(today, taken):
         wikidata = described.get(imdb, {})
         titles = {lang: title for lang, title in wikidata.get("t", {}).items() if lang in LANGS}
         titles["en"] = info["n"]
-        film = {"imdb": imdb, "t": titles, "y": info["y"], "p": min(wikidata.get("p", 0), 500), "k": kind}
+        # A dark suspense series is a series all the same; only its row says what kind.
+        film = {"imdb": imdb, "t": titles, "y": info["y"], "p": min(wikidata.get("p", 0), 500), "k": "thriller" if kind == "thriller" else "series"}
         other = [g for g in info.get("g") or [] if g not in ("Horror", "Thriller") and GENRE.match(g)][:6]
         if other:
             film["g"] = other
@@ -526,6 +558,43 @@ SERIES_ROWS = [
 ]
 
 
+ASIA = {"japan", "south korea", "korea", "china", "hong kong", "taiwan", "thailand", "indonesia", "philippines", "malaysia", "vietnam", "singapore", "cambodia"}
+SPANISH = {"spain", "mexico", "argentina", "chile", "colombia", "peru", "uruguay", "venezuela", "ecuador", "bolivia", "paraguay", "cuba", "dominican republic", "puerto rico", "guatemala", "costa rica"}
+EUROPE = {
+    "united kingdom", "uk", "ireland", "france", "italy", "germany", "west germany", "spain", "portugal", "belgium", "netherlands",
+    "luxembourg", "switzerland", "austria", "denmark", "norway", "sweden", "finland", "iceland", "poland", "czech republic",
+    "czechia", "czechoslovakia", "slovakia", "hungary", "romania", "bulgaria", "greece", "serbia", "croatia", "slovenia",
+    "bosnia and herzegovina", "estonia", "latvia", "lithuania", "ukraine", "soviet union", "russia", "belarus", "yugoslavia", "malta",
+}
+PSYCHOLOGICAL = words("psycholog", "obsess", "paranoi", "madness", "delusion", "manipulat", "gaslight", "his mind", "her mind", "identity")
+
+
+# A Hollywood film made with money or crews from elsewhere (Knock at the Cabin, Blade II led the first trial's rows)
+# is not a film of that place: one whose countries include these is left out of the rows about a place.
+ENGLISH_STUDIO = {"united states", "usa", "canada", "australia"}
+
+
+def place(rows):
+    return lambda f, text: FILM_COUNTRY.get(f["imdb"], "") in rows and not FILM_COUNTRIES.get(f["imdb"], set()) & ENGLISH_STUDIO
+
+
+# The library's categories beyond the subgenre rows: (id, rule on a film and its text, lowest rating, fewest Wikipedias).
+# A row about a place asks for fewer Wikipedias: a well-known film there has fewer articles than an American one.
+CATEGORY_ROWS = [
+    ("witches", lambda f, text: "witch" in f.get("s", []) or bool(words("witch", "covens?\\b", "warlock", "sorceress", "black magic").search(text)), 5.5, 5),
+    ("body_horror", lambda f, text: "body" in f.get("s", []) or bool(words("body horror", "mutat", "parasit", "metamorph", "disfigur", "grotesque").search(text)), 5.5, 5),
+    ("cosmic_horror", lambda f, text: "cosmic" in f.get("s", []) or bool(words("lovecraft", "eldritch", "cthulhu", "cosmic (?:horror|terror|entity)", "old ones", "from beyond").search(text)), 5.5, 3),
+    ("animal_attacks", lambda f, text: "animal" in f.get("s", []) or bool(words("sharks?\\b", "crocodile", "alligator", "piranha", "killer (?:bees|ants|snakes?|spiders?|bears?|dogs?|whales?|rats|birds)", "bear attack", "wolves", "anaconda", "venomous").search(text)), 5.0, 3),
+    ("survival", lambda f, text: "survival" in f.get("s", []) or bool(words("surviv", "stranded", "trapped", "wilderness", "hunted", "fight for (?:their|his|her) lives").search(text)), 6.0, 5),
+    ("giallo", lambda f, text: "giallo" in f.get("s", []) or (FILM_COUNTRY.get(f["imdb"]) == "italy" and f["y"] <= 1985 and bool({"Thriller", "Mystery", "Crime"} & set(f.get("g", [])))), 5.8, 2),
+    ("classic_monsters", lambda f, text: f["y"] <= 1965 and bool(MONSTERS.search(text) or words("frankenstein", "dracula", "mummy", "wolf man", "invisible man", "phantom").search(text)), 6.0, 5),
+    ("stephen_king", lambda f, text: any(w.lower() == "stephen king" for w in FILM_WRITERS.get(f["imdb"], [])), 5.0, 2),
+    ("asian_horror", place(ASIA), 6.0, 3),
+    ("spanish_horror", place(SPANISH), 5.8, 2),
+    ("european_horror", place(EUROPE - {"united kingdom", "uk"}), 6.2, 5),
+]
+
+
 def build_rows(films, fresh, popular, about, today, more=None):
     everywhere, per_row = overrides()
     by_id = {f["imdb"]: f for f in films if f["imdb"] not in everywhere}
@@ -558,14 +627,23 @@ def build_rows(films, fresh, popular, about, today, more=None):
     add("horror_comedy", [f["imdb"] for f in sorted(funny, key=by_fame)])
     classics = [f for f in everyone if f["y"] <= 1980 and f.get("r", 0) >= 6.8 and f.get("p", 0) >= 15]
     add("classics", [f["imdb"] for f in sorted(classics, key=by_fame)])
+    # The library's other categories (the names the app holds for them since the hand-picked library, core FeedCatalog;
+    # the ids are core Categories', so the app goes on filling each from Cinemeta at its end).
+    for row_id, fits, rating, wikipedias in CATEGORY_ROWS:
+        picked = [f for f in everyone if known_enough(f, rating, wikipedias) and fits(f, f["t"]["en"] + ". " + about.get(f["imdb"], ""))]
+        add(row_id, [f["imdb"] for f in sorted(picked, key=by_fame)])
     add("thrillers", (more or {}).get("thriller", []))
+    thrillers = sorted((f for f in by_id.values() if f.get("k") == "thriller"), key=by_fame)
+    add("crime_thriller", [f["imdb"] for f in thrillers if "Crime" in f.get("g", [])])
     add("series_must", (more or {}).get("series", []))
+    add("series_suspense", (more or {}).get("series_dark", []))
     # The series tab's rows, one subject each, from what each series is about (its description and IMDb's genres),
     # best rated first. A series may be in more than one. A row with fewer than MIN_ROW series is left out.
     # Stories only: a hosted show, a web series or true accounts (BuzzFeed Unsolved, Joe Bob Briggs, A Haunting led
     # the first trial's rows by their ratings) are not what these rows are for. The best known first, as for films.
+    dark_only = set((more or {}).get("series_dark", []))
     series = sorted(
-        (f for f in by_id.values() if f.get("k") == "series" and not set(f.get("g", [])) & NOT_A_STORY
+        (f for f in by_id.values() if f.get("k") == "series" and f["imdb"] not in dark_only and not set(f.get("g", [])) & NOT_A_STORY
          and not NOT_A_STORY_WORDS.search(SERIES_ABOUT.get(f["imdb"], ""))),
         key=by_fame,
     )
