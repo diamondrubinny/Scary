@@ -96,6 +96,7 @@ import java.time.format.FormatStyle
 /** Test tags of "About this film ✦" and its text. */
 const val AI_ABOUT_TAG = "aiAbout"
 const val PLAY_RD_TAG = "playRealDebrid"
+const val PLAY_NEXT_EPISODE_TAG = "playNextEpisode"
 const val FIND_SOURCES_TAG = "findSources"
 const val CONTINUE_RD_TAG = "continueRealDebrid"
 const val STREMIO_NOTE_TAG = "stremioNote"
@@ -155,6 +156,8 @@ fun DetailsScreen(
     onAiSettings: () -> Unit = {},
     /** The viewer's own Real-Debrid files that are this film (found in their account only); empty hides the button. */
     realDebridFiles: List<io.github.diamondrubinny.scary.core.realdebrid.RealDebrid.RdFile> = emptyList(),
+    /** The viewer's files watched to the end, by key: where a series goes on ("Play: Season 1 · Episode 3"). */
+    finishedKeys: Set<String> = emptySet(),
     onPlayRealDebrid: (io.github.diamondrubinny.scary.core.realdebrid.RealDebrid.RdFile) -> Unit = {},
     /** "Find sources" in the viewer's own indexer (a build with the sources feature, signed in); null hides it. */
     onFindSources: (() -> Unit)? = null,
@@ -168,6 +171,7 @@ fun DetailsScreen(
     val watchFocus = remember { FocusRequester() }
     // "Play from Real-Debrid" with more than one of the viewer's files for this film: which one.
     var chooseFile by remember { mutableStateOf(false) }
+    // A series: the episode to go on with, in order (core Episodes.whereToStart): one press, no list to pick from.
     // A series' files are its episodes (by season and episode, from the names), picked from a list of their own.
     val episodes = remember(movie.id, realDebridFiles) {
         if (movie.isSeries) io.github.diamondrubinny.scary.core.realdebrid.FileMatch.forSeries(movie, realDebridFiles) else emptyList()
@@ -274,6 +278,18 @@ fun DetailsScreen(
                                 text = io.github.diamondrubinny.scary.ui.player.continueDetail(continueEntry),
                                 onClick = { onContinue(continueEntry) },
                                 modifier = Modifier.testTag(CONTINUE_RD_TAG),
+                            )
+                        }
+                        val next = remember(episodes, finishedKeys) {
+                            io.github.diamondrubinny.scary.core.player.Episodes.whereToStart(
+                                episodes.distinctBy { it.season to it.episode }.map { io.github.diamondrubinny.scary.core.player.Episodes.Item(it.file.key, it.file.name) },
+                            ) { it in finishedKeys }?.let { start -> episodes.firstOrNull { it.file.key == start.key } }
+                        }
+                        if (next != null) {
+                            ScaryButton(
+                                text = stringResource(R.string.episode_play_next, next.season, next.episode),
+                                onClick = { onPlayRealDebrid(next.file) },
+                                modifier = Modifier.testTag(PLAY_NEXT_EPISODE_TAG),
                             )
                         }
                         if (realDebridFiles.isNotEmpty()) {

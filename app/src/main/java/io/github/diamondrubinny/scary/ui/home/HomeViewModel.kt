@@ -1602,10 +1602,24 @@ class HomeViewModel(
             val screen = backStack.value.last()
             if (result is RealDebridRepository.Pull.Ready && (screen == Screen.RdTorrents || screen is Screen.RdSources)) {
                 // Asked from a film's page: the file is that film, for its subtitles and "Continue watching".
-                RealDebrid.mainFile(result.files)?.let { playRealDebrid(it, movieId = (screen as? Screen.RdSources)?.movieId) }
+                firstToPlay(result.files)?.let { playRealDebrid(it, movieId = (screen as? Screen.RdSources)?.movieId) }
             }
             if (result is RealDebridRepository.Pull.Downloading) playWhenFetched(repository, result.torrentId)
         }
+    }
+
+    /**
+     * The file a torrent that just arrived starts with: a season's first episode not yet watched to the end (core
+     * Episodes.whereToStart; the player then goes on episode after episode), else its main file, as for a film.
+     */
+    private fun firstToPlay(files: List<RealDebrid.RdFile>): RealDebrid.RdFile? =
+        Episodes.whereToStart(files.map { Episodes.Item(it.key, it.name) }, ::finished)?.let { start -> files.firstOrNull { it.key == start.key } }
+            ?: RealDebrid.mainFile(files)
+
+    /** Whether the viewer watched [key] to the end (past the credits), by SCARY's own history of their files. */
+    fun finished(key: String): Boolean {
+        val entry = watchStore?.entry(key) ?: return false
+        return entry.durationMs > 0 && entry.positionMs >= entry.durationMs * WatchHistory.FINISHED_FRACTION
     }
 
     /** The pull being waited for, so a new one (or leaving the screens) ends the wait. */
@@ -1627,7 +1641,7 @@ class HomeViewModel(
                 RealDebrid.TorrentState.READY -> {
                     _rdTorrents.update { it.copy(pull = RdPullState.Idle) }
                     refreshRdTorrents()
-                    val file = repository.torrentVideos(torrentId)?.let(RealDebrid::mainFile)
+                    val file = repository.torrentVideos(torrentId)?.let(::firstToPlay)
                     if (file == null) show(R.string.rd_play_failed) else playRealDebrid(file, movieId = (screen as? Screen.RdSources)?.movieId)
                     return
                 }

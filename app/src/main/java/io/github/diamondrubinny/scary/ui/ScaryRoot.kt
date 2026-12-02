@@ -687,6 +687,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                     onAiSettings = viewModel::openSettings,
                     realDebridFiles = rdMatches?.takeIf { it.first == details.movie.id }?.second.orEmpty(),
                     onPlayRealDebrid = { file -> viewModel.playRealDebrid(file, details.movie.id) },
+                    finishedKeys = remember(watchHistory) { watchHistory.filter { viewModel.finished(it.key) }.mapTo(HashSet()) { it.key } },
                     onFindSources = if (sourcesEnabled && (realDebridState is RealDebridRepository.State.SignedIn || torBoxState is RealDebridRepository.State.SignedIn) && !state.familyNight) {
                         { viewModel.openSourcesFor(details.movie) }
                     } else {
