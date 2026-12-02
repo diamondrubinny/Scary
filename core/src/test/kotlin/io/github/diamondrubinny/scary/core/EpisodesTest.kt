@@ -168,4 +168,16 @@ class EpisodesTest {
         assertEquals(null, Episodes.whereToStart(listOf(Episodes.Item("d:1", "A Film 1999.mkv"))) { false })
         assertEquals(null, Episodes.whereToStart(listOf(Episodes.Item("d:2", "Show.S01E01.mkv"), Episodes.Item("d:3", "Extras.mkv"))) { false })
     }
+
+    @Test
+    fun `more of a season is searched by the series and its season`() {
+        assertEquals("The Midnight Club S01", Episodes.seasonQuery("The Midnight Club S01E01 The Final Chapter.mp4"))
+        assertEquals("The Haunting of Hill House S02", Episodes.seasonQuery("The.Haunting.of.Hill.House.S02E05.1080p.mkv"))
+        assertEquals("Show S02", Episodes.seasonQuery("[Show] - 2x05 - Title.mkv"))
+        // The title SCARY knows wins over the file's spelling.
+        assertEquals("The Midnight Club S01", Episodes.seasonQuery("midnight.club.s01e02.mkv", "The Midnight Club"))
+        // A film, or an episode with nothing before its number, gives no search.
+        assertNull(Episodes.seasonQuery("Alien.1979.1080p.mkv"))
+        assertNull(Episodes.seasonQuery("S01E02.mkv"))
+    }
 }

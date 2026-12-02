@@ -144,6 +144,7 @@ const val PLAYER_TOAST_TAG = "playerToast"
 const val PLAYER_NO_SOUND_TAG = "playerNoSound"
 const val PLAYER_EPISODES_TAG = "playerEpisodes"
 const val PLAYER_EPISODE_LIST_TAG = "playerEpisodeList"
+const val PLAYER_FIND_EPISODES_TAG = "playerFindEpisodes"
 fun episodeTag(key: String) = "episode:$key"
 
 class PlayerActions(
@@ -157,6 +158,8 @@ class PlayerActions(
     val onPlayNext: () -> Unit,
     /** An episode chosen in the "Episodes" list, by its key. */
     val onPlayEpisode: (key: String) -> Unit = {},
+    /** "Find more episodes": the viewer's sources, searched for the rest of the season. */
+    val onFindEpisodes: () -> Unit = {},
 )
 
 /**
@@ -871,6 +874,12 @@ fun PlayerScreen(
                 episodes = session.episodes,
                 playingKey = session.key,
                 focusRequester = episodeFocus,
+                onFindMore = session.moreEpisodesQuery?.let {
+                    {
+                        showEpisodes = false
+                        latestActions.onFindEpisodes()
+                    }
+                },
                 onPlay = { key ->
                     showEpisodes = false
                     if (key == session.key) poke() else latestActions.onPlayEpisode(key)
@@ -953,9 +962,10 @@ fun PlayerScreen(
                             modifier = Modifier.testTag(io.github.diamondrubinny.scary.ui.together.TOGETHER_BUTTON_TAG),
                         )
                     }
-                    if (session.episodes.size > 1) {
-                        // "Episodes" for a series; a film in parts has files, not episodes.
-                        val series = session.episodes.any { it.episode > 0 }
+                    if (session.episodes.size > 1 || session.moreEpisodesQuery != null) {
+                        // "Episodes" for a series (even with one episode in the account, to find the rest);
+                        // a film in parts has files, not episodes.
+                        val series = session.moreEpisodesQuery != null || session.episodes.any { it.episode > 0 }
                         ScaryButton(
                             stringResource(if (series) R.string.player_episodes else R.string.player_parts),
                             onClick = { showEpisodes = true },
@@ -1190,8 +1200,10 @@ private fun EpisodePanel(
     onPlay: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    /** "Find more episodes", for a series; null for a film in parts. */
+    onFindMore: (() -> Unit)? = null,
 ) {
-    val series = episodes.any { it.episode > 0 }
+    val series = onFindMore != null || episodes.any { it.episode > 0 }
     Column(
         modifier
             .widthIn(max = 520.dp)
@@ -1247,7 +1259,18 @@ private fun EpisodePanel(
                 }
             }
         }
-        ScaryButton(stringResource(R.string.player_close), onClick = onClose)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            onFindMore?.let { find ->
+                // With no episode of the list playing (a lone episode), the focus starts here, so it always has a place.
+                val first = episodes.none { it.key == playingKey }
+                ScaryButton(
+                    stringResource(R.string.player_find_episodes),
+                    onClick = find,
+                    modifier = (if (first) Modifier.focusRequester(focusRequester) else Modifier).testTag(PLAYER_FIND_EPISODES_TAG),
+                )
+            }
+            ScaryButton(stringResource(R.string.player_close), onClick = onClose)
+        }
     }
 }
 

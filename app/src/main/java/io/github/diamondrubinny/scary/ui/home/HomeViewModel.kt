@@ -1860,7 +1860,9 @@ class HomeViewModel(
             // The film SCARY knows this file for (its IMDb id is exact); else the file's name is read when subtitles are searched.
             val film = movieId?.let(::movieById)
             val online = subtitleRepository?.source(file.name, film?.imdbId?.takeIf { it.isNotBlank() }, film?.isSeries ?: false)
-            val session = PlayerSession(file.key, playable, movieId, startAtMs, next, file.subtitles, repository::subtitleFile, online, episodes)
+            // The rest of the season may not be in the account yet: the player offers to look for it.
+            val more = Episodes.seasonQuery(file.name, film?.takeIf { it.isSeries }?.title)
+            val session = PlayerSession(file.key, playable, movieId, startAtMs, next, file.subtitles, repository::subtitleFile, online, episodes, more)
             val replacing = _player.value != null
             _player.value = session
             if (!replacing) push(Screen.Player)
@@ -1914,6 +1916,23 @@ class HomeViewModel(
         val seen = watchStore?.entry(key)
         val finished = seen != null && seen.durationMs > 0 && seen.positionMs >= seen.durationMs * WatchHistory.FINISHED_FRACTION
         play(file, rdFileFilms.value[key]?.id ?: session.movieId, if (finished) 0L else seen?.positionMs ?: 0L)
+    }
+
+    /**
+     * "Find more episodes" in the player's list: the player closes and the viewer's sources are searched for the
+     * season ("Show S01"). Nothing is added to the account until the viewer picks a release. The parental lock was
+     * already passed to play this series; family night still keeps sources closed.
+     */
+    fun findMoreEpisodes() {
+        val session = _player.value ?: return
+        val query = session.moreEpisodesQuery ?: return
+        if (latestPrefs?.familyNight == true) return show(R.string.rd_family_night)
+        val movieId = session.movieId?.takeIf { movieById(it)?.isSeries == true }
+        onPlayerClosed()
+        _rdSearch.value = RdSearchState.Idle
+        _rdTorrents.update { it.copy(pull = RdPullState.Idle) }
+        backStack.update { stack -> (if (stack.last() == Screen.Player) stack.dropLast(1) else stack) + Screen.RdSources(movieId, query) }
+        if (indexerHost.value != null) searchSources(query)
     }
 
     /** The film a Brother night room is made for: the one playing, when SCARY knows its IMDb id. */

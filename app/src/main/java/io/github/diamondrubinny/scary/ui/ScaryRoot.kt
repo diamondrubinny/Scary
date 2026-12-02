@@ -537,6 +537,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                                 onRemoveBookmark = viewModel::removeBookmark,
                                 onPlayNext = viewModel::playNext,
                                 onPlayEpisode = viewModel::playEpisode,
+                                onFindEpisodes = viewModel::findMoreEpisodes,
                             )
                         },
                         settings = viewModel.playerSettings,
@@ -764,7 +765,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                     },
                 )
                 current is Screen.RdSources -> RdSourcesScreen(
-                    initialQuery = remember(current.movieId) { current.movieId?.let(viewModel::sourceQuery).orEmpty() },
+                    initialQuery = remember(current) { current.query ?: current.movieId?.let(viewModel::sourceQuery).orEmpty() },
                     search = rdSearch,
                     pull = rdTorrents.pull,
                     indexerHost = indexerHost,

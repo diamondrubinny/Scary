@@ -41,6 +41,8 @@ import io.github.diamondrubinny.scary.ui.home.PlayerEpisode
 import io.github.diamondrubinny.scary.ui.home.PlayerSession
 import io.github.diamondrubinny.scary.ui.player.PLAYER_EPISODES_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_EPISODE_LIST_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_FIND_EPISODES_TAG
+import io.github.diamondrubinny.scary.ui.realdebrid.RD_SOURCES_TAG
 import io.github.diamondrubinny.scary.ui.player.episodeTag
 import io.github.diamondrubinny.scary.ui.player.ONLINE_SEARCH_TAG
 import io.github.diamondrubinny.scary.ui.player.ONLINE_TOGGLE_TAG
@@ -59,12 +61,14 @@ import io.github.diamondrubinny.scary.ui.player.PLAYER_BOOKMARKS_TAG
 import io.github.diamondrubinny.scary.ui.player.CONTINUE_CARD_TAG
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertCountEquals
 import io.github.diamondrubinny.scary.ui.components.REAL_DEBRID_NAV_TAG
 import io.github.diamondrubinny.scary.ui.realdebrid.REAL_DEBRID_TAG
 import io.github.diamondrubinny.scary.ui.settings.REAL_DEBRID_ROW_TAG
 import io.github.diamondrubinny.scary.ui.stremio.STREMIO_TAG
 import io.github.diamondrubinny.scary.ui.settings.STREMIO_ROW_TAG
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -191,6 +195,45 @@ class PlayerTest {
             waitFor(hasText(text(R.string.continue_removed)))
             val store = (rule.activity.application as ScaryApplication).container.watchStore
             assertTrue("The file's saved spot is forgotten", store.entry("d:TESTCLIP") == null)
+        } finally {
+            rule.runOnUiThread { vm.clearWatchHistory() }
+        }
+    }
+
+    /**
+     * "Find more episodes": a lone episode of a series still offers the list, with the focus on the button, and the
+     * button closes the player and opens the sources with the season to search for ("Show S01").
+     */
+    @Test
+    fun aLoneEpisodeOffersToFindTheRestOfItsSeason() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val clip = File(rule.activity.cacheDir, "test-clip.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("test-clip.mp4").use { input -> clip.outputStream().use(input::copyTo) }
+        val vm = viewModel()
+        val session = PlayerSession(
+            key = "t:LONE:0",
+            playable = RealDebridRepository.Playable(clip.toURI().toString(), "Show.S01E01.mkv") { null },
+            movieId = null,
+            startAtMs = 0L,
+            moreEpisodesQuery = "Show S01",
+        )
+        try {
+            rule.runOnUiThread { vm.playForTest(session) }
+            waitFor(hasTestTag(PLAYER_TAG))
+            waitFor(hasText(text(R.string.player_pause)))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            waitFor(hasText(text(R.string.player_play)))
+            rule.onNode(hasTestTag(PLAYER_EPISODES_TAG)).performClick()
+            waitFor(hasTestTag(PLAYER_EPISODE_LIST_TAG))
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_FIND_EPISODES_TAG) and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNode(hasTestTag(PLAYER_FIND_EPISODES_TAG)).performClick()
+            waitFor(hasTestTag(RD_SOURCES_TAG))
+            rule.onAllNodes(hasTestTag(PLAYER_TAG)).assertCountEquals(0)
+            // The sources open on the season (the field itself shows once the viewer has a source).
+            assertEquals(io.github.diamondrubinny.scary.ui.home.Screen.RdSources(null, "Show S01"), vm.screen.value)
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(RD_SOURCES_TAG)).fetchSemanticsNodes().isEmpty() }
+            rule.onAllNodes(hasTestTag(PLAYER_TAG)).assertCountEquals(0)
         } finally {
             rule.runOnUiThread { vm.clearWatchHistory() }
         }
