@@ -10,4 +10,8 @@
     <string name="msg_qr_description">رمز لكاميرا الهاتف: يفتح هذا العنوان على الهاتف.</string>
     <string name="episode_play_next">تشغيل: الموسم %1$d · الحلقة %2$d</string>
     <string name="player_find_episodes">البحث عن حلقات أخرى</string>
+    <string name="player_next_missing">الحلقة التالية ليست في حسابك بعد.</string>
+    <string name="player_next_episode_in">الحلقة التالية بعد %1$d</string>
+    <string name="player_skip_intro">تخطّي المقدمة</string>
+    <string name="player_skip_credits">تخطّي شارة النهاية</string>
 </resources>

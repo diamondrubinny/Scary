@@ -105,6 +105,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.media3.common.Format
 import androidx.media3.common.text.Cue
+import io.github.diamondrubinny.scary.core.player.IntroSkip
 import io.github.diamondrubinny.scary.core.player.LanguagePrefs
 import io.github.diamondrubinny.scary.core.player.Languages
 import io.github.diamondrubinny.scary.core.player.OnlineSubtitles
@@ -145,6 +146,8 @@ const val PLAYER_NO_SOUND_TAG = "playerNoSound"
 const val PLAYER_EPISODES_TAG = "playerEpisodes"
 const val PLAYER_EPISODE_LIST_TAG = "playerEpisodeList"
 const val PLAYER_FIND_EPISODES_TAG = "playerFindEpisodes"
+const val PLAYER_MISSING_NEXT_TAG = "playerMissingNext"
+const val PLAYER_SKIP_INTRO_TAG = "playerSkipIntro"
 fun episodeTag(key: String) = "episode:$key"
 
 class PlayerActions(
@@ -251,6 +254,20 @@ fun PlayerScreen(
     // Delayed subtitles: each cue (text, or pictures) waits until the film reaches its time plus the delay.
     val pendingCues = remember { ArrayDeque<Triple<Long, String, List<Cue>>>() }
     var nextCountdown by remember { mutableIntStateOf(-1) }
+    // The next episode is offered once, at the credits; "Cancel" means the viewer stays for the rest of this one.
+    var nextOffered by remember { mutableStateOf(false) }
+    var nextDeclined by remember { mutableStateOf(false) }
+    // At the end of an episode whose next one is not in the account: "Find more episodes".
+    var offerFind by remember { mutableStateOf(false) }
+    // "Skip intro" (core IntroSkip): the intro this series' episodes have, learned from the viewer's own jumps.
+    val introSeries = remember(session.key) { IntroSkip.seriesKey(session.playable.title) }
+    var introRange by remember { mutableStateOf(introSeries?.let { settings?.intro(it) }) }
+    val introTracker = remember { IntroSkip.Tracker() }
+    // Jumps teach only once the episode plays on its own (not the jump to a saved spot), and never our own skip.
+    var learnAfterMs by remember { mutableLongStateOf(Long.MAX_VALUE) }
+    var skippingIntro by remember { mutableStateOf(false) }
+    var introDismissed by remember { mutableStateOf(false) }
+
     val playPauseFocus = remember { FocusRequester() }
     val bookmarkListFocus = remember { FocusRequester() }
     val tracksFocus = remember { FocusRequester() }
@@ -447,6 +464,7 @@ fun PlayerScreen(
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
+                if (isPlaying && learnAfterMs == Long.MAX_VALUE) learnAfterMs = System.currentTimeMillis() + INTRO_LEARN_AFTER_MS
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -456,8 +474,12 @@ fun PlayerScreen(
                 if (state == Player.STATE_ENDED) {
                     latestActions.onProgress(player.duration, player.duration)
                     poke()
-                    // Next file of the torrent: in a few seconds, unless the viewer says no.
-                    if (session.next != null) nextCountdown = NEXT_COUNTDOWN_S
+                    // Next file of the torrent: in a few seconds, unless the viewer says no (here or at the credits).
+                    if (session.next != null) {
+                        if (!nextDeclined && nextCountdown < 0) nextCountdown = NEXT_COUNTDOWN_S
+                    } else if (session.moreEpisodesQuery != null) {
+                        offerFind = true
+                    }
                 }
             }
 
@@ -465,6 +487,17 @@ fun PlayerScreen(
                 // A jump: delayed subtitles waiting for the old place no longer belong.
                 pendingCues.clear()
                 if (subtitleDelayMs > 0) cues = ""
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                    val now = System.currentTimeMillis()
+                    if (skippingIntro) {
+                        skippingIntro = false
+                    } else if (introSeries != null && now >= learnAfterMs) {
+                        introTracker.jump(oldPosition.positionMs, newPosition.positionMs, now)?.let { learned ->
+                            introRange = learned
+                            settings?.rememberIntro(introSeries, learned)
+                        }
+                    }
+                }
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
@@ -546,6 +579,13 @@ fun PlayerScreen(
             delay(TICK_MS)
             position = player.currentPosition
             if (player.duration > 0) duration = player.duration
+            // The credits of an episode: the next one is counted down while they roll, as the end would.
+            if (session.next != null && !nextOffered && !nextDeclined && playing && duration >= CREDITS_MIN_LENGTH_MS &&
+                position > 0 && duration - position <= CREDITS_MS
+            ) {
+                nextOffered = true
+                if (nextCountdown < 0) nextCountdown = NEXT_COUNTDOWN_S
+            }
             if (++sinceSave * TICK_MS >= SAVE_EVERY_MS) {
                 sinceSave = 0
                 latestActions.onProgress(position, duration)
@@ -588,11 +628,20 @@ fun PlayerScreen(
         delay(TOAST_MS)
         toast = null
     }
-    LaunchedEffect(controlsVisible, failed, showBookmarks, showTracks, showEpisodes, showTogether, nextCountdown >= 0) {
+    val showIntro = !introDismissed && !failed && IntroSkip.offers(introRange, position)
+
+    fun skipIntro() {
+        val end = introRange?.endMs ?: return
+        skippingIntro = true
+        player.seekTo(end)
+        introDismissed = true
+        poke()
+    }
+    LaunchedEffect(controlsVisible, failed, showBookmarks, showTracks, showEpisodes, showTogether, nextCountdown >= 0, offerFind, showIntro) {
         withFrameNanos { }
         runCatching {
             when {
-                nextCountdown >= 0 -> nextFocus.requestFocus()
+                nextCountdown >= 0 || offerFind -> nextFocus.requestFocus()
                 showTracks -> tracksFocus.requestFocus()
                 showBookmarks -> bookmarkListFocus.requestFocus()
                 showEpisodes -> episodeFocus.requestFocus()
@@ -606,7 +655,15 @@ fun PlayerScreen(
     // Back closes what is open on top of the film first, then leaves the player.
     fun back() {
         when {
-            nextCountdown >= 0 -> nextCountdown = -1
+            nextCountdown >= 0 -> {
+                nextCountdown = -1
+                nextDeclined = true
+            }
+            showIntro && !controlsVisible -> introDismissed = true
+            offerFind -> {
+                offerFind = false
+                poke()
+            }
             showTracks -> {
                 showTracks = false
                 poke()
@@ -660,7 +717,12 @@ fun PlayerScreen(
                     if (event.type == KeyEventType.KeyUp) back()
                     return@onPreviewKeyEvent true
                 }
-                val hidden = !controlsVisible && !showBookmarks && !showTracks && !showEpisodes && !showTogether && nextCountdown < 0
+                val hidden = !controlsVisible && !showBookmarks && !showTracks && !showEpisodes && !showTogether && nextCountdown < 0 && !offerFind
+                // "Skip intro" on the screen: OK skips it (Back hides it), as the button says.
+                if (hidden && showIntro && (code == AndroidKeyEvent.KEYCODE_DPAD_CENTER || code == AndroidKeyEvent.KEYCODE_ENTER)) {
+                    if (event.type == KeyEventType.KeyUp) skipIntro()
+                    return@onPreviewKeyEvent true
+                }
                 if (hidden && (code == AndroidKeyEvent.KEYCODE_DPAD_CENTER || code == AndroidKeyEvent.KEYCODE_ENTER)) {
                     when (event.type) {
                         KeyEventType.KeyDown -> {
@@ -752,18 +814,51 @@ fun PlayerScreen(
         }
         if (nextCountdown >= 0) {
             session.next?.let { next ->
+                val number = io.github.diamondrubinny.scary.core.player.Episodes.numberOf(next.name)
                 NextFileCard(
                     name = next.name,
-                    seconds = nextCountdown,
+                    // Before the end, the countdown runs over the credits: its button skips them.
+                    playNowLabel = stringResource(if (!ended && number != null) R.string.player_skip_credits else R.string.player_next_now),
+                    title = if (number != null) {
+                        stringResource(R.string.player_next_episode_in, nextCountdown) + " · " +
+                            stringResource(R.string.player_episode_number, number.season, number.episode)
+                    } else {
+                        stringResource(R.string.player_next_in, nextCountdown)
+                    },
                     focusRequester = nextFocus,
                     onPlayNow = {
                         nextCountdown = -1
                         latestActions.onPlayNext()
                     },
-                    onCancel = { nextCountdown = -1 },
+                    onCancel = {
+                        nextCountdown = -1
+                        nextDeclined = true
+                    },
                     modifier = Modifier.align(Alignment.TopEnd).padding(32.dp),
                 )
             }
+        }
+        if (showIntro && nextCountdown < 0 && !offerFind) {
+            ScaryButton(
+                stringResource(R.string.player_skip_intro),
+                onClick = ::skipIntro,
+                primary = true,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(horizontal = 48.dp, vertical = 140.dp).testTag(PLAYER_SKIP_INTRO_TAG),
+            )
+        }
+        if (offerFind && nextCountdown < 0) {
+            MissingNextCard(
+                focusRequester = nextFocus,
+                onFind = {
+                    offerFind = false
+                    latestActions.onFindEpisodes()
+                },
+                onClose = {
+                    offerFind = false
+                    poke()
+                },
+                modifier = Modifier.align(Alignment.TopEnd).padding(32.dp),
+            )
         }
         // The file has sound, but none this TV can play (DTS or TrueHD only): said, instead of a silent film.
         if (!noAudioDismissed && !failed && TrackChoice.noPlayableAudio(described.infos)) {
@@ -1278,7 +1373,8 @@ private fun EpisodePanel(
 @Composable
 private fun NextFileCard(
     name: String,
-    seconds: Int,
+    title: String,
+    playNowLabel: String,
     focusRequester: FocusRequester,
     onPlayNow: () -> Unit,
     onCancel: () -> Unit,
@@ -1293,14 +1389,38 @@ private fun NextFileCard(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         BasicText(
-            stringResource(R.string.player_next_in, seconds),
+            title,
             style = ScaryType.BodyStrong,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         BasicText(name, style = ScaryType.Body.copy(textDirection = TextDirection.Content), maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ScaryButton(stringResource(R.string.player_next_now), onClick = onPlayNow, primary = true, focusRequester = focusRequester)
+            ScaryButton(playNowLabel, onClick = onPlayNow, primary = true, focusRequester = focusRequester)
             ScaryButton(stringResource(R.string.player_next_cancel), onClick = onCancel)
+        }
+    }
+}
+
+/** The end of an episode whose next one is not in the account yet: "Find more episodes" and "Close". */
+@Composable
+private fun MissingNextCard(focusRequester: FocusRequester, onFind: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .widthIn(max = 520.dp)
+            .background(ScaryColors.Crypt.copy(alpha = 0.95f), RoundedCornerShape(4.dp))
+            .border(1.dp, ScaryColors.Candle.copy(alpha = 0.4f), RoundedCornerShape(4.dp))
+            .padding(20.dp)
+            .testTag(PLAYER_MISSING_NEXT_TAG),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        BasicText(
+            stringResource(R.string.player_next_missing),
+            style = ScaryType.BodyStrong,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ScaryButton(stringResource(R.string.player_find_episodes), onClick = onFind, primary = true, focusRequester = focusRequester)
+            ScaryButton(stringResource(R.string.player_close), onClick = onClose)
         }
     }
 }
@@ -1461,6 +1581,15 @@ private const val SAVE_EVERY_MS = 15_000L
 private const val HIDE_AFTER_MS = 5_000L
 private const val TOAST_MS = 2_500L
 private const val NEXT_COUNTDOWN_S = 10
+
+/** The countdown to the next episode starts this long before the end, while the credits roll. */
+private const val CREDITS_MS = 40_000L
+
+/** Jumps teach the intro only this long after the episode first plays (the jump to a saved spot comes before). */
+private const val INTRO_LEARN_AFTER_MS = 1_500L
+
+/** Only a file this long has credits worth skipping (an episode, not a clip). */
+private const val CREDITS_MIN_LENGTH_MS = 10 * 60_000L
 private const val SUBTITLE_DELAY_STEP_MS = 500L
 
 /** The subtitles' text on screen, for tests. */
