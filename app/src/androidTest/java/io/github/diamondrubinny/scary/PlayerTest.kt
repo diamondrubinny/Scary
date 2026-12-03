@@ -42,6 +42,8 @@ import io.github.diamondrubinny.scary.ui.home.PlayerSession
 import io.github.diamondrubinny.scary.ui.player.PLAYER_EPISODES_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_EPISODE_LIST_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_FIND_EPISODES_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_MISSING_NEXT_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_SKIP_INTRO_TAG
 import io.github.diamondrubinny.scary.ui.realdebrid.RD_SOURCES_TAG
 import io.github.diamondrubinny.scary.ui.player.episodeTag
 import io.github.diamondrubinny.scary.ui.player.ONLINE_SEARCH_TAG
@@ -195,6 +197,76 @@ class PlayerTest {
             waitFor(hasText(text(R.string.continue_removed)))
             val store = (rule.activity.application as ScaryApplication).container.watchStore
             assertTrue("The file's saved spot is forgotten", store.entry("d:TESTCLIP") == null)
+        } finally {
+            rule.runOnUiThread { vm.clearWatchHistory() }
+        }
+    }
+
+    /**
+     * "Skip intro": once the viewer skipped a series' intro, its next episodes show the button over the intro, and OK
+     * skips to where the intro ended.
+     */
+    @Test
+    fun aSkippedIntroIsOfferedInTheNextEpisodes() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val clip = File(rule.activity.cacheDir, "test-clip.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("test-clip.mp4").use { input -> clip.outputStream().use(input::copyTo) }
+        val vm = viewModel()
+        // As if the viewer had jumped over the first 18 seconds of another episode of "Introshow".
+        vm.playerSettings?.rememberIntro("introshow", io.github.diamondrubinny.scary.core.player.IntroSkip.Range(0L, 20_000L))
+        val session = PlayerSession(
+            key = "t:INTRO:1",
+            playable = RealDebridRepository.Playable(clip.toURI().toString(), "Introshow.S01E02.mkv") { null },
+            movieId = null,
+            startAtMs = 0L,
+        )
+        try {
+            rule.runOnUiThread { vm.playForTest(session) }
+            waitFor(hasTestTag(PLAYER_TAG))
+            waitFor(hasTestTag(PLAYER_SKIP_INTRO_TAG))
+            rule.onNode(hasText(text(R.string.player_skip_intro))).assertExists()
+            rule.waitForIdle()
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_SKIP_INTRO_TAG)).fetchSemanticsNodes().isEmpty() }
+            rule.onNode(hasTestTag(PLAYER_TAG)).assertExists()
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+        } finally {
+            rule.runOnUiThread { vm.clearWatchHistory() }
+        }
+    }
+
+    /**
+     * The end of an episode whose next one is not in the account: a card says so, with the focus on "Find more
+     * episodes", which opens the sources on the season. Nothing starts or is added by itself.
+     */
+    @Test
+    fun theEndOfAnEpisodeWithoutTheNextOneOffersToFindIt() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val clip = File(rule.activity.cacheDir, "test-clip.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("test-clip.mp4").use { input -> clip.outputStream().use(input::copyTo) }
+        val vm = viewModel()
+        val session = PlayerSession(
+            key = "t:END:1",
+            playable = RealDebridRepository.Playable(clip.toURI().toString(), "Show.S01E02.mkv") { null },
+            movieId = null,
+            // Near the end of the 20-second clip, so it ends soon.
+            startAtMs = 17_000L,
+            moreEpisodesQuery = "Show S01",
+        )
+        try {
+            rule.runOnUiThread { vm.playForTest(session) }
+            waitFor(hasTestTag(PLAYER_TAG))
+            rule.waitUntil(LONG_TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_MISSING_NEXT_TAG)).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNode(hasText(text(R.string.player_next_missing))).assertExists()
+            rule.waitUntil(TIMEOUT_MS) {
+                rule.onAllNodes(hasText(text(R.string.player_find_episodes)) and isFocused()).fetchSemanticsNodes().isNotEmpty()
+            }
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+            waitFor(hasTestTag(RD_SOURCES_TAG))
+            assertEquals(io.github.diamondrubinny.scary.ui.home.Screen.RdSources(null, "Show S01"), vm.screen.value)
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(RD_SOURCES_TAG)).fetchSemanticsNodes().isEmpty() }
         } finally {
             rule.runOnUiThread { vm.clearWatchHistory() }
         }

@@ -18,6 +18,7 @@ import io.github.diamondrubinny.scary.ui.settings.TRAILER_AUTOPLAY_ROW_TAG
 import io.github.diamondrubinny.scary.ui.trailer.TRAILER_INTRO_TAG
 import io.github.diamondrubinny.scary.core.cinemeta.Cinemeta
 import org.junit.Assume.assumeTrue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performScrollToIndex
 import android.content.Intent
 import android.os.SystemClock
@@ -56,7 +57,6 @@ import io.github.diamondrubinny.scary.core.catalog.LegacyLibrary
 import io.github.diamondrubinny.scary.core.catalog.CatalogParser
 import io.github.diamondrubinny.scary.core.catalog.Decades
 import io.github.diamondrubinny.scary.core.catalog.Mood
-import io.github.diamondrubinny.scary.core.links.KnownPackages
 import io.github.diamondrubinny.scary.core.model.Movie
 import io.github.diamondrubinny.scary.core.brand.Credit
 import io.github.diamondrubinny.scary.ui.home.CREDIT_KEY
@@ -202,9 +202,6 @@ class ScaryUiTest {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         rule.waitForIdle()
     }
-
-    private fun isInstalled(packageName: String): Boolean =
-        runCatching { rule.activity.packageManager.getPackageInfo(packageName, 0) }.isSuccess
 
     private fun bundledMovies(): List<Movie> = bundledCatalog().movies
 
@@ -510,14 +507,8 @@ class ScaryUiTest {
         rule.onNode(after).performClick()
         waitFor(before)
 
-        // "Look for it in your apps": the TV emulator has YouTube, so it gets a button. Its wording follows what the
-        // installed YouTube accepts ("Search in" or "Open"), which depends on that app's own version.
-        if (isInstalled(KnownPackages.YOUTUBE_TV)) {
-            waitFor(hasText(text(R.string.watch_elsewhere)))
-            val searchIn = hasText(rule.activity.getString(R.string.search_in_app, "YouTube"), substring = true)
-            val open = hasText(rule.activity.getString(R.string.open_app, "YouTube"), substring = true)
-            waitFor(searchIn or open)
-        }
+        // No "Look for it in your apps" row on the film page any more (the owner's choice, 3 Dec 2026): it only took room.
+        rule.onAllNodes(hasText(text(R.string.watch_elsewhere))).assertCountEquals(0)
 
         backToHome()
     }

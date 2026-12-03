@@ -160,6 +160,22 @@ class WatchStore(context: Context) {
         prefs.edit { putString(TRACK_MEMORY, TrackChoice.encodeAll(memories)) }
     }
 
+    private val intros: LinkedHashMap<String, io.github.diamondrubinny.scary.core.player.IntroSkip.Range> by lazy {
+        io.github.diamondrubinny.scary.core.player.IntroSkip.decode(prefs.getString(INTROS, null))
+    }
+
+    /** The intro the viewer skipped in an episode of [series] (core IntroSkip), if they ever did. */
+    @Synchronized
+    fun intro(series: String): io.github.diamondrubinny.scary.core.player.IntroSkip.Range? = intros[series]
+
+    @Synchronized
+    fun rememberIntro(series: String, range: io.github.diamondrubinny.scary.core.player.IntroSkip.Range) {
+        intros.remove(series)
+        intros[series] = range
+        while (intros.size > io.github.diamondrubinny.scary.core.player.IntroSkip.MAX_SERIES) intros.remove(intros.keys.first())
+        prefs.edit { putString(INTROS, io.github.diamondrubinny.scary.core.player.IntroSkip.encode(intros)) }
+    }
+
     var subtitleSize: Int
         get() = prefs.getInt(SUBTITLE_SIZE, 1).coerceIn(0, 2)
         set(value) = prefs.edit { putInt(SUBTITLE_SIZE, value.coerceIn(0, 2)) }
@@ -240,6 +256,7 @@ class WatchStore(context: Context) {
         const val AUDIO_LANGUAGE = "audio_language"
         const val SUBTITLE_LANGUAGE = "subtitle_language"
         const val TRACK_MEMORY = "track_memory"
+        const val INTROS = "intros"
         const val ONLINE_SUBTITLES = "online_subtitles"
         const val FILE_FILMS = "file_films"
         const val IDS_MIGRATED = "legacy_ids_migrated"

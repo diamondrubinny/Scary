@@ -10,4 +10,8 @@
     <string name="msg_qr_description">Um código para a câmera do celular: abre este endereço no celular.</string>
     <string name="episode_play_next">Assistir: Temporada %1$d · Episódio %2$d</string>
     <string name="player_find_episodes">Procurar mais episódios</string>
+    <string name="player_next_missing">O próximo episódio ainda não está na sua conta.</string>
+    <string name="player_next_episode_in">Próximo episódio em %1$d</string>
+    <string name="player_skip_intro">Pular abertura</string>
+    <string name="player_skip_credits">Pular créditos</string>
 </resources>
