@@ -235,9 +235,14 @@ class RealDebridRepository(
             if (answer.total != null && page * RealDebrid.PAGE_SIZE >= answer.total) break
             if (pageTorrents.isEmpty()) break
         }
+        // A season pack's files come from its own info; when that could not be read (Real-Debrid busy, a 429), the
+        // pack is missing from this list, so the list is kept only briefly and asked for again soon.
+        var incomplete = false
         val fromTorrents = torrents.flatMap { torrent ->
             RealDebrid.singleFile(torrent)?.let { listOf(it) } ?: if (torrent.links.size > 1) {
-                RealDebrid.torrentFiles(torrent, call("GET", RealDebrid.torrentInfoUrl(torrent.id))?.takeIf { it.ok }?.body)
+                val info = call("GET", RealDebrid.torrentInfoUrl(torrent.id))?.takeIf { it.ok }?.body
+                if (info == null) incomplete = true
+                RealDebrid.torrentFiles(torrent, info)
             } else {
                 emptyList()
             }
@@ -245,7 +250,7 @@ class RealDebridRepository(
         // The same file can be both a download and a torrent's link: listed once.
         val all = (downloads + fromTorrents).distinctBy { it.link }
         cachedFiles = all
-        cachedAt = SystemClock.elapsedRealtime()
+        cachedAt = SystemClock.elapsedRealtime() - if (incomplete) CACHE_MS - INCOMPLETE_CACHE_MS else 0L
         Files.Ready(all)
     }
 
@@ -575,6 +580,9 @@ class RealDebridRepository(
         const val MAX_BODY_BYTES = 8 * 1024 * 1024
         const val MAX_PAGES = 4
         const val CACHE_MS = 5 * 60_000L
+
+        /** How long a list missing some torrent's files is kept before it is asked for again. */
+        const val INCOMPLETE_CACHE_MS = 20_000L
         const val BACKOFF_MS = 2 * 60_000L
         const val HTTP_TOO_MANY_REQUESTS = 429
 
