@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -153,13 +154,17 @@ fun RealDebridScreen(
         runCatching { firstFocus.requestFocus() }
     }
     val narrow = scaryLayout.narrow
-    Column(
+    // One list for the whole screen: the buttons and notes scroll away as the remote goes down to the files, which
+    // before had only the room left under them (often a line or two).
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = SidePadding, vertical = 28.dp)
-            .testTag(REAL_DEBRID_TAG),
+            .testTag(REAL_DEBRID_FILES_TAG),
+        contentPadding = PaddingValues(horizontal = SidePadding, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+      item(key = "top") {
+      Column(Modifier.testTag(REAL_DEBRID_TAG), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BasicText(
             stringResource(R.string.rd_title),
             style = ScaryType.Display.copy(fontSize = ScaryType.Display.fontSize * 0.7f),
@@ -233,23 +238,20 @@ fun RealDebridScreen(
             when (files) {
                 RdFilesState.Idle, RdFilesState.Loading -> BasicText(stringResource(R.string.rd_files_loading), style = ScaryType.Caption)
                 RdFilesState.Unreachable -> BasicText(stringResource(R.string.rd_unreachable), style = ScaryType.Caption)
-                is RdFilesState.Ready -> if (files.files.isEmpty()) {
-                    BasicText(stringResource(R.string.rd_files_empty), style = ScaryType.Caption)
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().weight(1f).testTag(REAL_DEBRID_FILES_TAG),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(files.files, key = { it.key }) { file ->
-                            // Whose file it is, said only when TorBox is connected: with one account there is nothing to tell apart.
-                            val service = if (!torBoxConnected) null else stringResource(if (TorBox.parseFileRef(file.key) != null) R.string.torbox_title else R.string.rd_title)
-                            FileRow(file, fileFilms[file.key], service, onLongClick = { correcting = file }) { actions.onPlay(file) }
-                        }
-                    }
-                }
+                is RdFilesState.Ready -> if (files.files.isEmpty()) BasicText(stringResource(R.string.rd_files_empty), style = ScaryType.Caption)
             }
         }
-        BasicText(stringResource(R.string.rd_privacy), style = ScaryType.Caption)
+      }
+      }
+        if (connected) {
+            val listed = (files as? RdFilesState.Ready)?.files.orEmpty()
+            items(listed, key = { it.key }) { file ->
+                // Whose file it is, said only when TorBox is connected: with one account there is nothing to tell apart.
+                val service = if (!torBoxConnected) null else stringResource(if (TorBox.parseFileRef(file.key) != null) R.string.torbox_title else R.string.rd_title)
+                FileRow(file, fileFilms[file.key], service, onLongClick = { correcting = file }) { actions.onPlay(file) }
+            }
+        }
+        item(key = "privacy") { BasicText(stringResource(R.string.rd_privacy), style = ScaryType.Caption) }
     }
 }
 
