@@ -79,7 +79,6 @@ import io.github.diamondrubinny.scary.ui.home.MovieDetails
 import io.github.diamondrubinny.scary.ui.home.ProviderOffer
 import io.github.diamondrubinny.scary.ui.home.RentOrBuyState
 import io.github.diamondrubinny.scary.ui.home.SidePadding
-import io.github.diamondrubinny.scary.ui.home.WatchOption
 import io.github.diamondrubinny.scary.ui.home.subgenreLine
 import io.github.diamondrubinny.scary.ui.theme.ScaryColors
 import io.github.diamondrubinny.scary.ui.theme.ScaryType
@@ -117,10 +116,6 @@ fun DetailsScreen(
     watched: Boolean = false,
     isWatched: (Movie) -> Boolean = { false },
     onToggleWatched: (Movie) -> Unit = {},
-    watchOptions: List<WatchOption> = emptyList(),
-    canSearchEverywhere: Boolean = false,
-    onSearchIn: (Movie, WatchOption) -> Unit = { _, _ -> },
-    onSearchEverywhere: (Movie) -> Unit = {},
     rentOrBuy: RentOrBuyState? = null,
     countryName: (String) -> String = { it },
     onOffer: (Movie, ProviderOffer) -> Unit = { _, _ -> },
@@ -240,12 +235,10 @@ fun DetailsScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    val elsewhere = watchOptions.isNotEmpty() || canSearchEverywhere
-                    // One line less of synopsis when the apps row is shown, so "More like this" stays on screen.
                     BasicText(
                         movie.synopsis(language),
                         style = ScaryType.Body.copy(color = ScaryColors.Bone).mixedLanguage(),
-                        maxLines = if (elsewhere) 3 else 5,
+                        maxLines = 5,
                         overflow = TextOverflow.Ellipsis,
                     )
                     // Four buttons: in a long language, or at a large system font, the last ones wrap to a second line
@@ -394,9 +387,6 @@ fun DetailsScreen(
                                 if (aboutWeakLanguage) BasicText(stringResource(R.string.ai_free_language_note), style = ScaryType.Caption)
                             }
                         }
-                    }
-                    if (elsewhere) {
-                        WatchElsewhere(movie, watchOptions, canSearchEverywhere, onSearchIn, onSearchEverywhere)
                     }
                     // A locked movie shows no store either, as it shows no art. Series: not yet (TMDB lists them apart).
                     if (rentOrBuy != null && !isLocked(movie) && !movie.isSeries) {
@@ -631,46 +621,6 @@ private fun MovieTitle(movie: Movie, language: Language, locked: Boolean) {
 
 private val LOGO_MAX_HEIGHT = 110.dp
 private val LOGO_MAX_WIDTH = 480.dp
-
-/**
- * "Look for it in your apps": a button per streaming app on this TV (search when the app accepts one, otherwise just
- * open it), and Google TV's own search when there is one. SCARY does not know where a movie is available, and the note
- * says so.
- */
-@Composable
-private fun WatchElsewhere(
-    movie: Movie,
-    options: List<WatchOption>,
-    canSearchEverywhere: Boolean,
-    onSearchIn: (Movie, WatchOption) -> Unit,
-    onSearchEverywhere: (Movie) -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-        BasicText(
-            stringResource(R.string.watch_elsewhere),
-            style = ScaryType.RowTitle,
-            modifier = Modifier.semantics { heading() },
-        )
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            // Room for the focused button to grow.
-            contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp),
-        ) {
-            if (canSearchEverywhere) {
-                item(key = "everywhere") {
-                    ScaryButton(stringResource(R.string.search_everywhere), onClick = { onSearchEverywhere(movie) })
-                }
-            }
-            items(options, key = { it.packageName }) { app ->
-                ScaryButton(
-                    text = stringResource(if (app.canSearch) R.string.search_in_app else R.string.open_app, app.label),
-                    onClick = { onSearchIn(movie, app) },
-                )
-            }
-        }
-        BasicText(stringResource(R.string.watch_elsewhere_note), style = ScaryType.Caption)
-    }
-}
 
 /** 16:9, and 640 x 360 pixels on a 1080p TV: above YouTube's 200 x 200 minimum. */
 private val DetailsTrailerSize = DpSize(320.dp, 180.dp)

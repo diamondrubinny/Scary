@@ -158,8 +158,6 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
     val resets by viewModel.homeResets.collectAsStateWithLifecycle()
     val scrollToRow by viewModel.scrollToRow.collectAsStateWithLifecycle()
     val launching by viewModel.launching.collectAsStateWithLifecycle()
-    val watchOptions by viewModel.watchOptions.collectAsStateWithLifecycle()
-    val canSearchEverywhere by viewModel.canSearchEverywhere.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val searchFilter by viewModel.searchFilter.collectAsStateWithLifecycle()
     val pinDialog by viewModel.pinDialog.collectAsStateWithLifecycle()
@@ -648,10 +646,6 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                     watched = state.isWatched(details.movie),
                     isWatched = state::isWatched,
                     onToggleWatched = { viewModel.toggleWatched(it, language) },
-                    watchOptions = watchOptions,
-                    canSearchEverywhere = canSearchEverywhere,
-                    onSearchIn = viewModel::searchIn,
-                    onSearchEverywhere = viewModel::searchEverywhere,
                     rentOrBuy = rentOrBuy?.takeIf { it.movieId == details.movie.id }?.state,
                     countryName = { viewModel.countryName(it, language) },
                     onOffer = viewModel::openOffer,
