@@ -108,11 +108,14 @@ ADDRS="$(printf '%s\n' "$NGINX_ALL" | grep -oE '^[[:space:]]*listen[[:space:]]+[
 if [ -n "$THERE" ] && [[ "$OWN_IPS" == *"inet $THERE/"* ]]; then ADDRS="$ADDRS"$'\n'"$THERE"; fi
 LISTEN_IP=""
 for A in $(printf '%s\n' "$ADDRS" | grep -E '^[0-9.]+$' | sort -u); do LISTEN_IP="$LISTEN_IP    listen $A:443 ssl;"$'\n'; done
-echo "Listening on: 443${LISTEN_IP:+ and }$(printf '%s' "$LISTEN_IP" | grep -oE '[0-9.]+:443' | tr '\n' ' ')"
+# With addresses of its own, no "listen 443" (0.0.0.0:443) as well: on such a server something else may hold 0.0.0.0:443,
+# and then nginx refuses the whole reload ("bind() to 0.0.0.0:443 failed") and keeps answering with the old sites.
+LISTEN_ANY="    listen 443 ssl;"$'\n'
+[ -z "$LISTEN_IP" ] || LISTEN_ANY=""
+echo "Listening on: $(printf '%s' "$LISTEN_ANY$LISTEN_IP" | grep -oE '[0-9.]*:?443' | tr '\n' ' ')"
 cat > "/etc/nginx/conf.d/scary-sync.conf" <<NGINX
 server {
-    listen 443 ssl;
-$LISTEN_IP    server_name $NAME;
+$LISTEN_ANY$LISTEN_IP    server_name $NAME;
     ssl_certificate     /etc/letsencrypt/live/$NAME/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/$NAME/privkey.pem;
 
@@ -149,6 +152,8 @@ else
   openssl s_client -connect "$THERE:443" -servername "$NAME" </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer 2>/dev/null || echo "  (no certificate read)"
   echo "nginx sites that listen on 443:"
   nginx -T 2>/dev/null | grep -nE '^[[:space:]]*(listen[[:space:]].*443|server_name[[:space:]])|^# configuration file' | grep -B1 -A1 -E 'listen' | head -40 || true
+  echo "nginx's last errors (a reload it refused keeps the old sites):"
+  tail -n 6 /var/log/nginx/error.log 2>/dev/null || true
   echo "This site:"
   head -n 12 /etc/nginx/conf.d/scary-sync.conf || true
   fail "https://$NAME/health does not answer ok yet. Send this screen."
