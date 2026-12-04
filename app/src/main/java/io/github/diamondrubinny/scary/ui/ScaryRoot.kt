@@ -237,6 +237,9 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
     val togetherRepo = viewModel.together
     val togetherState by (togetherRepo?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(io.github.diamondrubinny.scary.data.TogetherRepository.State()) }).collectAsStateWithLifecycle()
     var joiningTogether by remember { mutableStateOf(false) }
+    // "Choose together": the screen is open, and the films offered so far this evening (each list differs).
+    var pickingTogether by remember { mutableStateOf(false) }
+    var offeredTogether by remember { mutableStateOf(emptySet<String>()) }
     val watchHistory by viewModel.watchHistory.collectAsStateWithLifecycle()
     val stremioState by viewModel.stremioState.collectAsStateWithLifecycle()
     val stremioLibrary by viewModel.stremioLibrary.collectAsStateWithLifecycle()
@@ -1077,7 +1080,55 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                         joiningTogether = false
                         if (togetherState.phase != io.github.diamondrubinny.scary.data.TogetherRepository.Phase.TOGETHER) togetherRepo.leave()
                     },
+                    onChooseTogether = {
+                        joiningTogether = false
+                        offeredTogether = emptySet()
+                        pickingTogether = true
+                        togetherRepo.host(myName, null)
+                    },
                 )
+            }
+            if (pickingTogether && togetherRepo != null) {
+                val offer = {
+                    val seed = (togetherState.code ?: "").hashCode().toLong() * 31 + offeredTogether.size
+                    val list = viewModel.togetherCandidates(seed, offeredTogether)
+                    offeredTogether = offeredTogether + list
+                    togetherRepo.offer(list)
+                }
+                // The host's first list, as soon as the room is there (a friend who comes later gets it then).
+                LaunchedEffect(togetherState.phase, togetherState.hosting, togetherState.candidates.isEmpty()) {
+                    val open = togetherState.phase == io.github.diamondrubinny.scary.data.TogetherRepository.Phase.WAITING ||
+                        togetherState.phase == io.github.diamondrubinny.scary.data.TogetherRepository.Phase.TOGETHER
+                    if (open && togetherState.hosting && togetherState.choosing && togetherState.candidates.isEmpty()) offer()
+                }
+                io.github.diamondrubinny.scary.ui.together.TogetherPickScreen(
+                    state = togetherState,
+                    movieOf = viewModel::togetherMovie,
+                    onToggle = togetherRepo::toggleLike,
+                    onMore = if (togetherState.hosting) offer else null,
+                    onChoose = { movie ->
+                        togetherRepo.choose(viewModel.togetherFilm(movie.id) ?: io.github.diamondrubinny.scary.core.together.Together.Film(movie.imdbId))
+                        pickingTogether = false
+                        viewModel.openChosenFilm(movie)
+                    },
+                    onLeave = {
+                        pickingTogether = false
+                        togetherRepo.leave()
+                    },
+                )
+            }
+            // The friend's TV: the room is one to choose in (its list comes from the host), or the host chose the film.
+            LaunchedEffect(togetherState.phase, togetherState.choosing, togetherState.film) {
+                val together = togetherState.phase == io.github.diamondrubinny.scary.data.TogetherRepository.Phase.TOGETHER
+                if (joiningTogether && together && !togetherState.hosting && togetherState.choosing) {
+                    joiningTogether = false
+                    pickingTogether = true
+                }
+                val chosen = togetherState.film
+                if (pickingTogether && together && !togetherState.hosting && !togetherState.choosing && chosen != null) {
+                    pickingTogether = false
+                    viewModel.openTogetherFilm(chosen, togetherState.peers.firstOrNull().orEmpty())
+                }
             }
             // Joined a friend's room: their film's page opens, and the dialog closes.
             LaunchedEffect(togetherState.phase, togetherState.film) {

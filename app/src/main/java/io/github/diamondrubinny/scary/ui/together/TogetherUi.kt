@@ -129,6 +129,7 @@ fun problemText(problem: TogetherRepository.Problem): Int = when (problem) {
     TogetherRepository.Problem.TOO_MANY -> R.string.together_problem_too_many
     TogetherRepository.Problem.BAD_CODE -> R.string.together_problem_bad_code
     TogetherRepository.Problem.BLOCKED -> R.string.together_problem_blocked
+    TogetherRepository.Problem.OLD_RELAY -> R.string.together_problem_old_relay
 }
 
 /**
@@ -248,7 +249,8 @@ fun TogetherSync(player: Player, link: TogetherLink, state: TogetherRepository.S
                     }
                     Together.Out.Ready -> latestSay(latestWords.ready.format(event.from))
                     Together.Out.Leave -> latestSay(latestWords.left.format(event.from))
-                    is Together.Out.Create, is Together.Out.Join -> Unit
+                    // Choosing together happens before the film plays (TogetherPickScreen), never in the player.
+                    is Together.Out.Create, is Together.Out.Join, is Together.Out.Candidates, is Together.Out.Likes, is Together.Out.Choose -> Unit
                 }
             }
             }
@@ -283,6 +285,8 @@ fun TogetherJoinDialog(
     state: TogetherRepository.State,
     onJoin: (String) -> Unit,
     onDismiss: () -> Unit,
+    /** "Choose together": a room made here without a film, to choose it with the friend; null where it is not offered. */
+    onChooseTogether: (() -> Unit)? = null,
 ) {
     var input by remember { mutableStateOf("") }
     val fieldFocus = remember { FocusRequester() }
@@ -350,6 +354,7 @@ fun TogetherJoinDialog(
                 ScaryButton(stringResource(R.string.together_join), onClick = { onJoin(input) }, primary = true)
                 ScaryButton(stringResource(R.string.pin_cancel), onClick = onDismiss)
             }
+            if (onChooseTogether != null) ChooseTogetherButton(onChooseTogether)
         }
     }
 }

@@ -5,7 +5,7 @@ Copyright 2026 diamondrubinny. See the LICENSE and NOTICE files.
 -->
 # SCARY sync relay (Brother night)
 
-Relays play, pause, jumps and positions between TVs watching the same film together (`docs/BROTHER_NIGHT_PLAN.md`).
+Relays play, pause, jumps and positions between TVs watching the same film together, and, for "Choose together", the list of films and which of them each side wants: IMDb ids only (`docs/BROTHER_NIGHT_PLAN.md`).
 It holds rooms in memory only: no database, nothing written to disk, nothing about a room logged. No film, link,
 account or file goes through it.
 

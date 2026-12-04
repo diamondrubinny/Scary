@@ -29,4 +29,16 @@
     <string name="together_joined_play">Brother night with %1$s: play the film from your own account, and it starts together</string>
     <string name="together_button">Brother night</string>
     <string name="together_default_name">A friend</string>
+    <string name="together_choose">Choose together</string>
+    <string name="together_choose_title">Choose a film together</string>
+    <string name="together_choose_how">Press OK on the films you want; press again to unmark. You do not see what the other marked, only the films you both want.</string>
+    <string name="together_choose_waiting_list">Waiting for %1$s\'s list of films…</string>
+    <string name="together_choose_matches">You both want</string>
+    <string name="together_choose_none">No film you both want yet.</string>
+    <string name="together_choose_more">Another 30 films</string>
+    <string name="together_choose_want">✓ Want</string>
+    <string name="together_choose_marked">you want it</string>
+    <string name="together_choose_watch">Watch: %1$s</string>
+    <string name="together_choose_host_picks">%1$s chooses which one you watch.</string>
+    <string name="together_problem_old_relay">The Brother night server needs an update for this. Whoever runs it: run its installer again.</string>
 </resources>

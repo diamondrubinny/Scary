@@ -25,7 +25,12 @@ import io.github.diamondrubinny.scary.ui.theme.ScaryTheme
 import io.github.diamondrubinny.scary.ui.together.TOGETHER_BUTTON_TAG
 import io.github.diamondrubinny.scary.ui.together.TOGETHER_CODE_TAG
 import io.github.diamondrubinny.scary.ui.together.TOGETHER_PANEL_TAG
+import io.github.diamondrubinny.scary.ui.together.TOGETHER_PICK_CARD_TAG
+import io.github.diamondrubinny.scary.ui.together.TOGETHER_PICK_TAG
 import io.github.diamondrubinny.scary.ui.together.TogetherLink
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.test.assertCountEquals
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertTrue
@@ -111,6 +116,49 @@ class TogetherTest {
         // The viewer here presses Play: the friend is told, with where the film is.
         rule.onNode(hasText(text(R.string.player_play))).performClick()
         rule.waitUntil(TIMEOUT_MS) { sent.any { it is Together.Out.Play } }
+    }
+
+    @Test
+    fun choosingTogetherMarksFilmsInWordsAndOffersTheHostTheFilmsBothWant() {
+        val movies = (1..4).map {
+            io.github.diamondrubinny.scary.core.model.Movie(
+                id = "m$it", imdbId = "tt100000$it", title = "Film $it", year = 2000 + it,
+                genre = io.github.diamondrubinny.scary.core.model.Genre.HORROR, imdbRating = 7.0,
+            )
+        }
+        val state = MutableStateFlow(
+            TogetherRepository.State(
+                Phase.TOGETHER, code = "ABCDEFGH", peers = listOf("Avi"), hosting = true, choosing = true,
+                candidates = movies.map { it.imdbId }, mine = setOf("tt1000001", "tt1000002"), theirs = setOf("tt1000002", "tt1000003"),
+            ),
+        )
+        val toggled = CopyOnWriteArrayList<String>()
+        val chosen = CopyOnWriteArrayList<String>()
+        rule.runOnUiThread { rule.activity.setContent {
+            ScaryTheme {
+                val current by state.collectAsState()
+                io.github.diamondrubinny.scary.ui.together.TogetherPickScreen(
+                    state = current,
+                    movieOf = { id -> movies.firstOrNull { it.imdbId == id } },
+                    onToggle = { toggled += it },
+                    onMore = {},
+                    onChoose = { chosen += it.imdbId },
+                    onLeave = {},
+                )
+            }
+        } }
+        waitFor(hasTestTag(TOGETHER_PICK_TAG))
+        // Every film of the list; the two marked here say so in words, to a screen reader too.
+        rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(TOGETHER_PICK_CARD_TAG), useUnmergedTree = true).fetchSemanticsNodes().size == 4 }
+        rule.onAllNodes(hasText(text(R.string.together_choose_want)), useUnmergedTree = true).assertCountEquals(2)
+        rule.onNode(hasContentDescription(text(R.string.together_choose_marked), substring = true) and hasContentDescription("Film 1", substring = true)).assertExists()
+        // What the friend alone wants is not shown; the one both want is, and the host chooses it.
+        rule.onNode(hasText(text(R.string.together_choose_watch, "Film 3"))).assertDoesNotExist()
+        rule.onNode(hasText(text(R.string.together_choose_watch, "Film 2"))).performClick()
+        rule.waitUntil(TIMEOUT_MS) { chosen == listOf("tt1000002") }
+        // OK on a film marks it (or unmarks it).
+        rule.onNode(hasContentDescription("Film 4", substring = true)).performClick()
+        rule.waitUntil(TIMEOUT_MS) { toggled == listOf("tt1000004") }
     }
 
     private companion object {

@@ -1950,6 +1950,24 @@ class HomeViewModel(
     }
 
     /**
+     * "Choose together" (docs/BROTHER_NIGHT_PLAN.md, section 11): the list the host's TV offers, from the films shown
+     * here (films only, none seen, none the parental lock covers, none offered earlier this evening: [skip]).
+     */
+    fun togetherCandidates(seed: Long, skip: Set<String>): List<String> {
+        val catalog = visibleCatalog() ?: return emptyList()
+        val prefs = latestPrefs
+        val watched = uiState.value.watchedIds
+        val open = catalog.movies.filter { prefs == null || !ParentalGate.isLocked(prefs.parentalEnabled, isSessionUnlocked(), prefs.lockFromFear, it) }
+        return io.github.diamondrubinny.scary.core.together.TogetherPick.candidates(open, skip + watched, seed)
+    }
+
+    /** A film of a "Choose together" list, by its IMDb id, as this TV shows it; null when its library lacks it. */
+    fun togetherMovie(imdbId: String): Movie? = visibleCatalog()?.movies?.firstOrNull { it.imdbId == imdbId && !it.isSeries }
+
+    /** The host chose a film together with the friend: its page opens here, to play it from this viewer's account. */
+    fun openChosenFilm(movie: Movie) = openDetails(movie.id)
+
+    /**
      * A friend's room was joined: their film's page opens here, with what to do next. Its sources are this viewer's
      * own; nothing is added to their account without their choice.
      */

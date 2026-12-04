@@ -29,4 +29,16 @@
     <string name="together_joined_play">سهرة الإخوة مع %1$s: شغّل الفيلم من حسابك، وسيبدأ معًا</string>
     <string name="together_button">سهرة الإخوة</string>
     <string name="together_default_name">صديق</string>
+    <string name="together_choose">نختار معًا</string>
+    <string name="together_choose_title">اختيار فيلم معًا</string>
+    <string name="together_choose_how">اضغط OK على الأفلام التي تريدها، ومرة أخرى للإلغاء. لا ترى ما اختاره الآخر، بل فقط الأفلام التي تريدانها كلاكما.</string>
+    <string name="together_choose_waiting_list">بانتظار قائمة أفلام %1$s…</string>
+    <string name="together_choose_matches">كلاكما يريد</string>
+    <string name="together_choose_none">لا يوجد بعد فيلم تريدانه كلاكما.</string>
+    <string name="together_choose_more">30 فيلمًا آخر</string>
+    <string name="together_choose_want">✓ أريد</string>
+    <string name="together_choose_marked">اخترت أنك تريده</string>
+    <string name="together_choose_watch">مشاهدة: %1$s</string>
+    <string name="together_choose_host_picks">%1$s يختار أيها تشاهدون.</string>
+    <string name="together_problem_old_relay">خادم ليلة الإخوة يحتاج إلى تحديث لهذا. على من يديره تشغيل برنامج التثبيت مرة أخرى.</string>
 </resources>

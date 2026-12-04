@@ -32,7 +32,7 @@ class TogetherRepository(private val relayUrl: String) {
     enum class Phase { IDLE, CONNECTING, WAITING, TOGETHER, CLOSED }
 
     /** Why the room could not be made or joined, or ended. */
-    enum class Problem { UNREACHABLE, NO_ROOM, FULL, TOO_MANY, BAD_CODE, BLOCKED }
+    enum class Problem { UNREACHABLE, NO_ROOM, FULL, TOO_MANY, BAD_CODE, BLOCKED, OLD_RELAY }
 
     data class State(
         val phase: Phase = Phase.IDLE,
@@ -42,8 +42,17 @@ class TogetherRepository(private val relayUrl: String) {
         val peers: List<String> = emptyList(),
         val hosting: Boolean = false,
         val problem: Problem? = null,
+        /** A room where the film is chosen together (made without one), until it is chosen. */
+        val choosing: Boolean = false,
+        /** The list to choose from (IMDb ids), the films this side wants of it, and those the other side wants. */
+        val candidates: List<String> = emptyList(),
+        val mine: Set<String> = emptySet(),
+        val theirs: Set<String> = emptySet(),
     ) {
         val active: Boolean get() = phase == Phase.CONNECTING || phase == Phase.WAITING || phase == Phase.TOGETHER
+
+        /** The films both want, in the list's order. */
+        val matches: List<String> get() = io.github.diamondrubinny.scary.core.together.TogetherPick.matches(candidates, mine, theirs)
     }
 
     /** Something the other TV did, or a peer coming or going (for the player's messages). */
@@ -71,8 +80,30 @@ class TogetherRepository(private val relayUrl: String) {
 
     @Volatile private var socket: WebSocket? = null
 
-    /** Makes a room for [film]; its code arrives in [state]. */
-    fun host(name: String, film: Together.Film) = open(Together.Out.Create(cleanName(name), film), hosting = true, film = film)
+    /** Makes a room for [film], or, with none, one where the film is chosen together; its code arrives in [state]. */
+    fun host(name: String, film: Together.Film?) = open(Together.Out.Create(cleanName(name), film), hosting = true, film = film)
+
+    /** Choosing together, the host: a new list to choose from; what both wanted of the last one is forgotten. */
+    fun offer(ids: List<String>) {
+        val list = ids.filter(Together::isImdbId).distinct().take(Together.MAX_PICKS)
+        _state.update { it.copy(candidates = list, mine = emptySet(), theirs = emptySet()) }
+        send(Together.Out.Candidates(list))
+    }
+
+    /** Choosing together: this side wants [id] of the list, or no longer does. */
+    fun toggleLike(id: String) {
+        val current = _state.value
+        if (id !in current.candidates) return
+        val mine = if (id in current.mine) current.mine - id else current.mine + id
+        _state.update { it.copy(mine = mine) }
+        send(Together.Out.Likes(current.candidates.filter { it in mine }))
+    }
+
+    /** Choosing together, the host: the film both chose; the room is for it from now on. */
+    fun choose(film: Together.Film) {
+        send(Together.Out.Choose(film))
+        _state.update { it.copy(film = film, choosing = false) }
+    }
 
     /** Joins the room [typed] names; false when it cannot be a code (nothing is sent then). */
     fun join(typed: String, name: String): Boolean {
@@ -117,7 +148,7 @@ class TogetherRepository(private val relayUrl: String) {
             _state.value = State(Phase.CLOSED, problem = Problem.UNREACHABLE)
             return
         }
-        _state.value = State(Phase.CONNECTING, code = code, film = film, hosting = hosting)
+        _state.value = State(Phase.CONNECTING, code = code, film = film, hosting = hosting, choosing = hosting && film == null)
         socket = client.newWebSocket(Request.Builder().url(relayUrl).build(), Listener(first))
     }
 
@@ -130,22 +161,42 @@ class TogetherRepository(private val relayUrl: String) {
             if (webSocket !== socket) return
             when (val message = Together.decode(text) ?: return) {
                 is Together.In.Created -> _state.update { it.copy(phase = Phase.WAITING, code = message.code) }
-                is Together.In.Joined -> _state.update { it.copy(phase = Phase.TOGETHER, film = message.film, peers = message.names) }
+                is Together.In.Joined ->
+                    _state.update { it.copy(phase = Phase.TOGETHER, film = message.film, peers = message.names, choosing = message.film == null) }
                 is Together.In.PeerJoined -> {
-                    _state.update { it.copy(phase = Phase.TOGETHER, peers = (it.peers + message.name).distinct()) }
+                    _state.update { it.copy(phase = Phase.TOGETHER, peers = (it.peers + message.name).distinct(), theirs = emptySet()) }
+                    // A friend who comes in while the host chooses gets the list (and the host's choices) from here.
+                    val now = _state.value
+                    if (now.hosting && now.choosing && now.candidates.isNotEmpty()) {
+                        webSocket.send(Together.encode(Together.Out.Candidates(now.candidates)))
+                        if (now.mine.isNotEmpty()) webSocket.send(Together.encode(Together.Out.Likes(now.candidates.filter { it in now.mine })))
+                    }
                     _events.tryEmit(Event.Came(message.name))
                 }
                 is Together.In.PeerLeft -> {
                     _state.update { s -> s.copy(peers = s.peers - message.name, phase = if (s.hosting) Phase.WAITING else s.phase) }
                     _events.tryEmit(Event.Left(message.name))
                 }
-                is Together.In.Relayed -> _events.tryEmit(Event.Did(message.from, message.message))
+                is Together.In.Relayed -> {
+                    when (val what = message.message) {
+                        // Only the host offers the list; only the friend hears it.
+                        is Together.Out.Candidates -> if (!_state.value.hosting) {
+                            _state.update { it.copy(candidates = what.ids, mine = emptySet(), theirs = emptySet(), choosing = true) }
+                        }
+                        is Together.Out.Likes -> _state.update { s -> s.copy(theirs = what.ids.filter { it in s.candidates }.toSet()) }
+                        is Together.Out.Choose -> if (!_state.value.hosting) _state.update { it.copy(film = what.film, choosing = false) }
+                        else -> Unit
+                    }
+                    _events.tryEmit(Event.Did(message.from, message.message))
+                }
                 is Together.In.Failed -> when (message.error) {
                     Together.Error.NO_ROOM -> fail(webSocket, Problem.NO_ROOM)
                     Together.Error.FULL -> fail(webSocket, Problem.FULL)
                     Together.Error.TOO_MANY -> fail(webSocket, Problem.TOO_MANY)
+                    // The room could not even be made or joined: a relay older than this TV (a room without a film).
+                    Together.Error.BAD_MESSAGE -> if (_state.value.phase == Phase.CONNECTING) fail(webSocket, Problem.OLD_RELAY)
                     // A message the relay did not take is dropped there; the room goes on.
-                    Together.Error.BAD_MESSAGE, Together.Error.NOT_IN_ROOM -> Unit
+                    Together.Error.NOT_IN_ROOM -> Unit
                 }
             }
         }

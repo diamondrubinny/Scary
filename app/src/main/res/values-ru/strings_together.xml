@@ -29,4 +29,16 @@
     <string name="together_joined_play">Братский вечер с %1$s: включите фильм со своего аккаунта, и он начнётся вместе</string>
     <string name="together_button">Братский вечер</string>
     <string name="together_default_name">Друг</string>
+    <string name="together_choose">Выбрать вместе</string>
+    <string name="together_choose_title">Выбираем фильм вместе</string>
+    <string name="together_choose_how">Нажмите OK на фильмах, которые хотите; ещё раз — чтобы снять отметку. Отметки другого не видны, только фильмы, которые хотите оба.</string>
+    <string name="together_choose_waiting_list">Ждём список фильмов от %1$s…</string>
+    <string name="together_choose_matches">Хотите оба</string>
+    <string name="together_choose_none">Пока нет фильма, который хотите оба.</string>
+    <string name="together_choose_more">Ещё 30 фильмов</string>
+    <string name="together_choose_want">✓ Хочу</string>
+    <string name="together_choose_marked">вы хотите его</string>
+    <string name="together_choose_watch">Смотреть: %1$s</string>
+    <string name="together_choose_host_picks">%1$s выбирает, какой из них смотреть.</string>
+    <string name="together_problem_old_relay">Серверу «Вечера братьев» нужно обновление. Тот, кто его запускает: запустите установщик ещё раз.</string>
 </resources>

@@ -64,4 +64,37 @@ class TogetherTest {
         // Paused there: no going on.
         assertEquals(60_000L, Together.catchUp(mineMs = 57_000, theirMs = 60_000, theirsPlaying = false, ageMs = 4_000))
     }
+
+    @Test
+    fun `a room to choose in has no film, and its lists keep every rule`() {
+        assertEquals("""{"t":"create","name":"Dani"}""", Together.encode(Out.Create("Dani", null)))
+        assertEquals(In.Joined(null, listOf("Dani")), Together.decode("""{"t":"joined","names":["Dani"]}"""))
+        // A film that is there but broken still drops the message.
+        assertNull(Together.decode("""{"t":"joined","film":{"imdb":"bad"},"names":["Dani"]}"""))
+
+        val ids = listOf("tt0081505", "tt0070047")
+        assertEquals("""{"t":"candidates","ids":["tt0081505","tt0070047"]}""", Together.encode(Out.Candidates(ids)))
+        assertEquals(
+            In.Relayed("Dani", Out.Candidates(ids)),
+            Together.decode("""{"t":"relay","from":"Dani","m":{"t":"candidates","ids":["tt0081505","tt0070047"]}}"""),
+        )
+        assertEquals(
+            In.Relayed("Avi", Out.Likes(emptyList())),
+            Together.decode("""{"t":"relay","from":"Avi","m":{"t":"likes","ids":[]}}"""),
+        )
+        assertEquals(
+            In.Relayed("Dani", Out.Choose(Together.Film("tt0081505", "The Shining"))),
+            Together.decode(Together.encode(Out.Choose(Together.Film("tt0081505", "The Shining"))).let { """{"t":"relay","from":"Dani","m":$it}""" }),
+        )
+        val tooMany = (1..31).joinToString(",") { "\"tt${1000000 + it}\"" }
+        for (bad in listOf(
+            """{"t":"relay","from":"Dani","m":{"t":"likes","ids":["tt0081505","tt0081505"]}}""",
+            """{"t":"relay","from":"Dani","m":{"t":"likes","ids":["nope"]}}""",
+            """{"t":"relay","from":"Dani","m":{"t":"likes","ids":[42]}}""",
+            """{"t":"relay","from":"Dani","m":{"t":"likes","ids":[$tooMany]}}""",
+            """{"t":"relay","from":"Dani","m":{"t":"choose"}}""",
+        )) {
+            assertNull(bad, Together.decode(bad))
+        }
+    }
 }

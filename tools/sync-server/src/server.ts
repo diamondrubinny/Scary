@@ -53,7 +53,8 @@ interface Member {
 
 interface Room {
   code: string;
-  film: Film;
+  /** Null while the film is being chosen together; set by "choose". */
+  film: Film | null;
   members: Set<Member>;
   closesAt: number;
 }
@@ -143,7 +144,7 @@ export function createRelay(options: Partial<Options> = {}): Relay {
         if (rooms.size >= o.maxRooms || !creates.allow(address)) return fail(member, "too_many");
         let code = newCode();
         while (rooms.has(code)) code = newCode();
-        const room: Room = { code, film: message.film, members: new Set([member]), closesAt: o.now() + o.roomLifetimeMs };
+        const room: Room = { code, film: message.film ?? null, members: new Set([member]), closesAt: o.now() + o.roomLifetimeMs };
         rooms.set(code, room);
         member.name = message.name;
         member.room = room;
@@ -160,7 +161,7 @@ export function createRelay(options: Partial<Options> = {}): Relay {
         member.name = message.name;
         member.room = room;
         room.members.add(member);
-        send(member, { t: "joined", film: room.film, names });
+        send(member, room.film ? { t: "joined", film: room.film, names } : { t: "joined", names });
         for (const other of room.members) if (other !== member) send(other, { t: "peer_joined", name: member.name });
         return;
       }
@@ -169,6 +170,8 @@ export function createRelay(options: Partial<Options> = {}): Relay {
       default: {
         const room = member.room;
         if (!room) return fail(member, "not_in_room");
+        // The film chosen together is the room's from now on: whoever joins later gets it.
+        if (message.t === "choose") room.film = message.film;
         for (const other of room.members) if (other !== member) send(other, { t: "relay", from: member.name, m: message });
       }
     }
