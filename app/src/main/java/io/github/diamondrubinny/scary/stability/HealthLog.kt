@@ -163,8 +163,22 @@ object HealthLog {
     private fun where(frames: Array<StackTraceElement>, ownOnly: Boolean = true): String {
         val own = if (ownOnly) frames.filter { it.className.startsWith(OWN_PACKAGE) } else emptyList()
         val shown = (own.ifEmpty { frames.toList() }).take(FRAMES)
-        return shown.joinToString(" ← ", prefix = "at ") { "${it.fileName ?: it.className.substringAfterLast('.')}:${it.lineNumber} (${it.methodName})" }
+        // In the release build R8 names every frame's file "r8-map-id-<the build's mapping id>", the same for all: the
+        // id is said once, and each frame is told by its (obfuscated) class instead, which the build's mapping turns
+        // back into the real class, method and line (build 606, 4 Dec 2026: four frames that all read "r8-map-id-…").
+        val mapId = shown.firstNotNullOfOrNull { it.fileName?.takeIf { name -> name.startsWith(R8_FILE) } }?.removePrefix(R8_FILE)
+        val prefix = if (mapId != null) "map ${mapId.take(MAP_ID_SHOWN)} at " else "at "
+        return shown.joinToString(" ← ", prefix = prefix) { frame -> "${frameName(frame)}:${frame.lineNumber} (${frame.methodName})" }
     }
+
+    /** The frame's file, or its class when the file says nothing of it (R8's mapping id, or none). */
+    private fun frameName(frame: StackTraceElement): String {
+        val file = frame.fileName
+        return if (file == null || file.startsWith(R8_FILE)) frame.className else file
+    }
+
+    private const val R8_FILE = "r8-map-id-"
+    private const val MAP_ID_SHOWN = 8
 
     private fun stamp(): String = SimpleDateFormat("dd.MM HH:mm", Locale.ROOT).format(Date())
 
