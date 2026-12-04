@@ -85,6 +85,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -95,7 +96,11 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import io.github.diamondrubinny.scary.core.player.PlaybackRecovery
 import androidx.media3.ui.compose.PlayerSurface
 import android.net.Uri
 import androidx.compose.foundation.Image
@@ -149,6 +154,9 @@ const val PLAYER_FIND_EPISODES_TAG = "playerFindEpisodes"
 const val PLAYER_MISSING_NEXT_TAG = "playerMissingNext"
 const val PLAYER_SKIP_INTRO_TAG = "playerSkipIntro"
 fun episodeTag(key: String) = "episode:$key"
+const val PLAYER_RECOVERING_TAG = "playerRecovering"
+const val PLAYER_FAILED_TAG = "playerFailed"
+const val PLAYER_TRY_AGAIN_TAG = "playerTryAgain"
 
 class PlayerActions(
     /** Where the film is (and how long it is): saved now and then, and when the player closes. */
@@ -191,9 +199,14 @@ fun PlayerScreen(
     val scope = rememberCoroutineScope()
     val audioSession = remember(session) { context.getSystemService(AudioManager::class.java)?.generateAudioSessionId() ?: 0 }
     val player = remember(session) {
-        ExoPlayer.Builder(context).setSeekBackIncrementMs(SEEK_MS).setSeekForwardIncrementMs(SEEK_MS).build().also { exo ->
-            if (audioSession > 0) exo.audioSessionId = audioSession
-        }
+        // When the TV's own decoder fails to start, Media3 tries the next one able to play the format before giving up.
+        val renderers = DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+        ExoPlayer.Builder(context, renderers)
+            .setLoadControl(loadControl())
+            .setSeekBackIncrementMs(SEEK_MS)
+            .setSeekForwardIncrementMs(SEEK_MS)
+            .build()
+            .also { exo -> if (audioSession > 0) exo.audioSessionId = audioSession }
     }
     val latestActions by rememberUpdatedState(actions)
     var videoAspect by remember { mutableFloatStateOf(16f / 9f) }
@@ -204,6 +217,13 @@ fun PlayerScreen(
     var duration by remember { mutableLongStateOf(0L) }
     var cues by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
+    // Why it stopped, for the message (core PlaybackRecovery): the file's format unless the player learned otherwise.
+    var failReason by remember { mutableStateOf(PlaybackRecovery.Reason.FORMAT) }
+    // Recovering by itself: how many tries in this run of trouble, what is being done now, and how long it has played well since.
+    var recoveryAttempts by remember { mutableIntStateOf(0) }
+    var recovering by remember { mutableStateOf<PlaybackRecovery.Action?>(null) }
+    var playingWellMs by remember { mutableLongStateOf(0L) }
+    var loadingPercent by remember { mutableIntStateOf(-1) }
     var triedConverted by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
     var lastInteraction by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -460,6 +480,74 @@ fun PlayerScreen(
         }
     }
 
+    /** Nothing more to try by itself: the reason, with "Try again" and "Close". */
+    fun giveUp(reason: PlaybackRecovery.Reason) {
+        recovering = null
+        failReason = reason
+        failed = true
+    }
+
+    /**
+     * Playback failed: what core PlaybackRecovery says for this kind of failure. The network gets growing pauses and
+     * the same second again; an expired link a fresh one from the account; a file the TV cannot decode the converted
+     * stream once. Only the kind of failure is kept, never the address.
+     */
+    fun recover(error: PlaybackException) {
+        val status = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+        val kind = PlaybackRecovery.kindOf(error.errorCode, status)
+        val at = player.currentPosition.takeIf { it > 0 } ?: position
+        val play = player.playWhenReady
+        val action = PlaybackRecovery.next(kind, recoveryAttempts, canConvert = !triedConverted, canRefresh = session.playable.canRefresh && !mediaIsHls)
+        Log.w(TAG, "Playback failed (${error.errorCode}${status?.let { ", HTTP $it" } ?: ""}): ${action.javaClass.simpleName}")
+        when (action) {
+            is PlaybackRecovery.Action.Retry -> {
+                recoveryAttempts = action.attempt
+                recovering = action
+                scope.launch {
+                    delay(action.delayMs)
+                    reloadMedia(at)
+                    player.playWhenReady = play
+                }
+            }
+            is PlaybackRecovery.Action.FreshLink -> {
+                recoveryAttempts = action.attempt
+                recovering = action
+                scope.launch {
+                    // A failed request for a new link is the same as no new link: said, with "Try again".
+                    val fresh = try {
+                        session.playable.fresh()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Fresh link failed: ${e.javaClass.simpleName}")
+                        null
+                    }
+                    if (fresh == null) {
+                        giveUp(PlaybackRecovery.Reason.LINK)
+                    } else {
+                        mediaUri = fresh
+                        reloadMedia(at)
+                        player.playWhenReady = play
+                    }
+                }
+            }
+            PlaybackRecovery.Action.Converted -> {
+                recovering = null
+                switchToConverted { giveUp(if (kind == PlaybackRecovery.Kind.FORMAT) PlaybackRecovery.Reason.FORMAT else PlaybackRecovery.Reason.OTHER) }
+            }
+            is PlaybackRecovery.Action.GiveUp -> giveUp(action.reason)
+        }
+    }
+
+    /** "Try again" after the player gave up: the count starts afresh, from where the film was. */
+    fun tryAgain() {
+        failed = false
+        recoveryAttempts = 0
+        recovering = null
+        reloadMedia(position)
+        player.play()
+    }
+
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -470,6 +558,7 @@ fun PlayerScreen(
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
                 ended = state == Player.STATE_ENDED
+                if (state == Player.STATE_READY) recovering = null
                 if (state == Player.STATE_READY) duration = player.duration.coerceAtLeast(0L)
                 if (state == Player.STATE_ENDED) {
                     latestActions.onProgress(player.duration, player.duration)
@@ -543,10 +632,7 @@ fun PlayerScreen(
                 applyWanted(described)
             }
 
-            override fun onPlayerError(error: PlaybackException) {
-                // The TV cannot decode this file (often MKV with DTS or HEVC 10-bit): Real-Debrid's HLS stream, once.
-                switchToConverted { failed = true }
-            }
+            override fun onPlayerError(error: PlaybackException) = recover(error)
         }
         player.addListener(listener)
         player.setMediaItem(MediaItem.fromUri(mediaUri), session.startAtMs)
@@ -579,6 +665,15 @@ fun PlayerScreen(
             delay(TICK_MS)
             position = player.currentPosition
             if (player.duration > 0) duration = player.duration
+            // A minute of playing well and a later failure counts as a new run of trouble (core PlaybackRecovery).
+            if (playing) {
+                playingWellMs += TICK_MS
+                recoveryAttempts = PlaybackRecovery.attemptsAfterCalm(recoveryAttempts, playingWellMs)
+            } else if (recovering != null) {
+                playingWellMs = 0L
+            }
+            // How far the film is to playing again, while it loads: what is loaded ahead against what it waits for.
+            loadingPercent = if (buffering) ((player.bufferedPosition - player.currentPosition).coerceAtLeast(0L) * 100 / START_BUFFER_MS).toInt().coerceIn(0, 99) else -1
             // The credits of an episode: the next one is counted down while they roll, as the end would.
             if (session.next != null && !nextOffered && !nextDeclined && playing && duration >= CREDITS_MIN_LENGTH_MS &&
                 position > 0 && duration - position <= CREDITS_MS
@@ -786,17 +881,51 @@ fun PlayerScreen(
             )
         }
         if (bitmapCues.isNotEmpty()) BitmapSubtitles(bitmapCues, videoAspect)
-        if (buffering && !failed) {
-            BasicText(stringResource(R.string.player_loading), style = ScaryType.BodyStrong.copy(color = Color.White), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        val recoveringNow = recovering
+        if (recoveringNow != null && !failed) {
+            BasicText(
+                when (recoveringNow) {
+                    is PlaybackRecovery.Action.FreshLink -> stringResource(R.string.player_fresh_link)
+                    is PlaybackRecovery.Action.Retry -> stringResource(R.string.player_reconnecting, recoveringNow.attempt, PlaybackRecovery.MAX_ATTEMPTS)
+                    else -> stringResource(R.string.player_loading)
+                },
+                style = ScaryType.BodyStrong.copy(color = Color.White, textAlign = TextAlign.Center),
+                modifier = Modifier
+                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                    .testTag(PLAYER_RECOVERING_TAG)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        } else if (buffering && !failed) {
+            BasicText(
+                if (loadingPercent > 0) stringResource(R.string.player_loading_percent, loadingPercent) else stringResource(R.string.player_loading),
+                style = ScaryType.BodyStrong.copy(color = Color.White),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
         if (failed) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(48.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(48.dp).testTag(PLAYER_FAILED_TAG)) {
                 BasicText(
-                    stringResource(R.string.player_error),
+                    stringResource(
+                        when (failReason) {
+                            PlaybackRecovery.Reason.NETWORK -> R.string.player_error_network
+                            PlaybackRecovery.Reason.LINK -> R.string.player_error_link
+                            PlaybackRecovery.Reason.FORMAT -> R.string.player_error
+                            PlaybackRecovery.Reason.OTHER -> R.string.player_error_other
+                        },
+                    ),
                     style = ScaryType.Title.copy(color = Color.White, textAlign = TextAlign.Center),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
                 )
-                ScaryButton(stringResource(R.string.player_close), onClick = latestActions.onClose, primary = true, focusRequester = playPauseFocus)
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // A file the TV cannot decode will not play on a second try; anything else may.
+                    if (failReason != PlaybackRecovery.Reason.FORMAT) {
+                        ScaryButton(stringResource(R.string.player_try_again), onClick = ::tryAgain, primary = true, focusRequester = playPauseFocus, modifier = Modifier.testTag(PLAYER_TRY_AGAIN_TAG))
+                        ScaryButton(stringResource(R.string.player_close), onClick = latestActions.onClose)
+                    } else {
+                        ScaryButton(stringResource(R.string.player_close), onClick = latestActions.onClose, primary = true, focusRequester = playPauseFocus)
+                    }
+                }
             }
         }
         toast?.let { message ->
@@ -1575,7 +1704,28 @@ private const val PICTURE_FIT = 0
 private const val PICTURE_FILL = 1
 private const val PICTURE_STRETCH = 2
 private val PICTURE_LABELS = listOf(R.string.player_picture_fit, R.string.player_picture_fill, R.string.player_picture_stretch)
+private const val TAG = "ScaryPlayer"
 private const val SEEK_MS = 10_000L
+
+// How much the player keeps loaded ahead (docs/PLAYER_PRO_PLAN.md, A.5). Media3's defaults (50 s, and about 128 MB
+// for video) hold only some 13 seconds of a 4K remux at 80 Mbit/s, so it stops to load on any slow patch. Here: up to
+// two minutes ahead, in as much memory as this TV gives the app allows (two fifths of the app's heap, 64 to 256 MB, the
+// buffer lives in that heap); after a stop to load, 4 seconds are gathered before playing on, so it does not stop again at once.
+private const val START_BUFFER_MS = 2_000
+private const val REBUFFER_MS = 4_000
+private const val MIN_BUFFER_MS = 50_000
+private const val MAX_BUFFER_MS = 120_000
+private const val MIN_BUFFER_BYTES = 64L * 1024 * 1024
+private const val MAX_BUFFER_BYTES = 256L * 1024 * 1024
+
+@OptIn(UnstableApi::class)
+private fun loadControl(): DefaultLoadControl {
+    val bytes = (Runtime.getRuntime().maxMemory() * 2 / 5).coerceIn(MIN_BUFFER_BYTES, MAX_BUFFER_BYTES).toInt()
+    return DefaultLoadControl.Builder()
+        .setBufferDurationsMs(MIN_BUFFER_MS, MAX_BUFFER_MS, START_BUFFER_MS, REBUFFER_MS)
+        .setTargetBufferBytes(bytes)
+        .build()
+}
 private const val TICK_MS = 500L
 private const val CUE_TICK_MS = 100L
 private const val SAVE_EVERY_MS = 15_000L

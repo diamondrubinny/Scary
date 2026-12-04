@@ -54,6 +54,8 @@ import io.github.diamondrubinny.scary.ui.player.LOOK_COLOR_TAG
 import io.github.diamondrubinny.scary.ui.player.LOOK_BACKGROUND_TAG
 import io.github.diamondrubinny.scary.ui.player.LOOK_POSITION_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_FAILED_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_TRY_AGAIN_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_TOAST_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_SPEED_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_SEEKBAR_TAG
@@ -610,13 +612,45 @@ class PlayerTest {
         }
     }
 
+    /**
+     * A link that leads nowhere and no way to a new one (core PlaybackRecovery, LINK): two quiet tries, then the reason
+     * with "Try again" and "Close".
+     */
     @Test
-    fun aFileThatCannotPlaySaysSoAndCloses() {
+    fun aLinkThatLeadsNowhereSaysSoAndOffersTryAgain() {
         waitFor(hasTestTag(HOME_ROWS_TAG))
         val missing = File(rule.activity.cacheDir, "missing-file.mkv").also { it.delete() }
         rule.runOnUiThread { viewModel().playForTest(session(missing.toURI().toString())) }
-        waitFor(hasText(text(R.string.player_error)))
+        waitFor(hasTestTag(PLAYER_FAILED_TAG), LONG_TIMEOUT_MS)
+        rule.onNode(hasText(text(R.string.player_error_link))).assertExists()
+        rule.onNode(hasTestTag(PLAYER_TRY_AGAIN_TAG)).assertExists()
         rule.onNode(hasText(text(R.string.player_close))).performClick()
+        rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /**
+     * A link that stopped working (as one that expired an hour into a film): the player asks the account for a fresh
+     * link to the same file by itself and plays on, with no message to dismiss.
+     */
+    @Test
+    fun aLinkThatStoppedWorkingIsReplacedByAFreshOne() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val clip = File(rule.activity.cacheDir, "test-clip.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("test-clip.mp4").use { input -> clip.outputStream().use(input::copyTo) }
+        val gone = File(rule.activity.cacheDir, "expired-link.mp4").also { it.delete() }
+        var asked = 0
+        val session = PlayerSession(
+            key = "test:fresh-link",
+            playable = RealDebridRepository.Playable(gone.toURI().toString(), "Test clip", transcode = { null }, refresh = { asked++; clip.toURI().toString() }),
+            movieId = null,
+            startAtMs = 0L,
+        )
+        rule.runOnUiThread { viewModel().playForTest(session) }
+        waitFor(hasTestTag(PLAYER_TAG))
+        waitFor(hasText(text(R.string.player_pause)), LONG_TIMEOUT_MS)
+        assertEquals(1, asked)
+        assertTrue(rule.onAllNodes(hasTestTag(PLAYER_FAILED_TAG)).fetchSemanticsNodes().isEmpty())
+        pressBack()
         rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
     }
 

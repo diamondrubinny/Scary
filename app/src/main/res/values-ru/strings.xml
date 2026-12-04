@@ -701,6 +701,13 @@
     <string name="rd_episode">Серия %1$d</string>
     <string name="player_loading">Загрузка…</string>
     <string name="player_error">Этот файл нельзя воспроизвести на этом ТВ.</string>
+    <string name="player_reconnecting">Соединение прервалось. Переподключение… (%1$d из %2$d)</string>
+    <string name="player_fresh_link">Запрашиваю новую ссылку у вашего аккаунта…</string>
+    <string name="player_error_network">Соединение прервалось и не восстановилось.</string>
+    <string name="player_error_link">Ваш аккаунт больше не даёт рабочую ссылку на этот файл.</string>
+    <string name="player_error_other">Воспроизведение неожиданно остановилось.</string>
+    <string name="player_try_again">Попробовать снова</string>
+    <string name="player_loading_percent">Загрузка… %1$d%%</string>
     <string name="player_close">Закрыть</string>
     <string name="player_play">Пуск</string>
     <string name="player_pause">Пауза</string>

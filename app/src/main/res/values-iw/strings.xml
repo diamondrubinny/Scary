@@ -694,6 +694,13 @@
     <string name="rd_episode">פרק %1$d</string>
     <string name="player_loading">טוען…</string>
     <string name="player_error">אי אפשר לנגן את הקובץ הזה בטלוויזיה הזו.</string>
+    <string name="player_reconnecting">החיבור נפל. מתחבר מחדש… (%1$d מתוך %2$d)</string>
+    <string name="player_fresh_link">מבקש קישור חדש מהחשבון שלך…</string>
+    <string name="player_error_network">החיבור נפל ולא חזר.</string>
+    <string name="player_error_link">החשבון שלך כבר לא נותן קישור שעובד לקובץ הזה.</string>
+    <string name="player_error_other">הניגון נעצר באופן לא צפוי.</string>
+    <string name="player_try_again">לנסות שוב</string>
+    <string name="player_loading_percent">טוען… %1$d%%</string>
     <string name="player_close">סגירה</string>
     <string name="player_play">ניגון</string>
     <string name="player_pause">השהיה</string>

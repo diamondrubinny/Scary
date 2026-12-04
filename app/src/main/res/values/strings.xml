@@ -689,6 +689,13 @@
     <string name="rd_episode">Episode %1$d</string>
     <string name="player_loading">Loading…</string>
     <string name="player_error">This file cannot be played on this TV.</string>
+    <string name="player_reconnecting">Connection lost. Reconnecting… (%1$d of %2$d)</string>
+    <string name="player_fresh_link">Getting a fresh link from your account…</string>
+    <string name="player_error_network">The connection dropped and did not come back.</string>
+    <string name="player_error_link">Your account no longer gives a working link to this file.</string>
+    <string name="player_error_other">Playback stopped unexpectedly.</string>
+    <string name="player_try_again">Try again</string>
+    <string name="player_loading_percent">Loading… %1$d%%</string>
     <string name="player_close">Close</string>
     <string name="player_play">Play</string>
     <string name="player_pause">Pause</string>

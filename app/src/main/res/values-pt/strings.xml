@@ -694,6 +694,13 @@
     <string name="rd_episode">Episódio %1$d</string>
     <string name="player_loading">Carregando…</string>
     <string name="player_error">Este arquivo não pode ser reproduzido nesta TV.</string>
+    <string name="player_reconnecting">A conexão caiu. Reconectando… (%1$d de %2$d)</string>
+    <string name="player_fresh_link">Pedindo um link novo à sua conta…</string>
+    <string name="player_error_network">A conexão caiu e não voltou.</string>
+    <string name="player_error_link">Sua conta não dá mais um link que funcione para este arquivo.</string>
+    <string name="player_error_other">A reprodução parou inesperadamente.</string>
+    <string name="player_try_again">Tentar de novo</string>
+    <string name="player_loading_percent">Carregando… %1$d%%</string>
     <string name="player_close">Fechar</string>
     <string name="player_play">Reproduzir</string>
     <string name="player_pause">Pausar</string>

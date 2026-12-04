@@ -286,7 +286,10 @@ class TorBoxRepository(
             url = link(file.link)
             if (url != null || token == null || lastLinkProblem == UNAUTHORIZED) break
         }
-        url?.let { Playable(url = it, title = file.name) { null } }
+        url?.let {
+            // TorBox gives a new link to the same file on each request: that is the fresh link when this one stops.
+            Playable(url = it, title = file.name, transcode = { null }, refresh = { withContext(Dispatchers.IO) { link(file.link) } })
+        }
     }
 
     /**
