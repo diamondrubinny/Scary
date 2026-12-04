@@ -549,6 +549,7 @@ SERIES_ROWS = [
     ("series_monsters", lambda f, text, today: bool(words(*ZOMBIES, *VAMPIRES, *CREATURES).search(text))),
     ("series_killers", lambda f, text, today: bool(words("serial killer", "killer", "slasher", "murder", "masked", "stalk").search(text))
         and not MONSTERS.search(text)),
+    ("series_teen", lambda f, text, today: bool(TEENS.search(text)) and not NOT_TEENS.search(text)),
     ("series_crime_mystery", lambda f, text, today: "Mystery" in f.get("g", []) or "Crime" in f.get("g", [])),
     ("series_anthology", lambda f, text, today: bool(words("anthology", "each episode", "each season", "every episode", "stand-?alone").search(text))),
     ("series_scifi_horror", lambda f, text, today: "Sci-Fi" in f.get("g", [])),
@@ -566,6 +567,13 @@ EUROPE = {
     "czechia", "czechoslovakia", "slovakia", "hungary", "romania", "bulgaria", "greece", "serbia", "croatia", "slovenia",
     "bosnia and herzegovina", "estonia", "latvia", "lithuania", "ukraine", "soviet union", "russia", "belarus", "yugoslavia", "malta",
 }
+# Teen screams: teenagers, students or campers are the ones in danger (Scream, I Know What You Did Last Summer, Fear
+# Street). Said in the film's title or description; a family haunting where a teenager is one of the family is not
+# what the row is for, so a film about a family, a mother or a father is left out.
+TEENS = words("teen", "high school", "high-school", "college (?:students|kids|freshm)", "students", "classmates", "sororit",
+              "fraternit", "frat\\b", "prom\\b", "homecoming", "spring break", "summer camp", "camp counsel", "babysitter",
+              "group of (?:young )?friends", "slumber party", "sleepover", "senior year", "school year")
+NOT_TEENS = words("famil", "mother", "father", "parents", "husband", "wife", "daughter", "son\\b", "couple")
 PSYCHOLOGICAL = words("psycholog", "obsess", "paranoi", "madness", "delusion", "manipulat", "gaslight", "his mind", "her mind", "identity")
 
 
@@ -581,6 +589,7 @@ def place(rows):
 # The library's categories beyond the subgenre rows: (id, rule on a film and its text, lowest rating, fewest Wikipedias).
 # A row about a place asks for fewer Wikipedias: a well-known film there has fewer articles than an American one.
 CATEGORY_ROWS = [
+    ("teen_screams", lambda f, text: bool(TEENS.search(text)) and not NOT_TEENS.search(text), 5.5, 3),
     ("witches", lambda f, text: "witch" in f.get("s", []) or bool(words("witch", "covens?\\b", "warlock", "sorceress", "black magic").search(text)), 5.5, 5),
     ("body_horror", lambda f, text: "body" in f.get("s", []) or bool(words("body horror", "mutat", "parasit", "metamorph", "disfigur", "grotesque").search(text)), 5.5, 5),
     ("cosmic_horror", lambda f, text: "cosmic" in f.get("s", []) or bool(words("lovecraft", "eldritch", "cthulhu", "cosmic (?:horror|terror|entity)", "old ones", "from beyond").search(text)), 5.5, 3),
