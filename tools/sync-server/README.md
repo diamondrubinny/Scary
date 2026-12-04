@@ -15,7 +15,18 @@ A relay has to stay connected to both TVs for the whole evening. GitHub Pages se
 Actions job is a build that ends; neither keeps a live connection open for viewers. So the code lives here, in the
 repository, and runs on a server of your own.
 
-## Install (Ubuntu, Node 18 or newer: `apt-get install -y nodejs npm` gives 18 on 24.04)
+## Install in one go
+
+`install.sh` does every step below on an Ubuntu or Debian server, as root, and checks each one: the DNS name, Node 18
+or newer, the code in its own user, the service, nginx, the certificate and the check from outside. Run it again to
+update; it keeps what is already set up.
+
+```bash
+sudo bash install.sh                 # for sync.scary.network
+sudo bash install.sh other.name      # or another name pointing at the server
+```
+
+## Install by hand (Ubuntu, Node 18 or newer: `apt-get install -y nodejs npm` gives 18 on 24.04)
 
 Run as root on the server. It needs a DNS name pointing at the server; the example uses `sync.scary.network`.
 
