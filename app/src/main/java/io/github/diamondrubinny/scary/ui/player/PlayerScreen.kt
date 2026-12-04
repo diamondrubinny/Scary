@@ -116,6 +116,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.media3.common.Format
 import androidx.media3.common.text.Cue
 import io.github.diamondrubinny.scary.core.player.IntroSkip
+import io.github.diamondrubinny.scary.core.player.Episodes
 import io.github.diamondrubinny.scary.core.player.LanguagePrefs
 import io.github.diamondrubinny.scary.core.player.Languages
 import io.github.diamondrubinny.scary.core.player.OnlineSubtitles
@@ -172,6 +173,7 @@ const val PLAYER_LOUDER_TAG = "playerLouder"
 const val PLAYER_MATCH_RATE_TAG = "playerMatchRate"
 const val PLAYER_INFO_TOGGLE_TAG = "playerInfoToggle"
 const val PLAYER_INFO_TAG = "playerInfo"
+const val PLAYER_SEEK_INDICATOR_TAG = "playerSeekIndicator"
 
 class PlayerActions(
     /** Where the film is (and how long it is): saved now and then, and when the player closes. */
@@ -186,6 +188,8 @@ class PlayerActions(
     val onPlayEpisode: (key: String) -> Unit = {},
     /** "Find more episodes": the viewer's sources, searched for the rest of the season. */
     val onFindEpisodes: () -> Unit = {},
+    /** The next episode, asked for again with fresh lists when the player opened without one; null when none. */
+    val findNext: suspend () -> io.github.diamondrubinny.scary.core.realdebrid.RealDebrid.RdFile? = { null },
 )
 
 /**
@@ -325,6 +329,8 @@ fun PlayerScreen(
     var nextCountdown by remember { mutableIntStateOf(-1) }
     // The next episode is offered once, at the credits; "Cancel" means the viewer stays for the rest of this one.
     var nextOffered by remember { mutableStateOf(false) }
+    // The next episode: the one known when the player opened, else one found later with fresh lists.
+    var nextFile by remember { mutableStateOf(session.next) }
     var nextDeclined by remember { mutableStateOf(false) }
     // At the end of an episode whose next one is not in the account: "Find more episodes".
     var offerFind by remember { mutableStateOf(false) }
@@ -352,15 +358,29 @@ fun PlayerScreen(
     val earlierFilesOnlyText = stringResource(R.string.player_subtitle_earlier_files_only)
     val noReplaySubtitlesText = stringResource(R.string.player_no_subtitles_to_replay)
     val matchRateOnText = stringResource(R.string.player_match_rate_on)
+    val introHintText = stringResource(R.string.player_intro_hint)
 
     fun poke() {
         controlsVisible = true
         lastInteraction = System.currentTimeMillis()
     }
 
-    fun say(text: String) {
+    // How long the message stays: a moment, or longer for a sentence to read.
+    var toastLong by remember { mutableStateOf(false) }
+
+    fun say(text: String, long: Boolean = false) {
         toast = text
+        toastLong = long
         toastId++
+    }
+
+    // A jump with the controls hidden shows where the film is now, without opening the controls: the next press of
+    // left or right jumps again (several presses in a row are how an intro is skipped, and learned).
+    var seekShownUntil by remember { mutableLongStateOf(0L) }
+    fun jump(forward: Boolean) {
+        if (forward) player.seekForward() else player.seekBack()
+        position = player.currentPosition
+        seekShownUntil = System.currentTimeMillis() + SEEK_SHOWN_MS
     }
 
     fun mark() {
@@ -642,7 +662,15 @@ fun PlayerScreen(
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 playing = isPlaying
-                if (isPlaying && learnAfterMs == Long.MAX_VALUE) learnAfterMs = System.currentTimeMillis() + INTRO_LEARN_AFTER_MS
+                if (isPlaying && learnAfterMs == Long.MAX_VALUE) {
+                    learnAfterMs = System.currentTimeMillis() + INTRO_LEARN_AFTER_MS
+                    // An episode of a series whose intro SCARY does not know yet: how it learns it, the first few times.
+                    val store = settings
+                    if (introSeries != null && introRange == null && store != null && store.introHintCount < INTRO_HINT_TIMES) {
+                        store.introHintCount = store.introHintCount + 1
+                        say(introHintText, long = true)
+                    }
+                }
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -654,7 +682,7 @@ fun PlayerScreen(
                     latestActions.onProgress(player.duration, player.duration)
                     poke()
                     // Next file of the torrent: in a few seconds, unless the viewer says no (here or at the credits).
-                    if (session.next != null) {
+                    if (nextFile != null) {
                         if (!nextDeclined && nextCountdown < 0) nextCountdown = NEXT_COUNTDOWN_S
                     } else if (session.moreEpisodesQuery != null) {
                         offerFind = true
@@ -795,7 +823,7 @@ fun PlayerScreen(
             // How far the film is to playing again, while it loads: what is loaded ahead against what it waits for.
             loadingPercent = if (buffering) ((player.bufferedPosition - player.currentPosition).coerceAtLeast(0L) * 100 / START_BUFFER_MS).toInt().coerceIn(0, 99) else -1
             // The credits of an episode: the next one is counted down while they roll, as the end would.
-            if (session.next != null && !nextOffered && !nextDeclined && playing && duration >= CREDITS_MIN_LENGTH_MS &&
+            if (nextFile != null && !nextOffered && !nextDeclined && playing && duration >= CREDITS_MIN_LENGTH_MS &&
                 position > 0 && duration - position <= CREDITS_MS
             ) {
                 nextOffered = true
@@ -833,6 +861,26 @@ fun PlayerScreen(
             }
         }
     }
+    // No next episode when the player opened: the account's lists may predate it (core Episodes finds it once they
+    // hold it). Asked again, fresh, a little after the start, and once more before the end.
+    LaunchedEffect(session.key) {
+        if (nextFile != null || Episodes.numberOf(session.playable.title) == null) return@LaunchedEffect
+        suspend fun lookUp() = try {
+            latestActions.findNext()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Next episode lookup failed: ${e.javaClass.simpleName}")
+            null
+        }
+        delay(NEXT_LOOKUP_AFTER_MS)
+        lookUp()?.let {
+            nextFile = it
+            return@LaunchedEffect
+        }
+        while (duration <= 0 || duration - position > NEXT_LOOKUP_BEFORE_END_MS) delay(TICK_MS * 10)
+        lookUp()?.let { nextFile = it }
+    }
     // The next file's countdown.
     LaunchedEffect(nextCountdown) {
         if (nextCountdown < 0) return@LaunchedEffect
@@ -847,7 +895,7 @@ fun PlayerScreen(
     // A short message (a spot marked), gone after a moment.
     LaunchedEffect(toastId) {
         if (toast == null) return@LaunchedEffect
-        delay(TOAST_MS)
+        delay(if (toastLong) TOAST_LONG_MS else TOAST_MS)
         toast = null
     }
     val showIntro = !introDismissed && !failed && IntroSkip.offers(introRange, position)
@@ -969,9 +1017,9 @@ fun PlayerScreen(
                     AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, AndroidKeyEvent.KEYCODE_SPACE -> { togglePlay(); true }
                     AndroidKeyEvent.KEYCODE_MEDIA_PLAY -> { player.play(); poke(); true }
                     AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> { player.pause(); poke(); true }
-                    AndroidKeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { player.seekForward(); poke(); true }
-                    AndroidKeyEvent.KEYCODE_MEDIA_REWIND -> { player.seekBack(); poke(); true }
-                    AndroidKeyEvent.KEYCODE_MEDIA_NEXT -> if (session.next != null) { latestActions.onPlayNext(); true } else false
+                    AndroidKeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { if (hidden) jump(forward = true) else { player.seekForward(); poke() }; true }
+                    AndroidKeyEvent.KEYCODE_MEDIA_REWIND -> { if (hidden) jump(forward = false) else { player.seekBack(); poke() }; true }
+                    AndroidKeyEvent.KEYCODE_MEDIA_NEXT -> if (nextFile != null) { latestActions.onPlayNext(); true } else false
                     // Number keys: 1 to 9 jump to 10% to 90% of the film, 0 to its start (core RemoteKeys).
                     in AndroidKeyEvent.KEYCODE_0..AndroidKeyEvent.KEYCODE_9 ->
                         RemoteKeys.jumpTarget(code - AndroidKeyEvent.KEYCODE_0, player.duration)?.let { target ->
@@ -980,8 +1028,8 @@ fun PlayerScreen(
                             true
                         } ?: false
                     // While the controls are hidden, left and right jump; with them shown, they move the focus.
-                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> if (hidden) { player.seekBack(); poke(); true } else { lastInteraction = System.currentTimeMillis(); false }
-                    AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> if (hidden) { player.seekForward(); poke(); true } else { lastInteraction = System.currentTimeMillis(); false }
+                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> if (hidden) { jump(forward = false); true } else { lastInteraction = System.currentTimeMillis(); false }
+                    AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> if (hidden) { jump(forward = true); true } else { lastInteraction = System.currentTimeMillis(); false }
                     else -> { poke(); false }
                 }
             }
@@ -1075,6 +1123,9 @@ fun PlayerScreen(
                 }
             }
         }
+        if (!controlsVisible && System.currentTimeMillis() < seekShownUntil && duration > 0) {
+            SeekIndicator(position, duration, Modifier.align(Alignment.BottomCenter).padding(horizontal = 48.dp, vertical = 40.dp))
+        }
         toast?.let { message ->
             BasicText(
                 message,
@@ -1089,7 +1140,7 @@ fun PlayerScreen(
             )
         }
         if (nextCountdown >= 0) {
-            session.next?.let { next ->
+            nextFile?.let { next ->
                 val number = io.github.diamondrubinny.scary.core.player.Episodes.numberOf(next.name)
                 NextFileCard(
                     name = next.name,
@@ -1320,7 +1371,7 @@ fun PlayerScreen(
                             modifier = Modifier.testTag(PLAYER_BOOKMARKS_TAG),
                         )
                     }
-                    if (session.next != null) {
+                    if (nextFile != null) {
                         ScaryButton(stringResource(R.string.player_next), onClick = latestActions.onPlayNext)
                     }
                     // Brother night: a code for a friend, or the room this film is already in.
@@ -1475,6 +1526,27 @@ private fun Picture(player: ExoPlayer, aspect: Float, mode: Int) {
             else -> fit(aspect, screenAspect, maxWidth, maxHeight).let { (w, h) -> Modifier.requiredSize(w, h) }
         }
         PlayerSurface(player = player, modifier = size.then(surface))
+    }
+}
+
+/** Where the film is after a jump with the controls hidden: the time, and a thin bar of how far. */
+@Composable
+private fun SeekIndicator(position: Long, duration: Long, modifier: Modifier) {
+    val fraction = (position.toFloat() / duration).coerceIn(0f, 1f)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .testTag(PLAYER_SEEK_INDICATOR_TAG)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        BasicText("${clock(position)} / ${clock(duration)}", style = ScaryType.BodyStrong.copy(color = Color.White))
+        Box(Modifier.fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.3f), RoundedCornerShape(2.dp))) {
+            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(ScaryColors.Candle, RoundedCornerShape(2.dp)))
+        }
     }
 }
 
@@ -1941,6 +2013,9 @@ private const val CUE_TICK_MS = 100L
 private const val SAVE_EVERY_MS = 15_000L
 private const val HIDE_AFTER_MS = 5_000L
 private const val TOAST_MS = 2_500L
+private const val TOAST_LONG_MS = 8_000L
+private const val SEEK_SHOWN_MS = 2_500L
+private const val INTRO_HINT_TIMES = 3
 private const val NEXT_COUNTDOWN_S = 10
 
 /** The countdown to the next episode starts this long before the end, while the credits roll. */
@@ -1959,6 +2034,8 @@ private val SubtitleYellow = Color(0xFFFFE066)
 /** How much higher "higher" subtitles sit. */
 private val SUBTITLE_RAISE = 110.dp
 private const val REPLAY_MS = 10_000L
+private const val NEXT_LOOKUP_AFTER_MS = 15_000L
+private const val NEXT_LOOKUP_BEFORE_END_MS = 5 * 60_000L
 private const val SUBTITLE_OUTLINE_PX = 6f
 private const val REPLAY_GRACE_MS = 1_000L
 private const val SHIFT_SETTLE_MS = 1_200L

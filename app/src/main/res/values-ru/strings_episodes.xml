@@ -13,5 +13,6 @@
     <string name="player_next_missing">Следующей серии пока нет в вашем аккаунте.</string>
     <string name="player_next_episode_in">Следующая серия через %1$d</string>
     <string name="player_skip_intro">Пропустить заставку</string>
+    <string name="player_intro_hint">Чтобы пропускать заставки: перескочите заставку этой серии кнопкой → (10 секунд за нажатие). Со следующей серии SCARY предложит «Пропустить заставку».</string>
     <string name="player_skip_credits">Пропустить титры</string>
 </resources>

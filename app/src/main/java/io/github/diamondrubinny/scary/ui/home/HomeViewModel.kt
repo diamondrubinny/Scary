@@ -1933,8 +1933,30 @@ class HomeViewModel(
      */
     fun playNext() {
         val session = _player.value ?: return
-        val next = session.next ?: return
+        val next = session.next ?: lateNext?.takeIf { it.first == session.key }?.second ?: return
         play(next, rdFileFilms.value[next.key]?.id ?: session.movieId, watchStore?.entry(next.key)?.positionMs ?: 0L)
+    }
+
+    /** The next episode found after the player opened (by [findNext]), with the key of the file it follows. */
+    private var lateNext: Pair<String, RealDebrid.RdFile>? = null
+
+    /**
+     * The next episode when the player opened without one: the account's lists are kept for a few minutes, so an
+     * episode added since (from "Find sources", or still downloading then) was not in them. They are asked for again
+     * here, fresh. Null when there is still none, or the file is no episode.
+     */
+    suspend fun findNext(): RealDebrid.RdFile? {
+        val session = _player.value ?: return null
+        session.next?.let { return it }
+        lateNext?.takeIf { it.first == session.key }?.let { return it.second }
+        val repository = debrid ?: return null
+        val all = (repository.files(force = true) as? RealDebridRepository.Files.Ready)?.files ?: return null
+        // The player may have moved on while the lists were read.
+        if (_player.value?.key != session.key) return null
+        val playing = Episodes.Item(session.key, session.playable.title)
+        val next = Episodes.next(playing, all.map { Episodes.Item(it.key, it.name) })?.let { item -> all.firstOrNull { it.key == item.key } }
+        if (next != null) lateNext = session.key to next
+        return next
     }
 
     /**

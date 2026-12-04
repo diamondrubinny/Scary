@@ -229,6 +229,11 @@ class WatchStore(context: Context) {
         get() = prefs.getInt(PICTURE, 0).coerceIn(0, 4)
         set(value) = prefs.edit { putInt(PICTURE, value.coerceIn(0, 4)) }
 
+    /** How many times the player said how "Skip intro" is learned (it says so only the first few times). */
+    var introHintCount: Int
+        get() = prefs.getInt(INTRO_HINT_COUNT, 0)
+        set(value) = prefs.edit { putInt(INTRO_HINT_COUNT, value.coerceIn(0, 100)) }
+
     /** "Louder": the step of extra gain (0 off, then +3, +6 and +9 dB). */
     var volumeBoost: Int
         get() = prefs.getInt(VOLUME_BOOST, 0).coerceIn(0, 3)
@@ -294,6 +299,7 @@ class WatchStore(context: Context) {
         const val SUBTITLE_OUTLINE = "subtitle_outline"
         const val SUBTITLE_BOLD = "subtitle_bold"
         const val VOLUME_BOOST = "volume_boost"
+        const val INTRO_HINT_COUNT = "intro_hint_count"
         const val SERIES_TRACK_MEMORY = "series_track_memory"
         const val MATCH_REFRESH_RATE = "match_refresh_rate"
         const val PICTURE = "picture"

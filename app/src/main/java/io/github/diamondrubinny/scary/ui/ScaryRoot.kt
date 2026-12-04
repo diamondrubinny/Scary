@@ -540,6 +540,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                                 onPlayNext = viewModel::playNext,
                                 onPlayEpisode = viewModel::playEpisode,
                                 onFindEpisodes = viewModel::findMoreEpisodes,
+                                findNext = viewModel::findNext,
                             )
                         },
                         settings = viewModel.playerSettings,

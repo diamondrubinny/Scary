@@ -13,5 +13,6 @@
     <string name="player_next_missing">O próximo episódio ainda não está na sua conta.</string>
     <string name="player_next_episode_in">Próximo episódio em %1$d</string>
     <string name="player_skip_intro">Pular abertura</string>
+    <string name="player_intro_hint">Para pular aberturas: salte a abertura deste episódio com → (10 segundos por toque). A partir do próximo episódio, o SCARY oferece \"Pular abertura\".</string>
     <string name="player_skip_credits">Pular créditos</string>
 </resources>
