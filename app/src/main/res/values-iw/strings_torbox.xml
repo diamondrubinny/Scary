@@ -35,4 +35,8 @@
     <string name="tb_torrent_error_too_big">הטורנט הזה גדול מדי לתוכנית ה-TorBox שלכם.</string>
     <string name="tb_torrent_error_dead">TorBox לא הצליח להוריד את הטורנט הזה, ולכן הוא הוסר מהחשבון.</string>
     <string name="tb_torrent_error_not_allowed">התוכנית שלכם ב-TorBox לא מאפשרת את זה. בדקו את התוכנית באתר של TorBox, או שלחו את המהדורה לחשבון אחר.</string>
+    <string name="debrid_try_torbox">להוסיף ל־TorBox במקום</string>
+    <string name="debrid_try_rd">להוסיף ל־Real-Debrid במקום</string>
+    <string name="tb_play_failed">TorBox לא הצליח להכין את הקובץ. נסו שוב בעוד רגע.</string>
+    <string name="tb_play_failed_because">TorBox לא הצליח להכין את הקובץ (התשובה של TorBox: %1$s). נסו שוב בעוד רגע.</string>
 </resources>

@@ -188,6 +188,10 @@ class TorBoxTest {
         assertNull(TorBox.parseLink(ok("\"https://cdn.example.net/file.mkv?token=$token\""), token))
         assertNull(TorBox.parseLink(ok("""{"url":"https://cdn.example.net/file.mkv"}"""), token))
         assertNull(TorBox.parseLink("""{"success":false,"error":"LINK_OFFLINE","detail":"x","data":"https://cdn.example.net/f.mkv"}""", token))
+        // Why, by name only, for the message.
+        assertEquals("LINK_HAS_KEY", TorBox.linkProblem(ok("\"https://cdn.example.net/file.mkv?token=$token\""), token))
+        assertEquals("LINK_NOT_HTTPS", TorBox.linkProblem(ok("\"http://cdn.example.net/file.mkv\""), token))
+        assertEquals("UNREADABLE", TorBox.linkProblem(ok("""{"url":"x"}"""), token))
     }
 
     @Test

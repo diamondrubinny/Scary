@@ -102,6 +102,12 @@ class DebridAccounts(private val realDebrid: RealDebridRepository?, private val 
     suspend fun playable(file: RealDebrid.RdFile): Playable? =
         if (isTorBox(file.key)) torBox?.playable(file) else realDebrid?.playable(file)
 
+    /** Why the last TorBox link could not be had (its own error name), for the message; null for Real-Debrid. */
+    fun torBoxLinkProblem(): String? = torBox?.lastLinkProblem
+
+    /** Which account a torrent id from [recentTorrents] is in. */
+    fun serviceOfTorrent(id: String): Service = if (isTorBoxTorrent(id)) Service.TORBOX else Service.REAL_DEBRID
+
     suspend fun subtitleFile(subtitle: RealDebrid.RdSubtitle): File? =
         if (isTorBox(subtitle.link)) torBox?.subtitleFile(subtitle) else realDebrid?.subtitleFile(subtitle)
 }

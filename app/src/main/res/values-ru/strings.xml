@@ -678,7 +678,7 @@
     <string name="rd_files_title">Ваши видео</string>
     <string name="rd_files_loading">Загружаем ваши видео…</string>
     <string name="rd_files_empty">В аккаунте пока нет видео.</string>
-    <string name="rd_unreachable">Не удалось связаться с Real-Debrid. Попробуйте позже.</string>
+    <string name="rd_unreachable">Не удалось связаться с вашим аккаунтом (Real-Debrid или TorBox). Попробуйте позже.</string>
     <string name="rd_expired">Срок кода истёк. Подключитесь снова.</string>
     <string name="rd_storage">ТВ не смог безопасно сохранить подключение.</string>
     <string name="rd_session_ended">Real-Debrid завершил подключение. Подключитесь снова.</string>
@@ -687,7 +687,7 @@
     <string name="rd_play_file">Воспроизвести %1$s</string>
     <string name="settings_realdebrid">Real-Debrid (ваши файлы)</string>
     <string name="value_rd_none">Не подключено</string>
-    <string name="action_play_rd">Смотреть из Real-Debrid</string>
+    <string name="action_play_rd">Смотреть из моего аккаунта</string>
     <string name="rd_choose_title">Какой из ваших файлов?</string>
     <string name="rd_film_title">Какому фильму принадлежит файл?</string>
     <string name="rd_film_none">Не фильм из библиотеки</string>
@@ -756,8 +756,8 @@
     <string name="continue_from">Продолжить с %1$s</string>
     <string name="resume_title">С какого места начать?</string>
     <string name="resume_from_start">С начала</string>
-    <string name="rd_continue_signed_out">Чтобы продолжить просмотр, снова подключите Real-Debrid в настройках.</string>
-    <string name="rd_file_gone">Этого файла больше нет в вашем аккаунте Real-Debrid, поэтому он убран из «Продолжить просмотр».</string>
+    <string name="rd_continue_signed_out">Чтобы продолжить просмотр, снова подключите аккаунт в настройках.</string>
+    <string name="rd_file_gone">Этого файла больше нет в вашем аккаунте, поэтому он убран из «Продолжить просмотр».</string>
     <string name="continue_removed">Убрано из «Продолжить просмотр»</string>
     <string name="continue_menu_watched">Посмотрел: отметить просмотренным и убрать из ряда</string>
     <string name="continue_menu_remove">Только убрать из ряда</string>
@@ -838,4 +838,5 @@
     <string name="diag_drawing">Отрисовка: %1$s на кадр. Этот телевизор медленный для движущегося фона, поэтому он стоит до следующего запуска SCARY.</string>
     <string name="diag_none">Сбоев и зависаний не записано.</string>
     <string name="diag_clear">Очистить диагностику</string>
+    <string name="debrid_title">Мои файлы</string>
 </resources>

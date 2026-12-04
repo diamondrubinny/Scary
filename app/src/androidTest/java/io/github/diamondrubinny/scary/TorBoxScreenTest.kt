@@ -35,10 +35,12 @@ import io.github.diamondrubinny.scary.ui.realdebrid.RD_TORRENTS_FIELD_TAG
 import io.github.diamondrubinny.scary.ui.realdebrid.RD_TORRENTS_PULL_TAG
 import io.github.diamondrubinny.scary.ui.realdebrid.RD_TORRENTS_PULL_TORBOX_TAG
 import io.github.diamondrubinny.scary.ui.realdebrid.RdSourcesActions
+import io.github.diamondrubinny.scary.ui.realdebrid.DEBRID_TRY_OTHER_TAG
 import io.github.diamondrubinny.scary.ui.realdebrid.RdSourcesScreen
 import io.github.diamondrubinny.scary.ui.realdebrid.RdTorrentsActions
 import io.github.diamondrubinny.scary.ui.realdebrid.RdTorrentsScreen
 import io.github.diamondrubinny.scary.ui.realdebrid.releaseTag
+import io.github.diamondrubinny.scary.data.RealDebridRepository
 import io.github.diamondrubinny.scary.data.RealDebridRepository.Reason
 import io.github.diamondrubinny.scary.data.RealDebridRepository.State
 import io.github.diamondrubinny.scary.ui.realdebrid.TORBOX_CODE_TAG
@@ -213,5 +215,44 @@ class TorBoxScreenTest {
         assertEquals(emptyList<String>(), sent)
         rule.onNode(hasTestTag(RD_SOURCES_PULL_TORBOX_TAG)).performClick()
         assertEquals(listOf("TORBOX"), sent)
+    }
+
+    @Test
+    fun theAccountAddedToLastHasTheFocusAndARefusalOffersTheOtherOne() {
+        val release = Releases.Candidate("A.Film.2020.1080p.BluRay", Magnets.Magnet("0123456789abcdef0123456789abcdef01234567"), "Site", 4_000_000_000, 50, Releases.tags("A.Film.2020.1080p.BluRay"))
+        val sent = mutableListOf<String>()
+        var pull by mutableStateOf<RdPullState>(RdPullState.Idle)
+        rule.runOnUiThread { rule.activity.setContent {
+            ScaryTheme {
+                RdSourcesScreen(
+                    search = RdSearchState.Ready(listOf(release)),
+                    pull = pull,
+                    indexerHost = "indexer.example",
+                    actions = RdSourcesActions(
+                        onSearch = {},
+                        onPull = { sent += "only" },
+                        onSaveIndexer = { _, _ -> throw AssertionError("not asked for") },
+                        onRemoveIndexer = {},
+                        onPullTo = { _, service -> sent += service.name },
+                        onPullAgainTo = { service -> sent += "again:" + service.name },
+                    ),
+                    services = listOf(Service.REAL_DEBRID, Service.TORBOX),
+                    preferred = Service.TORBOX,
+                )
+            }
+        } }
+        // TorBox was used last: its button has the focus, so OK goes there.
+        rule.onNode(hasTestTag(releaseTag(release.magnet.infoHash))).performClick()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag(RD_SOURCES_PULL_TORBOX_TAG) and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(hasTestTag(RD_SOURCES_PULL_TORBOX_TAG)).performClick()
+        assertEquals(listOf("TORBOX"), sent)
+
+        // Real-Debrid refused: the same release may go to TorBox, at the viewer's press only.
+        rule.runOnUiThread { pull = RdPullState.Failed(RealDebridRepository.PullError.NOT_ALLOWED, service = Service.REAL_DEBRID) }
+        rule.onNode(hasTestTag(DEBRID_TRY_OTHER_TAG) and hasText(text(R.string.debrid_try_torbox))).performClick()
+        assertEquals(listOf("TORBOX", "again:TORBOX"), sent)
+        // A release whose file could not be had is not offered elsewhere.
+        rule.runOnUiThread { pull = RdPullState.Failed(RealDebridRepository.PullError.NO_FILE, service = Service.TORBOX) }
+        rule.onNode(hasTestTag(DEBRID_TRY_OTHER_TAG)).assertDoesNotExist()
     }
 }

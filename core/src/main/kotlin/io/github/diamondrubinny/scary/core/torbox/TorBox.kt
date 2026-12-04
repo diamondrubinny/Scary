@@ -341,6 +341,19 @@ object TorBox {
         return url.takeIf { uri.rawUserInfo == null && !uri.host.isNullOrBlank() }
     }
 
+    /**
+     * Why [parseLink] gave nothing for an answer TorBox said was fine, by name only (never the address): the link
+     * held the account's key ("LINK_HAS_KEY"), was not HTTPS ("LINK_NOT_HTTPS"), or could not be read ("UNREADABLE").
+     */
+    fun linkProblem(text: String, token: String): String {
+        val url = (data(text) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull ?: return "UNREADABLE"
+        return when {
+            !url.startsWith("https://") -> "LINK_NOT_HTTPS"
+            token.isNotEmpty() && url.contains(token) -> "LINK_HAS_KEY"
+            else -> "UNREADABLE"
+        }
+    }
+
     /** Only TorBox's own site: where the viewer approves the device. */
     private fun isTorBoxPage(url: String): Boolean {
         if (url.length > MAX_URL || !url.startsWith("https://") || url.any { it.isWhitespace() || it.isISOControl() }) return false

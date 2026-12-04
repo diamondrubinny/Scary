@@ -750,10 +750,12 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                 current == Screen.RdTorrents -> RdTorrentsScreen(
                     state = rdTorrents,
                     services = debridServices,
+                    preferred = state.lastDebrid,
                     actions = remember(viewModel) {
                         RdTorrentsActions(
                             onPull = { viewModel.pullMagnet(it) },
                             onPullTo = viewModel::pullMagnet,
+                            onPullAgainTo = viewModel::pullAgainTo,
                             onRefresh = viewModel::refreshRdTorrents,
                             onPlay = viewModel::playRdTorrent,
                             onDelete = viewModel::deleteRdTorrent,
@@ -769,11 +771,13 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                     sources = sourceLabels,
                     throughTor = sourcesThroughTor,
                     services = debridServices,
+                    preferred = state.lastDebrid,
                     actions = remember(viewModel) {
                         RdSourcesActions(
                             onSearch = viewModel::searchSources,
                             onPull = { viewModel.pullRelease(it) },
                             onPullTo = { release, service -> viewModel.pullRelease(release, service) },
+                            onPullAgainTo = viewModel::pullAgainTo,
                             onSaveIndexer = viewModel::saveIndexer,
                             onRemoveIndexer = viewModel::removeIndexer,
                             onCheckSource = viewModel::checkSource,
