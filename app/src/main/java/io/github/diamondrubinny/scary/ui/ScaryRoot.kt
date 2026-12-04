@@ -435,6 +435,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
         onToggleSeasonalRows = viewModel::toggleSeasonalRows,
         onToggleAutoWatched = viewModel::toggleAutoWatched,
         onToggleHideWatched = viewModel::toggleHideWatched,
+        onToggleCompactHome = viewModel::toggleCompactHome,
         onToggleHiddenOrigins = viewModel::toggleHiddenOrigins,
         onOpenTmdbAccount = viewModel::openTmdbAccount,
         onOpenStremioAccount = viewModel::openStremioAccount,
@@ -625,6 +626,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                     returningFromTaste = fromTaste,
                     returningFromRows = fromRows,
                     hiddenRowCount = state.hiddenRows.size,
+                    compactHome = io.github.diamondrubinny.scary.core.catalog.HomeRowChoices.isCompact(state.hiddenRows),
                     updateState = updateState,
                     autoUpdateCheck = state.autoUpdateCheck,
                     ai = AiSettingsState(

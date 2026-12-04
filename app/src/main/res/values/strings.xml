@@ -63,6 +63,8 @@
     <string name="value_effects_tv_off">On, but the TV removes animations</string>
     <string name="settings_refresh_films">Refresh films now</string>
     <string name="settings_origins">Arab and Indian films</string>
+    <string name="settings_compact_home">Compact home screen</string>
+    <string name="settings_compact_home_note">On: My list, Watched and the \"What do you feel like tonight?\" and \"How much time do you have?\" rows leave the home screen, so it is short. Search and Surprise stay at the top, and your lists keep their films. Each row can also be turned on by itself in Home screen rows.</string>
     <string name="settings_home_rows">Home screen rows</string>
     <string name="home_rows_all">All shown</string>
     <string name="home_rows_hidden_count">Hidden: %1$d</string>

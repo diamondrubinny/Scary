@@ -96,16 +96,23 @@ if [ ! -f "$CERT" ]; then
 fi
 
 say "6/7 HTTPS in front of the relay"
-# A hosting panel (HestiaCP and the like) makes nginx listen on the server's own address (IP:443). nginx then picks
-# among those sites only, and never reaches a plain "listen 443" one: the panel's self-signed default answers instead.
-# So this site also listens on that address when it is one of this server's own.
+# A hosting panel (HestiaCP and the like) makes nginx listen on the server's own address (IP:443), with a self-signed
+# default site there. nginx then picks among the sites on that address only, and never reaches a plain "listen 443" one:
+# the panel's default answers instead (on HestiaCP, a redirect to http://). So this site also listens on every address
+# nginx already listens on for 443, and on the name's address when it is one of this server's own.
+# Read into variables first: under "set -o pipefail" a "grep -q" that stops early can fail the whole pipe.
+rm -f /etc/nginx/conf.d/scary-sync.conf
+NGINX_ALL="$(nginx -T 2>/dev/null || true)"
+OWN_IPS="$(ip -4 -o addr show 2>/dev/null || true)"
+ADDRS="$(printf '%s\n' "$NGINX_ALL" | grep -oE '^[[:space:]]*listen[[:space:]]+[0-9]{1,3}(\.[0-9]{1,3}){3}:443([[:space:];]|$)' | grep -oE '[0-9]{1,3}(\.[0-9]{1,3}){3}' || true)"
+if [ -n "$THERE" ] && [[ "$OWN_IPS" == *"inet $THERE/"* ]]; then ADDRS="$ADDRS"$'\n'"$THERE"; fi
 LISTEN_IP=""
-if [ -n "$THERE" ] && ip -4 addr show | grep -qw "inet $THERE"; then LISTEN_IP="    listen $THERE:443 ssl;"; fi
+for A in $(printf '%s\n' "$ADDRS" | grep -E '^[0-9.]+$' | sort -u); do LISTEN_IP="$LISTEN_IP    listen $A:443 ssl;"$'\n'; done
+echo "Listening on: 443${LISTEN_IP:+ and }$(printf '%s' "$LISTEN_IP" | grep -oE '[0-9.]+:443' | tr '\n' ' ')"
 cat > "/etc/nginx/conf.d/scary-sync.conf" <<NGINX
 server {
     listen 443 ssl;
-$LISTEN_IP
-    server_name $NAME;
+$LISTEN_IP    server_name $NAME;
     ssl_certificate     /etc/letsencrypt/live/$NAME/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/$NAME/privkey.pem;
 
@@ -138,5 +145,11 @@ sleep 1
 if [ "$(curl -fsS "https://$NAME/health" || true)" = "ok" ]; then
   echo "Done: https://$NAME/health answers ok. Brother night works on the TVs."
 else
+  echo "What answers on $THERE:443 for $NAME:"
+  openssl s_client -connect "$THERE:443" -servername "$NAME" </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer 2>/dev/null || echo "  (no certificate read)"
+  echo "nginx sites that listen on 443:"
+  nginx -T 2>/dev/null | grep -nE '^[[:space:]]*(listen[[:space:]].*443|server_name[[:space:]])|^# configuration file' | grep -B1 -A1 -E 'listen' | head -40 || true
+  echo "This site:"
+  head -n 12 /etc/nginx/conf.d/scary-sync.conf || true
   fail "https://$NAME/health does not answer ok yet. Send this screen."
 fi

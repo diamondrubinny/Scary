@@ -107,6 +107,8 @@ class SettingsActions(
     val vpn: VpnActions = VpnActions(),
     val onOpenStremioAccount: () -> Unit = {},
     val onOpenHomeRows: () -> Unit = {},
+    /** "Compact home screen": My list, Watched and the mood and time rows off or on together. */
+    val onToggleCompactHome: () -> Unit = {},
     val onOpenTastePicker: () -> Unit = {},
     val onClearRecent: () -> Unit = {},
     val onCheckForUpdates: () -> Unit = {},
@@ -176,6 +178,8 @@ fun SettingsScreen(
     returningFromRows: Boolean = false,
     /** How many home screen rows the viewer turned off. */
     hiddenRowCount: Int = 0,
+    /** Whether My list, Watched and the mood and time rows are all off (Settings → Compact home screen). */
+    compactHome: Boolean = false,
     updateState: UpdateState = UpdateState.Idle,
     autoUpdateCheck: Boolean = true,
     ai: AiSettingsState = AiSettingsState(),
@@ -398,6 +402,13 @@ fun SettingsScreen(
         )
         BasicText(stringResource(R.string.settings_hide_watched_note), style = ScaryType.Caption)
         SettingRow(
+            label = stringResource(R.string.settings_compact_home),
+            value = stringResource(if (compactHome) R.string.value_on else R.string.value_off),
+            onClick = actions.onToggleCompactHome,
+            modifier = Modifier.testTag(COMPACT_HOME_ROW_TAG),
+        )
+        BasicText(stringResource(R.string.settings_compact_home_note), style = ScaryType.Caption)
+        SettingRow(
             label = stringResource(R.string.settings_home_rows),
             value = if (hiddenRowCount > 0) stringResource(R.string.home_rows_hidden_count, hiddenRowCount) else stringResource(R.string.home_rows_all),
             onClick = actions.onOpenHomeRows,
@@ -575,6 +586,7 @@ fun SettingsScreen(
 /** Test tag of the phone remote's row. */
 const val PHONE_REMOTE_ROW_TAG = "phoneRemoteRow"
 const val HIDE_WATCHED_ROW_TAG = "hideWatchedRow"
+const val COMPACT_HOME_ROW_TAG = "compactHomeRow"
 const val ORIGINS_ROW_TAG = "originsRow"
 const val HOME_ROWS_ROW_TAG = "homeRowsRow"
 const val TMDB_ACCOUNT_ROW_TAG = "tmdbAccountRow"

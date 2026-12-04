@@ -63,6 +63,8 @@
     <string name="value_effects_tv_off">مفعّل، لكن التلفزيون يزيل الحركات</string>
     <string name="settings_refresh_films">تحديث الأفلام الآن</string>
     <string name="settings_origins">الأفلام العربية والهندية</string>
+    <string name="settings_compact_home">شاشة رئيسية مضغوطة</string>
+    <string name="settings_compact_home_note">مفعّل: تختفي \"قائمتي\" و\"شوهد\" وصفّا \"ماذا تريد أن تشاهد الليلة؟\" و\"كم لديك من الوقت؟\" من الشاشة الرئيسية فتصبح أقصر. يبقى البحث والمفاجأة في الأعلى، وتحتفظ قوائمك بأفلامها. يمكن أيضًا إعادة كل صف وحده في \"صفوف الشاشة الرئيسية\".</string>
     <string name="settings_home_rows">صفوف الشاشة الرئيسية</string>
     <string name="home_rows_all">الكل ظاهر</string>
     <string name="home_rows_hidden_count">مخفية: %1$d</string>

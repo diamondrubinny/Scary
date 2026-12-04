@@ -121,4 +121,20 @@ class RowsTest {
         // "My apps" has no key: it cannot be turned off.
         assertFalse("apps" in choices.FIXED)
     }
+
+    @Test
+    fun compactHomeTurnsTheListsAndTheWaysOfFindingOffTogetherAndLeavesOtherRowsAsTheyWere() {
+        val choices = io.github.diamondrubinny.scary.core.catalog.HomeRowChoices
+        val start = setOf("c:slashers", choices.MOODS)
+        assertFalse(choices.isCompact(start))
+        val compact = choices.compactToggled(start)
+        assertTrue(choices.isCompact(compact))
+        assertEquals(setOf("c:slashers", choices.MY_LIST, choices.WATCHED, choices.MOODS, choices.TIME), compact)
+        // Turned off again: the four come back, the row the viewer hid by hand stays hidden.
+        assertEquals(setOf("c:slashers"), choices.compactToggled(compact))
+        // Every compact row can also be turned on or off by itself in Settings → Home screen rows.
+        assertTrue(choices.FIXED.containsAll(choices.COMPACT))
+        // Continue watching, recent and suggestions are not part of it.
+        assertFalse(choices.CONTINUE in choices.COMPACT || choices.RECENT in choices.COMPACT || choices.BECAUSE in choices.COMPACT)
+    }
 }

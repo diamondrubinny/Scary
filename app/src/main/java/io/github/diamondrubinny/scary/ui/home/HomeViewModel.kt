@@ -884,7 +884,7 @@ class HomeViewModel(
                     ),
                 )
             }
-            if (hideWatched) {
+            if (hideWatched && HomeRowChoices.WATCHED !in off) {
                 val seen = prefs.watchedIds.mapNotNull(catalog::movie)
                 if (seen.isNotEmpty()) add(HomeRow.Watched(seen))
             }
@@ -2729,13 +2729,18 @@ class HomeViewModel(
             HomeRowChoices.NOW_OUT to R.string.row_now_out,
             HomeRowChoices.RECENT to R.string.row_recent, HomeRowChoices.MY_LIST to R.string.row_my_list,
             HomeRowChoices.BECAUSE to R.string.home_rows_because, HomeRowChoices.MOODS to R.string.row_moods,
-            HomeRowChoices.TIME to R.string.row_time,
+            HomeRowChoices.TIME to R.string.row_time, HomeRowChoices.WATCHED to R.string.row_watched,
         ).map { (key, title) -> RowChoice(key, title, null, key !in off) }
         val collections = visibleCatalog()?.collections.orEmpty().distinctBy { it.id }.map { collection ->
             val key = HomeRowChoices.collectionKey(collection.id)
             RowChoice(key, null, collection, key !in off)
         }
         return fixed + collections
+    }
+
+    /** "Compact home screen": My list, Watched and the mood and time rows off together, or back on together. */
+    fun toggleCompactHome() {
+        viewModelScope.launch { settings.setHiddenRows(HomeRowChoices.compactToggled(settings.prefs.first().hiddenRows)) }
     }
 
     /** A row turned on or off; null turns every row back on. */

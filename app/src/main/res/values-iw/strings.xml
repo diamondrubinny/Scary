@@ -62,6 +62,8 @@
     <string name="value_effects_tv_off">פעיל, אבל הטלוויזיה מסירה אנימציות</string>
     <string name="settings_refresh_films">רענון הסרטים עכשיו</string>
     <string name="settings_origins">סרטים ערביים והודיים</string>
+    <string name="settings_compact_home">מסך בית קומפקטי</string>
+    <string name="settings_compact_home_note">פעיל: \"הרשימה שלי\", \"צפית\" והשורות \"מה בא לך הלילה?\" ו\"כמה זמן יש לך?\" יוצאות ממסך הבית, והוא קצר יותר. חיפוש והפתעה נשארים למעלה, והרשימות שלך שומרות את הסרטים שלהן. אפשר גם להחזיר כל שורה לבד ב\"שורות מסך הבית\".</string>
     <string name="settings_home_rows">שורות מסך הבית</string>
     <string name="home_rows_all">הכול מוצג</string>
     <string name="home_rows_hidden_count">מוסתרות: %1$d</string>

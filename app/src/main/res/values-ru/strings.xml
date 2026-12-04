@@ -62,6 +62,8 @@
     <string name="value_effects_tv_off">Включено, но телевизор убирает анимацию</string>
     <string name="settings_refresh_films">Обновить фильмы сейчас</string>
     <string name="settings_origins">Арабские и индийские фильмы</string>
+    <string name="settings_compact_home">Компактный главный экран</string>
+    <string name="settings_compact_home_note">Вкл.: «Мой список», «Просмотренные» и ряды «Что посмотреть сегодня ночью?» и «Сколько у вас времени?» уходят с главного экрана, и он становится короче. Поиск и «Сюрприз» остаются наверху, а фильмы в ваших списках сохраняются. Каждый ряд можно вернуть и по отдельности в «Рядах главного экрана».</string>
     <string name="settings_home_rows">Ряды главного экрана</string>
     <string name="home_rows_all">Все показаны</string>
     <string name="home_rows_hidden_count">Скрыто: %1$d</string>
