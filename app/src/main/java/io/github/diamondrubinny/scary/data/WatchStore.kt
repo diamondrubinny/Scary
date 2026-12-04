@@ -69,15 +69,17 @@ class WatchStore(context: Context) {
         }
     }
 
-    /** "Clear watch history", and signing out of Real-Debrid: the tracks chosen per file go with it. */
+    /** "Clear watch history", and signing out of Real-Debrid: the tracks chosen per file and per series go with it. */
     @Synchronized
     fun clear() {
         _entries.value = emptyList()
         memories.clear()
+        seriesMemories.clear()
         _fileFilms.value = emptyMap()
         prefs.edit {
             remove(historyKey)
             remove(TRACK_MEMORY)
+            remove(SERIES_TRACK_MEMORY)
             remove(FILE_FILMS)
         }
     }
@@ -158,6 +160,23 @@ class WatchStore(context: Context) {
         memories[fileKey] = memory
         while (memories.size > TrackChoice.MAX_FILES) memories.remove(memories.keys.first())
         prefs.edit { putString(TRACK_MEMORY, TrackChoice.encodeAll(memories)) }
+    }
+
+    private val seriesMemories: LinkedHashMap<String, TrackMemory> by lazy {
+        TrackChoice.decodeAll(prefs.getString(SERIES_TRACK_MEMORY, null), TrackChoice::isValidSeriesKey)
+    }
+
+    /** What the viewer chose in the last episode of [series] they changed anything in (core IntroSkip.seriesKey). */
+    @Synchronized
+    fun seriesMemory(series: String): TrackMemory? = seriesMemories[series]
+
+    @Synchronized
+    fun rememberSeries(series: String, memory: TrackMemory) {
+        if (!TrackChoice.isValidSeriesKey(series)) return
+        seriesMemories.remove(series)
+        seriesMemories[series] = memory
+        while (seriesMemories.size > TrackChoice.MAX_FILES) seriesMemories.remove(seriesMemories.keys.first())
+        prefs.edit { putString(SERIES_TRACK_MEMORY, TrackChoice.encodeAll(seriesMemories)) }
     }
 
     private val intros: LinkedHashMap<String, io.github.diamondrubinny.scary.core.player.IntroSkip.Range> by lazy {
@@ -275,6 +294,7 @@ class WatchStore(context: Context) {
         const val SUBTITLE_OUTLINE = "subtitle_outline"
         const val SUBTITLE_BOLD = "subtitle_bold"
         const val VOLUME_BOOST = "volume_boost"
+        const val SERIES_TRACK_MEMORY = "series_track_memory"
         const val MATCH_REFRESH_RATE = "match_refresh_rate"
         const val PICTURE = "picture"
         const val NIGHT_SOUND = "night_sound"

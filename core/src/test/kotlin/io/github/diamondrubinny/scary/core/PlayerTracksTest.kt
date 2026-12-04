@@ -239,7 +239,9 @@ class PlayerTracksTest {
         // Out of range, or not a number: no delay.
         assertNull(TrackChoice.decode("""{"d":999999}"""))
         assertNull(TrackChoice.decode("""{"d":"1500"}"""))
-        assertEquals(0L, TrackChoice.decode("""{"a":"x","d":-5}""")!!.subtitleDelayMs)
+        // Negative is earlier (core SubtitleTiming), within the same range.
+        assertEquals(-5L, TrackChoice.decode("""{"a":"x","d":-5}""")!!.subtitleDelayMs)
+        assertEquals(0L, TrackChoice.decode("""{"a":"x","d":-999999}""")!!.subtitleDelayMs)
         // What older versions wrote still reads.
         assertEquals(TrackMemory(audio = "x"), TrackChoice.decode("""{"a":"x"}"""))
     }

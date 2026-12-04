@@ -12,12 +12,14 @@ import androidx.compose.ui.test.isSelected
 import io.github.diamondrubinny.scary.core.player.LanguagePrefs
 import io.github.diamondrubinny.scary.core.player.OnlineSubtitles
 import io.github.diamondrubinny.scary.core.player.SubtitleFiles
+import io.github.diamondrubinny.scary.core.player.TrackMemory
 import io.github.diamondrubinny.scary.core.realdebrid.RealDebrid
 import io.github.diamondrubinny.scary.ui.player.PLAYER_SUBTITLES_OFF_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_TRACKS_BUTTON_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_TRACKS_TAG
 import io.github.diamondrubinny.scary.ui.player.trackTag
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -806,6 +808,59 @@ class PlayerTest {
         } finally {
             store.volumeBoost = 0
             store.matchRefreshRate = false
+        }
+    }
+
+    /**
+     * The remote and the series: number 9 jumps to 90% of the film, and the speed chosen in one episode is where the
+     * next episode of the series starts.
+     */
+    @Test
+    fun numberKeysJumpAndTheNextEpisodeKeepsTheSpeed() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val clip = File(rule.activity.cacheDir, "test-clip.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("test-clip.mp4").use { input -> clip.outputStream().use(input::copyTo) }
+        val vm = viewModel()
+        fun episode(n: Int) = PlayerSession(
+            key = "d:SPEEDSHOW$n",
+            playable = RealDebridRepository.Playable(clip.toURI().toString(), "Speedshow.S01E0$n.mkv") { null },
+            movieId = null,
+            startAtMs = 0L,
+        )
+        val seekbarAtLeast = { share: Float ->
+            SemanticsMatcher("seek bar at ${share * 100}% or more") { node ->
+                node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo)?.current?.let { it >= share } == true
+            }
+        }
+        try {
+            rule.runOnUiThread { vm.playForTest(episode(1)) }
+            waitFor(hasTestTag(PLAYER_TAG))
+            waitFor(hasText(text(R.string.player_pause)))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            waitFor(hasText(text(R.string.player_play)))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_9)
+            waitFor(hasTestTag(PLAYER_SEEKBAR_TAG) and seekbarAtLeast(0.85f))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_0)
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_SEEKBAR_TAG) and seekbarAtLeast(0.5f)).fetchSemanticsNodes().isEmpty() }
+
+            rule.onNode(hasTestTag(PLAYER_SPEED_TAG)).performClick()
+            waitFor(hasText(rule.activity.getString(R.string.player_speed, "1.25×")))
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+
+            // The next episode, a file never played: it starts at the series' speed.
+            rule.runOnUiThread { vm.playForTest(episode(2)) }
+            waitFor(hasTestTag(PLAYER_TAG))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            waitFor(hasText(rule.activity.getString(R.string.player_speed, "1.25×")))
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+        } finally {
+            rule.runOnUiThread { vm.clearWatchHistory() }
+            val store = (rule.activity.application as ScaryApplication).container.watchStore
+            store.rememberSeries("speedshow", TrackMemory())
+            store.rememberTracks("d:SPEEDSHOW1", TrackMemory())
+            store.rememberTracks("d:SPEEDSHOW2", TrackMemory())
         }
     }
 

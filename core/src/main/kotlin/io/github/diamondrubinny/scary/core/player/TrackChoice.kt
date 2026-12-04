@@ -29,9 +29,16 @@ data class TrackMemory(
     val audio: String? = null,
     val subtitle: String? = null,
     val subtitlesOff: Boolean = false,
-    /** How much later the subtitles show for this file, in milliseconds (0 to [TrackChoice.MAX_DELAY_MS]). */
+    /**
+     * How much later the subtitles show for this file, in milliseconds (up to [TrackChoice.MAX_DELAY_MS]); negative is
+     * earlier (core SubtitleTiming).
+     */
     val subtitleDelayMs: Long = 0,
-)
+    /** The playback speed chosen (1 is normal). */
+    val speed: Float = 1f,
+) {
+    val isEmpty: Boolean get() = audio == null && subtitle == null && !subtitlesOff && subtitleDelayMs == 0L && speed == 1f
+}
 
 /** Which audio and subtitle tracks to play: what the viewer chose for this file, else their languages, else the file's. */
 object TrackChoice {
@@ -103,11 +110,14 @@ object TrackChoice {
         memory.audio?.let { put("a", it) }
         memory.subtitle?.let { put("s", it) }
         if (memory.subtitlesOff) put("off", true)
-        if (memory.subtitleDelayMs > 0) put("d", memory.subtitleDelayMs)
+        if (memory.subtitleDelayMs != 0L) put("d", memory.subtitleDelayMs)
+        if (memory.speed != 1f) put("sp", memory.speed)
     }.toString()
 
-    /** The longest subtitle delay kept for a file. */
+    /** The longest subtitle delay kept for a file, later or earlier. */
     const val MAX_DELAY_MS = 5_000L
+    private const val MIN_SPEED = 0.25f
+    private const val MAX_SPEED = 2f
 
     /** Files whose choices are kept; the oldest go first. */
     const val MAX_FILES = 60
@@ -117,12 +127,20 @@ object TrackChoice {
         memories.entries.toList().takeLast(MAX_FILES).forEach { (file, memory) -> put(file, encode(memory)) }
     }.toString()
 
-    fun decodeAll(text: String?): LinkedHashMap<String, TrackMemory> {
+    /**
+     * A series, as core IntroSkip.seriesKey names it ("the haunting of hill house"): what its episodes share, so the
+     * next one starts with the same sound, subtitles, speed and delay.
+     */
+    fun isValidSeriesKey(key: String): Boolean = key.isNotBlank() && key.length <= MAX_SERIES_KEY && key.none { it.isISOControl() }
+
+    private const val MAX_SERIES_KEY = 80
+
+    fun decodeAll(text: String?, isValidKey: (String) -> Boolean = WatchHistory::isValidKey): LinkedHashMap<String, TrackMemory> {
         val out = LinkedHashMap<String, TrackMemory>()
         if (text.isNullOrBlank() || text.length > MAX_FILES * 5 * MAX_KEY) return out
         val o = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return out
         o.entries.toList().takeLast(MAX_FILES).forEach { (file, value) ->
-            if (!WatchHistory.isValidKey(file)) return@forEach
+            if (!isValidKey(file)) return@forEach
             decode((value as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull)?.let { out[file] = it }
         }
         return out
@@ -134,7 +152,8 @@ object TrackChoice {
         val o = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
         fun key(name: String) = (o[name] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.takeIf { it.length <= MAX_KEY }
         val off = (o["off"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull == "true"
-        val delay = (o["d"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toLongOrNull()?.takeIf { it in 1..MAX_DELAY_MS } ?: 0L
-        return TrackMemory(key("a"), key("s"), off, delay).takeIf { it.audio != null || it.subtitle != null || it.subtitlesOff || it.subtitleDelayMs > 0 }
+        val delay = (o["d"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toLongOrNull()?.takeIf { it in -MAX_DELAY_MS..MAX_DELAY_MS } ?: 0L
+        val speed = (o["sp"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toFloatOrNull()?.takeIf { it in MIN_SPEED..MAX_SPEED } ?: 1f
+        return TrackMemory(key("a"), key("s"), off, delay, speed).takeIf { !it.isEmpty }
     }
 }

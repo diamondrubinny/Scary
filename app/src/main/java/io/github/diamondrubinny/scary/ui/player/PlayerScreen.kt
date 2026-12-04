@@ -122,6 +122,7 @@ import io.github.diamondrubinny.scary.core.player.OnlineSubtitles
 import io.github.diamondrubinny.scary.core.player.SubtitleFiles
 import io.github.diamondrubinny.scary.core.player.SubtitleTiming
 import io.github.diamondrubinny.scary.core.player.FrameRateMatch
+import io.github.diamondrubinny.scary.core.player.RemoteKeys
 import io.github.diamondrubinny.scary.core.player.TrackChoice
 import io.github.diamondrubinny.scary.core.player.TrackInfo
 import io.github.diamondrubinny.scary.core.player.TrackKind
@@ -223,6 +224,15 @@ fun PlayerScreen(
             .also { exo -> if (audioSession > 0) exo.audioSessionId = audioSession }
     }
     val latestActions by rememberUpdatedState(actions)
+    // What the viewer chose for this file, else in this series' last episode (docs/PLAYER_PRO_PLAN.md, item 18).
+    val seriesKey = remember(session.key) { IntroSkip.seriesKey(session.playable.title) }
+    fun memory(): TrackMemory? = settings?.trackMemory(session.key) ?: seriesKey?.let { settings?.seriesMemory(it) }
+    fun rememberChoice(change: (TrackMemory) -> TrackMemory) {
+        val store = settings ?: return
+        val next = change(memory() ?: TrackMemory())
+        store.rememberTracks(session.key, next)
+        seriesKey?.let { store.rememberSeries(it, next) }
+    }
     var videoAspect by remember { mutableFloatStateOf(16f / 9f) }
     var playing by remember { mutableStateOf(false) }
     var buffering by remember { mutableStateOf(true) }
@@ -269,11 +279,13 @@ fun PlayerScreen(
     val languagesFlow = remember(settings) { settings?.languages ?: MutableStateFlow(LanguagePrefs()) }
     val languages by languagesFlow.collectAsState()
     val latestLanguages by rememberUpdatedState(languages)
-    var speedIndex by remember { mutableIntStateOf(SPEEDS.indexOf(1f)) }
+    var speedIndex by remember { mutableIntStateOf(SPEEDS.indexOf(memory()?.speed ?: 1f).takeIf { it >= 0 } ?: SPEEDS.indexOf(1f)) }
+    // A speed kept for this file or series plays from the start.
+    LaunchedEffect(player) { if (SPEEDS[speedIndex] != 1f) player.setPlaybackSpeed(SPEEDS[speedIndex]) }
     var subtitleSize by remember { mutableIntStateOf(settings?.subtitleSize ?: 1) }
     // The delay the viewer set for this file comes back with it.
     // Later (positive) holds each line back; earlier (negative) moves the times in the subtitle files (core SubtitleTiming).
-    var subtitleDelayMs by remember { mutableLongStateOf(SubtitleTiming.clamp(settings?.trackMemory(session.key)?.subtitleDelayMs ?: 0L)) }
+    var subtitleDelayMs by remember { mutableLongStateOf(SubtitleTiming.clamp(memory()?.subtitleDelayMs ?: 0L)) }
     // How much earlier the subtitle files playing now were loaded (0 or less): a reload follows when the viewer changes it.
     var filesShiftMs by remember { mutableLongStateOf(0L) }
     // "What did they say?": subtitles turned on for a moment, until the film is back where the viewer pressed (-1 when not).
@@ -474,7 +486,7 @@ fun PlayerScreen(
         val key = TrackInfo.of(TrackKind.TEXT, "o", best.language, best.label, null, online = true).key
         fun remember() {
             if (auto) return
-            settings?.let { it.rememberTracks(session.key, (it.trackMemory(session.key) ?: TrackMemory()).copy(subtitle = key, subtitlesOff = false)) }
+            rememberChoice { it.copy(subtitle = key, subtitlesOff = false) }
         }
         if (onlineFetched.any { it.entry.id == best.id }) {
             // Already added to the player: just play it.
@@ -692,7 +704,7 @@ fun PlayerScreen(
                 val described = describeTracks(newTracks, session.subtitles)
                 // Once per film: the tracks chosen for this file before, else the viewer's languages.
                 if (!tracksChosen && newTracks.groups.isNotEmpty()) {
-                    val memory = settings?.trackMemory(session.key)
+                    val memory = memory()
                     val audio = TrackChoice.pickAudio(described.infos, latestLanguages, memory)
                     wantedAudio = audio?.key
                     wantedText = TrackChoice.pickSubtitle(described.infos, latestLanguages, audio?.language, memory)?.key
@@ -960,6 +972,13 @@ fun PlayerScreen(
                     AndroidKeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { player.seekForward(); poke(); true }
                     AndroidKeyEvent.KEYCODE_MEDIA_REWIND -> { player.seekBack(); poke(); true }
                     AndroidKeyEvent.KEYCODE_MEDIA_NEXT -> if (session.next != null) { latestActions.onPlayNext(); true } else false
+                    // Number keys: 1 to 9 jump to 10% to 90% of the film, 0 to its start (core RemoteKeys).
+                    in AndroidKeyEvent.KEYCODE_0..AndroidKeyEvent.KEYCODE_9 ->
+                        RemoteKeys.jumpTarget(code - AndroidKeyEvent.KEYCODE_0, player.duration)?.let { target ->
+                            player.seekTo(target)
+                            poke()
+                            true
+                        } ?: false
                     // While the controls are hidden, left and right jump; with them shown, they move the focus.
                     AndroidKeyEvent.KEYCODE_DPAD_LEFT -> if (hidden) { player.seekBack(); poke(); true } else { lastInteraction = System.currentTimeMillis(); false }
                     AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> if (hidden) { player.seekForward(); poke(); true } else { lastInteraction = System.currentTimeMillis(); false }
@@ -1151,7 +1170,7 @@ fun PlayerScreen(
                     onAudio = { track ->
                         wantedAudio = track.key
                         applyWanted(described)
-                        settings?.let { it.rememberTracks(session.key, (it.trackMemory(session.key) ?: TrackMemory()).copy(audio = track.key)) }
+                        rememberChoice { it.copy(audio = track.key) }
                     },
                     onText = { track ->
                         replayUntilMs = -1L
@@ -1160,10 +1179,7 @@ fun PlayerScreen(
                         val chosen = track ?: TrackChoice.pickSubtitle(described.infos, languages, playingAudio?.language, TrackMemory(subtitlesOff = true))
                         wantedText = chosen?.key
                         applyWanted(described)
-                        settings?.let {
-                            val before = it.trackMemory(session.key) ?: TrackMemory()
-                            it.rememberTracks(session.key, before.copy(subtitle = track?.key, subtitlesOff = track == null))
-                        }
+                        rememberChoice { it.copy(subtitle = track?.key, subtitlesOff = track == null) }
                     },
                     onPrefs = { prefs -> settings?.setLanguages(prefs) },
                     onClose = {
@@ -1355,7 +1371,7 @@ fun PlayerScreen(
                         fun setDelay(value: Long) {
                             subtitleDelayMs = value
                             // Kept for this file: a film whose subtitles run early or late still does next time.
-                            settings?.let { it.rememberTracks(session.key, (it.trackMemory(session.key) ?: TrackMemory()).copy(subtitleDelayMs = subtitleDelayMs)) }
+                            rememberChoice { it.copy(subtitleDelayMs = subtitleDelayMs) }
                             pendingCues.clear()
                             poke()
                         }
@@ -1380,6 +1396,7 @@ fun PlayerScreen(
                         onClick = {
                             speedIndex = (speedIndex + 1) % SPEEDS.size
                             player.setPlaybackSpeed(SPEEDS[speedIndex])
+                            rememberChoice { it.copy(speed = SPEEDS[speedIndex]) }
                             poke()
                         },
                         modifier = Modifier.testTag(PLAYER_SPEED_TAG),
