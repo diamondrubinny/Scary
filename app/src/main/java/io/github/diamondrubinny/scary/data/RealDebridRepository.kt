@@ -93,9 +93,24 @@ class RealDebridRepository(
 
     enum class PullError { UNREACHABLE, SLOTS_FULL, REFUSED, TOO_BIG, NO_VIDEO, DEAD, NOT_ALLOWED, LIMIT, NO_FILE }
 
-    /** What the player opens: a direct link, and how to get the converted stream if the TV cannot play it. */
-    class Playable(val url: String, val title: String, private val transcode: suspend () -> String?) {
+    /**
+     * What the player opens: a direct link, how to get the converted stream if the TV cannot play it, and how to get a
+     * fresh link to the same file when this one stops working (it expired, or the server dropped it) — core
+     * PlaybackRecovery. Null from either means there is none.
+     */
+    class Playable(
+        val url: String,
+        val title: String,
+        private val refresh: (suspend () -> String?)? = null,
+        // Last, so `Playable(url, title) { … }` still means the converted stream.
+        private val transcode: suspend () -> String?,
+    ) {
         suspend fun transcoded(): String? = transcode()
+
+        /** Whether the account can give a new link to this file. */
+        val canRefresh: Boolean get() = refresh != null
+
+        suspend fun fresh(): String? = refresh?.invoke()
     }
 
     private data class Stored(val clientId: String, val clientSecret: String, val refreshToken: String, val username: String = "") {
@@ -427,9 +442,18 @@ class RealDebridRepository(
             null
         }
         val id = file.downloadId ?: unrestricted?.id
-        Playable(url = direct ?: unrestricted!!.url, title = file.name) {
-            id?.let { call("GET", RealDebrid.transcodeUrl(it))?.takeIf { a -> a.ok }?.body?.let(RealDebrid::parseTranscode) }
-        }
+        Playable(
+            url = direct ?: unrestricted!!.url,
+            title = file.name,
+            transcode = { id?.let { call("GET", RealDebrid.transcodeUrl(it))?.takeIf { a -> a.ok }?.body?.let(RealDebrid::parseTranscode) } },
+            // A new download link from the torrent's own link, as for a file never played before.
+            refresh = {
+                withContext(Dispatchers.IO) {
+                    call("POST", RealDebrid.UNRESTRICT_URL, RealDebrid.unrestrictForm(file.link))?.takeIf { it.ok }?.body
+                        ?.let(RealDebrid::parseUnrestricted)?.url
+                }
+            },
+        )
     }
 
     /**

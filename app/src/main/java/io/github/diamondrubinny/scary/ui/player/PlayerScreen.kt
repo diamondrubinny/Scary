@@ -62,6 +62,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
@@ -83,8 +87,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.util.Log
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -95,7 +101,11 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import io.github.diamondrubinny.scary.core.player.PlaybackRecovery
 import androidx.media3.ui.compose.PlayerSurface
 import android.net.Uri
 import androidx.compose.foundation.Image
@@ -110,6 +120,9 @@ import io.github.diamondrubinny.scary.core.player.LanguagePrefs
 import io.github.diamondrubinny.scary.core.player.Languages
 import io.github.diamondrubinny.scary.core.player.OnlineSubtitles
 import io.github.diamondrubinny.scary.core.player.SubtitleFiles
+import io.github.diamondrubinny.scary.core.player.SubtitleTiming
+import io.github.diamondrubinny.scary.core.player.FrameRateMatch
+import io.github.diamondrubinny.scary.core.player.RemoteKeys
 import io.github.diamondrubinny.scary.core.player.TrackChoice
 import io.github.diamondrubinny.scary.core.player.TrackInfo
 import io.github.diamondrubinny.scary.core.player.TrackKind
@@ -149,6 +162,16 @@ const val PLAYER_FIND_EPISODES_TAG = "playerFindEpisodes"
 const val PLAYER_MISSING_NEXT_TAG = "playerMissingNext"
 const val PLAYER_SKIP_INTRO_TAG = "playerSkipIntro"
 fun episodeTag(key: String) = "episode:$key"
+const val PLAYER_RECOVERING_TAG = "playerRecovering"
+const val PLAYER_FAILED_TAG = "playerFailed"
+const val PLAYER_TRY_AGAIN_TAG = "playerTryAgain"
+const val PLAYER_REPLAY_TAG = "playerWhatDidTheySay"
+const val PLAYER_SUBTITLE_LATER_TAG = "playerSubtitleLater"
+const val PLAYER_SUBTITLE_EARLIER_TAG = "playerSubtitleEarlier"
+const val PLAYER_LOUDER_TAG = "playerLouder"
+const val PLAYER_MATCH_RATE_TAG = "playerMatchRate"
+const val PLAYER_INFO_TOGGLE_TAG = "playerInfoToggle"
+const val PLAYER_INFO_TAG = "playerInfo"
 
 class PlayerActions(
     /** Where the film is (and how long it is): saved now and then, and when the player closes. */
@@ -191,11 +214,25 @@ fun PlayerScreen(
     val scope = rememberCoroutineScope()
     val audioSession = remember(session) { context.getSystemService(AudioManager::class.java)?.generateAudioSessionId() ?: 0 }
     val player = remember(session) {
-        ExoPlayer.Builder(context).setSeekBackIncrementMs(SEEK_MS).setSeekForwardIncrementMs(SEEK_MS).build().also { exo ->
-            if (audioSession > 0) exo.audioSessionId = audioSession
-        }
+        // When the TV's own decoder fails to start, Media3 tries the next one able to play the format before giving up.
+        val renderers = DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+        ExoPlayer.Builder(context, renderers)
+            .setLoadControl(loadControl())
+            .setSeekBackIncrementMs(SEEK_MS)
+            .setSeekForwardIncrementMs(SEEK_MS)
+            .build()
+            .also { exo -> if (audioSession > 0) exo.audioSessionId = audioSession }
     }
     val latestActions by rememberUpdatedState(actions)
+    // What the viewer chose for this file, else in this series' last episode (docs/PLAYER_PRO_PLAN.md, item 18).
+    val seriesKey = remember(session.key) { IntroSkip.seriesKey(session.playable.title) }
+    fun memory(): TrackMemory? = settings?.trackMemory(session.key) ?: seriesKey?.let { settings?.seriesMemory(it) }
+    fun rememberChoice(change: (TrackMemory) -> TrackMemory) {
+        val store = settings ?: return
+        val next = change(memory() ?: TrackMemory())
+        store.rememberTracks(session.key, next)
+        seriesKey?.let { store.rememberSeries(it, next) }
+    }
     var videoAspect by remember { mutableFloatStateOf(16f / 9f) }
     var playing by remember { mutableStateOf(false) }
     var buffering by remember { mutableStateOf(true) }
@@ -204,6 +241,13 @@ fun PlayerScreen(
     var duration by remember { mutableLongStateOf(0L) }
     var cues by remember { mutableStateOf("") }
     var failed by remember { mutableStateOf(false) }
+    // Why it stopped, for the message (core PlaybackRecovery): the file's format unless the player learned otherwise.
+    var failReason by remember { mutableStateOf(PlaybackRecovery.Reason.FORMAT) }
+    // Recovering by itself: how many tries in this run of trouble, what is being done now, and how long it has played well since.
+    var recoveryAttempts by remember { mutableIntStateOf(0) }
+    var recovering by remember { mutableStateOf<PlaybackRecovery.Action?>(null) }
+    var playingWellMs by remember { mutableLongStateOf(0L) }
+    var loadingPercent by remember { mutableIntStateOf(-1) }
     var triedConverted by remember { mutableStateOf(false) }
     var controlsVisible by remember { mutableStateOf(true) }
     var lastInteraction by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -235,14 +279,39 @@ fun PlayerScreen(
     val languagesFlow = remember(settings) { settings?.languages ?: MutableStateFlow(LanguagePrefs()) }
     val languages by languagesFlow.collectAsState()
     val latestLanguages by rememberUpdatedState(languages)
-    var speedIndex by remember { mutableIntStateOf(SPEEDS.indexOf(1f)) }
+    var speedIndex by remember { mutableIntStateOf(SPEEDS.indexOf(memory()?.speed ?: 1f).takeIf { it >= 0 } ?: SPEEDS.indexOf(1f)) }
+    // A speed kept for this file or series plays from the start.
+    LaunchedEffect(player) { if (SPEEDS[speedIndex] != 1f) player.setPlaybackSpeed(SPEEDS[speedIndex]) }
     var subtitleSize by remember { mutableIntStateOf(settings?.subtitleSize ?: 1) }
     // The delay the viewer set for this file comes back with it.
-    var subtitleDelayMs by remember { mutableLongStateOf(settings?.trackMemory(session.key)?.subtitleDelayMs ?: 0L) }
-    // How subtitles look, in every film (WatchStore): colour, a dark box behind them, and how high they sit.
-    var subtitleLook by remember { mutableStateOf(SubtitleLook(settings?.subtitleColor ?: 0, settings?.subtitleBackground ?: true, settings?.subtitlePosition ?: 0)) }
+    // Later (positive) holds each line back; earlier (negative) moves the times in the subtitle files (core SubtitleTiming).
+    var subtitleDelayMs by remember { mutableLongStateOf(SubtitleTiming.clamp(memory()?.subtitleDelayMs ?: 0L)) }
+    // How much earlier the subtitle files playing now were loaded (0 or less): a reload follows when the viewer changes it.
+    var filesShiftMs by remember { mutableLongStateOf(0L) }
+    // "What did they say?": subtitles turned on for a moment, until the film is back where the viewer pressed (-1 when not).
+    var replayUntilMs by remember { mutableLongStateOf(-1L) }
+    var replayBefore by remember { mutableStateOf<String?>(null) }
+    // How subtitles look, in every film (WatchStore): colour, a dark box behind them, how high they sit, outline and bold.
+    var subtitleLook by remember {
+        mutableStateOf(
+            SubtitleLook(
+                settings?.subtitleColor ?: 0,
+                settings?.subtitleBackground ?: true,
+                settings?.subtitlePosition ?: 0,
+                outline = settings?.subtitleOutline ?: false,
+                bold = settings?.subtitleBold ?: false,
+            ),
+        )
+    }
     var picture by remember { mutableIntStateOf(settings?.pictureMode ?: PICTURE_FIT) }
     var nightOn by remember { mutableStateOf(settings?.nightSound == true && NightSound.supported) }
+    var boostStep by remember { mutableIntStateOf(settings?.volumeBoost ?: 0) }
+    var matchRate by remember { mutableStateOf(settings?.matchRefreshRate == true) }
+    // The film's frame rate, once the video is known (0 until then).
+    var videoFrameRate by remember { mutableStateOf(0f) }
+    var showInfo by remember { mutableStateOf(false) }
+    // Frames the TV could not show in time, from the video decoder's own count.
+    var droppedFrames by remember { mutableIntStateOf(0) }
     var showBookmarks by remember { mutableStateOf(false) }
     var showEpisodes by remember { mutableStateOf(false) }
     var showTogether by remember { mutableStateOf(false) }
@@ -280,6 +349,9 @@ fun PlayerScreen(
     val onlineFoundText = stringResource(R.string.player_online_found, "%s")
     val onlineNoneText = stringResource(R.string.tracks_online_none)
     val convertFailedText = stringResource(R.string.player_convert_failed)
+    val earlierFilesOnlyText = stringResource(R.string.player_subtitle_earlier_files_only)
+    val noReplaySubtitlesText = stringResource(R.string.player_no_subtitles_to_replay)
+    val matchRateOnText = stringResource(R.string.player_match_rate_on)
 
     fun poke() {
         controlsVisible = true
@@ -298,10 +370,12 @@ fun PlayerScreen(
 
     /** The file (or converted stream) again, with every subtitle file fetched so far, from where it is now. */
     fun reloadMedia(at: Long = player.currentPosition) {
+        val shift = subtitleDelayMs.coerceAtMost(0L)
+        filesShiftMs = shift
         val subtitles = loadedSubtitles.entries.sortedBy { it.key }.mapNotNull { (id, file) ->
             val index = id.removePrefix("x").toIntOrNull() ?: return@mapNotNull null
             val subtitle = session.subtitles.getOrNull(index) ?: return@mapNotNull null
-            MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(file))
+            MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(shiftedSubtitle(file, SubtitleFiles.mimeType(subtitle.name), shift)))
                 .setMimeType(SubtitleFiles.mimeType(subtitle.name))
                 .setLanguage(Languages.fromFileName(subtitle.name))
                 .setLabel(subtitle.name)
@@ -310,7 +384,7 @@ fun PlayerScreen(
                 .build()
         }
         val online = onlineFetched.mapIndexed { index, fetched ->
-            MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(fetched.file))
+            MediaItem.SubtitleConfiguration.Builder(Uri.fromFile(shiftedSubtitle(fetched.file, OnlineSubtitles.mimeType(fetched.entry), shift)))
                 .setMimeType(OnlineSubtitles.mimeType(fetched.entry))
                 .setLanguage(fetched.entry.language)
                 .setLabel(fetched.entry.label)
@@ -412,7 +486,7 @@ fun PlayerScreen(
         val key = TrackInfo.of(TrackKind.TEXT, "o", best.language, best.label, null, online = true).key
         fun remember() {
             if (auto) return
-            settings?.let { it.rememberTracks(session.key, (it.trackMemory(session.key) ?: TrackMemory()).copy(subtitle = key, subtitlesOff = false)) }
+            rememberChoice { it.copy(subtitle = key, subtitlesOff = false) }
         }
         if (onlineFetched.any { it.entry.id == best.id }) {
             // Already added to the player: just play it.
@@ -460,6 +534,110 @@ fun PlayerScreen(
         }
     }
 
+    /** Nothing more to try by itself: the reason, with "Try again" and "Close". */
+    fun giveUp(reason: PlaybackRecovery.Reason) {
+        recovering = null
+        failReason = reason
+        failed = true
+    }
+
+    /**
+     * Playback failed: what core PlaybackRecovery says for this kind of failure. The network gets growing pauses and
+     * the same second again; an expired link a fresh one from the account; a file the TV cannot decode the converted
+     * stream once. Only the kind of failure is kept, never the address.
+     */
+    fun recover(error: PlaybackException) {
+        val status = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+        val kind = PlaybackRecovery.kindOf(error.errorCode, status)
+        val at = player.currentPosition.takeIf { it > 0 } ?: position
+        val play = player.playWhenReady
+        val action = PlaybackRecovery.next(kind, recoveryAttempts, canConvert = !triedConverted, canRefresh = session.playable.canRefresh && !mediaIsHls)
+        Log.w(TAG, "Playback failed (${error.errorCode}${status?.let { ", HTTP $it" } ?: ""}): ${action.javaClass.simpleName}")
+        when (action) {
+            is PlaybackRecovery.Action.Retry -> {
+                recoveryAttempts = action.attempt
+                recovering = action
+                scope.launch {
+                    delay(action.delayMs)
+                    reloadMedia(at)
+                    player.playWhenReady = play
+                }
+            }
+            is PlaybackRecovery.Action.FreshLink -> {
+                recoveryAttempts = action.attempt
+                recovering = action
+                scope.launch {
+                    // A failed request for a new link is the same as no new link: said, with "Try again".
+                    val fresh = try {
+                        session.playable.fresh()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Fresh link failed: ${e.javaClass.simpleName}")
+                        null
+                    }
+                    if (fresh == null) {
+                        giveUp(PlaybackRecovery.Reason.LINK)
+                    } else {
+                        mediaUri = fresh
+                        reloadMedia(at)
+                        player.playWhenReady = play
+                    }
+                }
+            }
+            PlaybackRecovery.Action.Converted -> {
+                recovering = null
+                switchToConverted { giveUp(if (kind == PlaybackRecovery.Kind.FORMAT) PlaybackRecovery.Reason.FORMAT else PlaybackRecovery.Reason.OTHER) }
+            }
+            is PlaybackRecovery.Action.GiveUp -> giveUp(action.reason)
+        }
+    }
+
+    /**
+     * "What did they say?": back [REPLAY_MS], and when subtitles are off, a full track in the viewer's language
+     * (core TrackChoice.forReplay) until the film is back where the viewer pressed. Nothing is remembered for the file.
+     */
+    fun whatDidTheySay() {
+        val now = player.currentPosition
+        player.seekTo((now - REPLAY_MS).coerceAtLeast(0L))
+        player.play()
+        poke()
+        if (replayUntilMs >= 0) {
+            replayUntilMs = maxOf(replayUntilMs, now)
+            return
+        }
+        val described = describeTracks(player.currentTracks, session.subtitles)
+        val showing = described.infos.firstOrNull { it.id == described.selectedText && it.kind == TrackKind.TEXT }
+        if (wantedText != null && showing != null && !showing.isForced) return
+        val audioLanguage = described.infos.firstOrNull { it.id == described.selectedAudio }?.language
+        val track = TrackChoice.forReplay(described.infos, latestLanguages, audioLanguage, Languages.normalize(Locale.getDefault().language))
+        if (track == null) {
+            say(noReplaySubtitlesText)
+            return
+        }
+        replayUntilMs = now
+        replayBefore = wantedText
+        wantedText = track.key
+        applyWanted(described)
+    }
+
+    /** The moment of subtitles is over: back to what the viewer had (off, or the forced lines). */
+    fun endReplay() {
+        replayUntilMs = -1L
+        wantedText = replayBefore
+        replayBefore = null
+        applyWanted(describeTracks(player.currentTracks, session.subtitles))
+    }
+
+    /** "Try again" after the player gave up: the count starts afresh, from where the film was. */
+    fun tryAgain() {
+        failed = false
+        recoveryAttempts = 0
+        recovering = null
+        reloadMedia(position)
+        player.play()
+    }
+
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -470,6 +648,7 @@ fun PlayerScreen(
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
                 ended = state == Player.STATE_ENDED
+                if (state == Player.STATE_READY) recovering = null
                 if (state == Player.STATE_READY) duration = player.duration.coerceAtLeast(0L)
                 if (state == Player.STATE_ENDED) {
                     latestActions.onProgress(player.duration, player.duration)
@@ -504,6 +683,7 @@ fun PlayerScreen(
                 if (videoSize.width > 0 && videoSize.height > 0) {
                     videoAspect = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
                 }
+                player.videoFormat?.frameRate?.takeIf { it > 0 }?.let { videoFrameRate = it }
             }
 
             override fun onCues(cueGroup: CueGroup) {
@@ -524,7 +704,7 @@ fun PlayerScreen(
                 val described = describeTracks(newTracks, session.subtitles)
                 // Once per film: the tracks chosen for this file before, else the viewer's languages.
                 if (!tracksChosen && newTracks.groups.isNotEmpty()) {
-                    val memory = settings?.trackMemory(session.key)
+                    val memory = memory()
                     val audio = TrackChoice.pickAudio(described.infos, latestLanguages, memory)
                     wantedAudio = audio?.key
                     wantedText = TrackChoice.pickSubtitle(described.infos, latestLanguages, audio?.language, memory)?.key
@@ -543,10 +723,7 @@ fun PlayerScreen(
                 applyWanted(described)
             }
 
-            override fun onPlayerError(error: PlaybackException) {
-                // The TV cannot decode this file (often MKV with DTS or HEVC 10-bit): Real-Debrid's HLS stream, once.
-                switchToConverted { failed = true }
-            }
+            override fun onPlayerError(error: PlaybackException) = recover(error)
         }
         player.addListener(listener)
         player.setMediaItem(MediaItem.fromUri(mediaUri), session.startAtMs)
@@ -565,6 +742,33 @@ fun PlayerScreen(
         onDispose { effect?.release() }
     }
 
+    // "Louder": Android's loudness enhancer on the same audio session, at the chosen step.
+    DisposableEffect(player, boostStep) {
+        val effect = VolumeBoost.start(audioSession, VolumeBoost.STEPS_MB[boostStep.coerceIn(0, VolumeBoost.STEPS_MB.size - 1)])
+        onDispose { effect?.release() }
+    }
+
+    // "Match refresh rate": the window asks the display for a mode at the film's rate (core FrameRateMatch), and gives
+    // the choice back when the film closes or the viewer turns it off.
+    val rateView = LocalView.current
+    DisposableEffect(matchRate, videoFrameRate) {
+        val window = rateView.context.findActivity()?.window
+        val display = rateView.display
+        val before = window?.attributes?.preferredDisplayModeId ?: 0
+        if (matchRate && window != null && display != null && videoFrameRate > 0) {
+            val current = display.mode.let { FrameRateMatch.Mode(it.modeId, it.physicalWidth, it.physicalHeight, it.refreshRate) }
+            val modes = display.supportedModes.map { FrameRateMatch.Mode(it.modeId, it.physicalWidth, it.physicalHeight, it.refreshRate) }
+            FrameRateMatch.pick(videoFrameRate, modes, current)?.let { id ->
+                window.attributes = window.attributes.apply { preferredDisplayModeId = id }
+            }
+        }
+        onDispose {
+            if (window != null && window.attributes.preferredDisplayModeId != before) {
+                window.attributes = window.attributes.apply { preferredDisplayModeId = before }
+            }
+        }
+    }
+
     // The screen stays on while the film plays.
     val view = LocalView.current
     DisposableEffect(playing) {
@@ -579,6 +783,17 @@ fun PlayerScreen(
             delay(TICK_MS)
             position = player.currentPosition
             if (player.duration > 0) duration = player.duration
+            if (replayUntilMs >= 0 && position >= replayUntilMs + REPLAY_GRACE_MS) endReplay()
+            if (showInfo) droppedFrames = player.videoDecoderCounters?.droppedBufferCount ?: 0
+            // A minute of playing well and a later failure counts as a new run of trouble (core PlaybackRecovery).
+            if (playing) {
+                playingWellMs += TICK_MS
+                recoveryAttempts = PlaybackRecovery.attemptsAfterCalm(recoveryAttempts, playingWellMs)
+            } else if (recovering != null) {
+                playingWellMs = 0L
+            }
+            // How far the film is to playing again, while it loads: what is loaded ahead against what it waits for.
+            loadingPercent = if (buffering) ((player.bufferedPosition - player.currentPosition).coerceAtLeast(0L) * 100 / START_BUFFER_MS).toInt().coerceIn(0, 99) else -1
             // The credits of an episode: the next one is counted down while they roll, as the end would.
             if (session.next != null && !nextOffered && !nextDeclined && playing && duration >= CREDITS_MIN_LENGTH_MS &&
                 position > 0 && duration - position <= CREDITS_MS
@@ -596,6 +811,13 @@ fun PlayerScreen(
     // The window shows what the service has for this film as soon as it opens (when the viewer allows searching online).
     LaunchedEffect(showTracks, onlineAllowed) {
         if (showTracks && onlineAllowed && onlinePhase == OnlinePhase.IDLE) searchOnline()
+    }
+    // Earlier subtitles: the files are loaded again with their times moved, once the viewer stops pressing.
+    LaunchedEffect(subtitleDelayMs) {
+        val want = subtitleDelayMs.coerceAtMost(0L)
+        if (want == filesShiftMs || (loadedSubtitles.isEmpty() && onlineFetched.isEmpty())) return@LaunchedEffect
+        delay(SHIFT_SETTLE_MS)
+        reloadMedia()
     }
     // Delayed subtitles come up when the film reaches their time.
     LaunchedEffect(player, subtitleDelayMs) {
@@ -750,6 +972,13 @@ fun PlayerScreen(
                     AndroidKeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { player.seekForward(); poke(); true }
                     AndroidKeyEvent.KEYCODE_MEDIA_REWIND -> { player.seekBack(); poke(); true }
                     AndroidKeyEvent.KEYCODE_MEDIA_NEXT -> if (session.next != null) { latestActions.onPlayNext(); true } else false
+                    // Number keys: 1 to 9 jump to 10% to 90% of the film, 0 to its start (core RemoteKeys).
+                    in AndroidKeyEvent.KEYCODE_0..AndroidKeyEvent.KEYCODE_9 ->
+                        RemoteKeys.jumpTarget(code - AndroidKeyEvent.KEYCODE_0, player.duration)?.let { target ->
+                            player.seekTo(target)
+                            poke()
+                            true
+                        } ?: false
                     // While the controls are hidden, left and right jump; with them shown, they move the focus.
                     AndroidKeyEvent.KEYCODE_DPAD_LEFT -> if (hidden) { player.seekBack(); poke(); true } else { lastInteraction = System.currentTimeMillis(); false }
                     AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> if (hidden) { player.seekForward(); poke(); true } else { lastInteraction = System.currentTimeMillis(); false }
@@ -762,17 +991,17 @@ fun PlayerScreen(
     ) {
         Picture(player, videoAspect, picture)
         if (cues.isNotBlank()) {
-            BasicText(
-                cues,
-                style = ScaryType.Body.copy(
-                    color = if (subtitleLook.color == SubtitleLook.YELLOW) SubtitleYellow else Color.White,
-                    fontSize = SUBTITLE_SIZES_SP[subtitleSize].sp,
-                    lineHeight = (SUBTITLE_SIZES_SP[subtitleSize] * 1.25f).sp,
-                    textAlign = TextAlign.Center,
-                    textDirection = TextDirection.Content,
-                    // Without the dark box, a black edge keeps the words readable over a bright picture.
-                    shadow = if (subtitleLook.background) null else Shadow(Color.Black, Offset(2f, 2f), blurRadius = 6f),
-                ),
+            val subtitleStyle = ScaryType.Body.copy(
+                color = if (subtitleLook.color == SubtitleLook.YELLOW) SubtitleYellow else Color.White,
+                fontSize = SUBTITLE_SIZES_SP[subtitleSize].sp,
+                lineHeight = (SUBTITLE_SIZES_SP[subtitleSize] * 1.25f).sp,
+                fontWeight = if (subtitleLook.bold) FontWeight.Bold else ScaryType.Body.fontWeight,
+                textAlign = TextAlign.Center,
+                textDirection = TextDirection.Content,
+                // Without the dark box or an outline, a black edge keeps the words readable over a bright picture.
+                shadow = if (subtitleLook.background || subtitleLook.outline) null else Shadow(Color.Black, Offset(2f, 2f), blurRadius = 6f),
+            )
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(
@@ -781,22 +1010,69 @@ fun PlayerScreen(
                         end = 48.dp,
                     )
                     .then(if (subtitleLook.background) Modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(4.dp)) else Modifier)
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                    .testTag(PLAYER_SUBTITLE_TAG),
-            )
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+            ) {
+                // The outline: the same words drawn as a black stroke under the letters (hidden from screen readers,
+                // which read the words once, below).
+                if (subtitleLook.outline) {
+                    BasicText(
+                        cues,
+                        style = subtitleStyle.copy(color = Color.Black, drawStyle = Stroke(width = SUBTITLE_OUTLINE_PX, join = StrokeJoin.Round)),
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                }
+                BasicText(cues, style = subtitleStyle, modifier = Modifier.testTag(PLAYER_SUBTITLE_TAG))
+            }
         }
         if (bitmapCues.isNotEmpty()) BitmapSubtitles(bitmapCues, videoAspect)
-        if (buffering && !failed) {
-            BasicText(stringResource(R.string.player_loading), style = ScaryType.BodyStrong.copy(color = Color.White), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (showInfo) {
+            PlaybackInfo(player, position, droppedFrames, rateView.display, Modifier.align(Alignment.TopStart).padding(32.dp))
+        }
+        val recoveringNow = recovering
+        if (recoveringNow != null && !failed) {
+            BasicText(
+                when (recoveringNow) {
+                    is PlaybackRecovery.Action.FreshLink -> stringResource(R.string.player_fresh_link)
+                    is PlaybackRecovery.Action.Retry -> stringResource(R.string.player_reconnecting, recoveringNow.attempt, PlaybackRecovery.MAX_ATTEMPTS)
+                    else -> stringResource(R.string.player_loading)
+                },
+                style = ScaryType.BodyStrong.copy(color = Color.White, textAlign = TextAlign.Center),
+                modifier = Modifier
+                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
+                    .testTag(PLAYER_RECOVERING_TAG)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        } else if (buffering && !failed) {
+            BasicText(
+                if (loadingPercent > 0) stringResource(R.string.player_loading_percent, loadingPercent) else stringResource(R.string.player_loading),
+                style = ScaryType.BodyStrong.copy(color = Color.White),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
         if (failed) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(48.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(48.dp).testTag(PLAYER_FAILED_TAG)) {
                 BasicText(
-                    stringResource(R.string.player_error),
+                    stringResource(
+                        when (failReason) {
+                            PlaybackRecovery.Reason.NETWORK -> R.string.player_error_network
+                            PlaybackRecovery.Reason.LINK -> R.string.player_error_link
+                            PlaybackRecovery.Reason.FORMAT -> R.string.player_error
+                            PlaybackRecovery.Reason.OTHER -> R.string.player_error_other
+                        },
+                    ),
                     style = ScaryType.Title.copy(color = Color.White, textAlign = TextAlign.Center),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
                 )
-                ScaryButton(stringResource(R.string.player_close), onClick = latestActions.onClose, primary = true, focusRequester = playPauseFocus)
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // A file the TV cannot decode will not play on a second try; anything else may.
+                    if (failReason != PlaybackRecovery.Reason.FORMAT) {
+                        ScaryButton(stringResource(R.string.player_try_again), onClick = ::tryAgain, primary = true, focusRequester = playPauseFocus, modifier = Modifier.testTag(PLAYER_TRY_AGAIN_TAG))
+                        ScaryButton(stringResource(R.string.player_close), onClick = latestActions.onClose)
+                    } else {
+                        ScaryButton(stringResource(R.string.player_close), onClick = latestActions.onClose, primary = true, focusRequester = playPauseFocus)
+                    }
+                }
             }
         }
         toast?.let { message ->
@@ -894,17 +1170,16 @@ fun PlayerScreen(
                     onAudio = { track ->
                         wantedAudio = track.key
                         applyWanted(described)
-                        settings?.let { it.rememberTracks(session.key, (it.trackMemory(session.key) ?: TrackMemory()).copy(audio = track.key)) }
+                        rememberChoice { it.copy(audio = track.key) }
                     },
                     onText = { track ->
+                        replayUntilMs = -1L
+                        replayBefore = null
                         // "Off" still shows the forced subtitles of the language heard (they translate foreign passages).
                         val chosen = track ?: TrackChoice.pickSubtitle(described.infos, languages, playingAudio?.language, TrackMemory(subtitlesOff = true))
                         wantedText = chosen?.key
                         applyWanted(described)
-                        settings?.let {
-                            val before = it.trackMemory(session.key) ?: TrackMemory()
-                            it.rememberTracks(session.key, before.copy(subtitle = track?.key, subtitlesOff = track == null))
-                        }
+                        rememberChoice { it.copy(subtitle = track?.key, subtitlesOff = track == null) }
                     },
                     onPrefs = { prefs -> settings?.setLanguages(prefs) },
                     onClose = {
@@ -916,6 +1191,8 @@ fun PlayerScreen(
                         settings?.subtitleColor = look.color
                         settings?.subtitleBackground = look.background
                         settings?.subtitlePosition = look.position
+                        settings?.subtitleOutline = look.outline
+                        settings?.subtitleBold = look.bold
                     },
                     onOnlineEnabled = { on -> settings?.setOnlineSubtitles(on) },
                     onOnlineSearch = {
@@ -1024,6 +1301,9 @@ fun PlayerScreen(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     ScaryButton(stringResource(R.string.player_back30), onClick = { player.seekTo((player.currentPosition - 3 * SEEK_MS).coerceAtLeast(0)); poke() })
                     ScaryButton(stringResource(R.string.player_back10), onClick = { player.seekBack(); poke() })
+                    if (textTracks.isNotEmpty()) {
+                        ScaryButton(stringResource(R.string.player_what_did_they_say), onClick = ::whatDidTheySay, modifier = Modifier.testTag(PLAYER_REPLAY_TAG))
+                    }
                     ScaryButton(
                         stringResource(if (playing) R.string.player_pause else R.string.player_play),
                         onClick = ::togglePlay,
@@ -1088,15 +1368,27 @@ fun PlayerScreen(
                                 poke()
                             },
                         )
+                        fun setDelay(value: Long) {
+                            subtitleDelayMs = value
+                            // Kept for this file: a film whose subtitles run early or late still does next time.
+                            rememberChoice { it.copy(subtitleDelayMs = subtitleDelayMs) }
+                            pendingCues.clear()
+                            poke()
+                        }
                         ScaryButton(
-                            stringResource(R.string.player_subtitle_delay, String.format(Locale.ROOT, "%.1f", subtitleDelayMs / 1000f)),
+                            stringResource(R.string.player_subtitle_delay, signedSeconds(subtitleDelayMs)),
+                            onClick = { setDelay(SubtitleTiming.later(subtitleDelayMs)) },
+                            modifier = Modifier.testTag(PLAYER_SUBTITLE_LATER_TAG),
+                        )
+                        ScaryButton(
+                            stringResource(R.string.player_subtitle_earlier),
                             onClick = {
-                                subtitleDelayMs = if (subtitleDelayMs >= MAX_SUBTITLE_DELAY_MS) 0L else subtitleDelayMs + SUBTITLE_DELAY_STEP_MS
-                                // Kept for this file: a film whose subtitles run early still does next time.
-                                settings?.let { it.rememberTracks(session.key, (it.trackMemory(session.key) ?: TrackMemory()).copy(subtitleDelayMs = subtitleDelayMs)) }
-                                pendingCues.clear()
-                                poke()
+                                setDelay(SubtitleTiming.earlier(subtitleDelayMs))
+                                // Subtitles inside the video cannot come before the film hands them over: said, not hidden.
+                                val showing = textTracks.firstOrNull { it.id == described.selectedText }
+                                if (subtitleDelayMs < 0 && showing != null && !showing.external && !showing.online) say(earlierFilesOnlyText)
                             },
+                            modifier = Modifier.testTag(PLAYER_SUBTITLE_EARLIER_TAG),
                         )
                     }
                     ScaryButton(
@@ -1104,6 +1396,7 @@ fun PlayerScreen(
                         onClick = {
                             speedIndex = (speedIndex + 1) % SPEEDS.size
                             player.setPlaybackSpeed(SPEEDS[speedIndex])
+                            rememberChoice { it.copy(speed = SPEEDS[speedIndex]) }
                             poke()
                         },
                         modifier = Modifier.testTag(PLAYER_SPEED_TAG),
@@ -1126,13 +1419,47 @@ fun PlayerScreen(
                             },
                         )
                     }
+                    ScaryButton(
+                        stringResource(R.string.player_louder, if (boostStep == 0) stringResource(R.string.value_off) else "+${VolumeBoost.STEPS_MB[boostStep] / 100} dB"),
+                        onClick = {
+                            boostStep = (boostStep + 1) % VolumeBoost.STEPS_MB.size
+                            settings?.volumeBoost = boostStep
+                            poke()
+                        },
+                        modifier = Modifier.testTag(PLAYER_LOUDER_TAG),
+                    )
+                    ScaryButton(
+                        stringResource(R.string.player_match_rate, stringResource(if (matchRate) R.string.value_on else R.string.value_off)),
+                        onClick = {
+                            matchRate = !matchRate
+                            settings?.matchRefreshRate = matchRate
+                            if (matchRate) say(matchRateOnText)
+                            poke()
+                        },
+                        modifier = Modifier.testTag(PLAYER_MATCH_RATE_TAG),
+                    )
+                    ScaryButton(
+                        stringResource(R.string.player_info_toggle),
+                        onClick = {
+                            showInfo = !showInfo
+                            poke()
+                        },
+                        modifier = Modifier.testTag(PLAYER_INFO_TOGGLE_TAG),
+                    )
                 }
             }
         }
     }
 }
 
-/** The video: fit inside the screen, fill it (cropping the edges), or stretch to it. */
+/** The size of a picture of [aspect] fitted inside [width] × [height] (of [screenAspect]). */
+private fun fit(aspect: Float, screenAspect: Float, width: Dp, height: Dp): Pair<Dp, Dp> =
+    if (aspect > screenAspect) width to width / aspect else height * aspect to height
+
+/**
+ * The video: fit inside the screen, fill it (cropping the edges), stretch to it, zoom a wide film past its black bars,
+ * or show it as 4:3.
+ */
 @OptIn(UnstableApi::class)
 @Composable
 private fun Picture(player: ExoPlayer, aspect: Float, mode: Int) {
@@ -1143,7 +1470,9 @@ private fun Picture(player: ExoPlayer, aspect: Float, mode: Int) {
         val size = when (mode) {
             PICTURE_STRETCH -> Modifier.requiredSize(maxWidth, maxHeight)
             PICTURE_FILL -> if (aspect > screenAspect) Modifier.requiredSize(maxHeight * aspect, maxHeight) else Modifier.requiredSize(maxWidth, maxWidth / aspect)
-            else -> if (aspect > screenAspect) Modifier.requiredSize(maxWidth, maxWidth / aspect) else Modifier.requiredSize(maxHeight * aspect, maxHeight)
+            PICTURE_ZOOM -> fit(aspect, screenAspect, maxWidth, maxHeight).let { (w, h) -> Modifier.requiredSize(w * WIDE_FILM_ZOOM, h * WIDE_FILM_ZOOM) }
+            PICTURE_4_3 -> fit(4f / 3f, screenAspect, maxWidth, maxHeight).let { (w, h) -> Modifier.requiredSize(w, h) }
+            else -> fit(aspect, screenAspect, maxWidth, maxHeight).let { (w, h) -> Modifier.requiredSize(w, h) }
         }
         PlayerSurface(player = player, modifier = size.then(surface))
     }
@@ -1574,8 +1903,39 @@ private val SUBTITLE_SIZE_LABELS = listOf(R.string.player_size_small, R.string.p
 private const val PICTURE_FIT = 0
 private const val PICTURE_FILL = 1
 private const val PICTURE_STRETCH = 2
-private val PICTURE_LABELS = listOf(R.string.player_picture_fit, R.string.player_picture_fill, R.string.player_picture_stretch)
+private const val PICTURE_ZOOM = 3
+private const val PICTURE_4_3 = 4
+// A 2.39:1 film inside a 16:9 frame (black bars at top and bottom, and often at the sides too): 2.39 / 1.78.
+private const val WIDE_FILM_ZOOM = 1.34f
+private val PICTURE_LABELS = listOf(
+    R.string.player_picture_fit,
+    R.string.player_picture_fill,
+    R.string.player_picture_stretch,
+    R.string.player_picture_zoom,
+    R.string.player_picture_43,
+)
+private const val TAG = "ScaryPlayer"
 private const val SEEK_MS = 10_000L
+
+// How much the player keeps loaded ahead (docs/PLAYER_PRO_PLAN.md, A.5). Media3's defaults (50 s, and about 128 MB
+// for video) hold only some 13 seconds of a 4K remux at 80 Mbit/s, so it stops to load on any slow patch. Here: up to
+// two minutes ahead, in as much memory as this TV gives the app allows (two fifths of the app's heap, 64 to 256 MB, the
+// buffer lives in that heap); after a stop to load, 4 seconds are gathered before playing on, so it does not stop again at once.
+private const val START_BUFFER_MS = 2_000
+private const val REBUFFER_MS = 4_000
+private const val MIN_BUFFER_MS = 50_000
+private const val MAX_BUFFER_MS = 120_000
+private const val MIN_BUFFER_BYTES = 64L * 1024 * 1024
+private const val MAX_BUFFER_BYTES = 256L * 1024 * 1024
+
+@OptIn(UnstableApi::class)
+private fun loadControl(): DefaultLoadControl {
+    val bytes = (Runtime.getRuntime().maxMemory() * 2 / 5).coerceIn(MIN_BUFFER_BYTES, MAX_BUFFER_BYTES).toInt()
+    return DefaultLoadControl.Builder()
+        .setBufferDurationsMs(MIN_BUFFER_MS, MAX_BUFFER_MS, START_BUFFER_MS, REBUFFER_MS)
+        .setTargetBufferBytes(bytes)
+        .build()
+}
 private const val TICK_MS = 500L
 private const val CUE_TICK_MS = 100L
 private const val SAVE_EVERY_MS = 15_000L
@@ -1591,7 +1951,6 @@ private const val INTRO_LEARN_AFTER_MS = 1_500L
 
 /** Only a file this long has credits worth skipping (an episode, not a clip). */
 private const val CREDITS_MIN_LENGTH_MS = 10 * 60_000L
-private const val SUBTITLE_DELAY_STEP_MS = 500L
 
 /** The subtitles' text on screen, for tests. */
 const val PLAYER_SUBTITLE_TAG = "playerSubtitle"
@@ -1599,8 +1958,82 @@ private val SubtitleYellow = Color(0xFFFFE066)
 
 /** How much higher "higher" subtitles sit. */
 private val SUBTITLE_RAISE = 110.dp
-private const val MAX_SUBTITLE_DELAY_MS = 5_000L
+private const val REPLAY_MS = 10_000L
+private const val SUBTITLE_OUTLINE_PX = 6f
+private const val REPLAY_GRACE_MS = 1_000L
+private const val SHIFT_SETTLE_MS = 1_200L
 private const val MAX_PENDING_CUES = 200
 
 /** Key repeats before holding OK counts as holding (about half a second on most remotes). */
 private const val HOLD_REPEATS = 5
+
+/** "+1.5", "−2.0" or "0.0": the subtitle delay as the button shows it. */
+internal fun signedSeconds(ms: Long): String {
+    val value = String.format(Locale.ROOT, "%.1f", kotlin.math.abs(ms) / 1000f)
+    return when {
+        ms > 0 -> "+$value"
+        ms < 0 -> "\u2212$value"
+        else -> value
+    }
+}
+
+/**
+ * [file] with its times [shiftMs] earlier (core SubtitleTiming), written once next to it; the file itself when there
+ * is nothing to move or the copy cannot be written. Subtitle files are small (SubtitleFiles.MAX_BYTES).
+ */
+private fun shiftedSubtitle(file: File, mimeType: String?, shiftMs: Long): File {
+    if (shiftMs == 0L) return file
+    val out = File(file.parentFile, "${file.nameWithoutExtension}.early${-shiftMs}.${file.extension}")
+    if (out.exists()) return out
+    return runCatching {
+        out.writeText(SubtitleTiming.shift(file.readText(Charsets.UTF_8), mimeType, shiftMs), Charsets.UTF_8)
+        out
+    }.getOrElse { file }
+}
+
+/** The activity behind a view's context, through any wrappers (for its window). */
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/**
+ * The info screen (docs/PLAYER_PRO_PLAN.md, item 9): what plays and how well, to understand why a film stalls. Only
+ * technical facts of the video, never an address or a file name.
+ */
+@OptIn(UnstableApi::class)
+@Composable
+private fun PlaybackInfo(
+    player: ExoPlayer,
+    // The position, so the lines are read again with every tick of it.
+    @Suppress("UNUSED_PARAMETER") position: Long,
+    droppedFrames: Int,
+    display: android.view.Display?,
+    modifier: Modifier,
+) {
+    val video = player.videoFormat
+    val audio = player.audioFormat
+    val lines = buildList {
+        video?.let {
+            add(stringResource(R.string.player_stats_video, TrackNames.videoLine(it.width, it.height, it.sampleMimeType, it.colorInfo?.colorTransfer ?: -1, it.frameRate)))
+        }
+        audio?.let {
+            val parts = listOfNotNull(TrackNames.format(it.sampleMimeType), TrackNames.surround(it.channelCount) ?: if (it.channelCount > 0) "${it.channelCount} ch" else null, it.language)
+            if (parts.isNotEmpty()) add(stringResource(R.string.player_stats_audio, parts.joinToString(" · ")))
+        }
+        TrackNames.bitrate(video?.bitrate?.takeIf { it > 0 } ?: video?.peakBitrate ?: -1)?.let { add(stringResource(R.string.player_stats_bitrate, it)) }
+        add(stringResource(R.string.player_stats_buffer, ((player.bufferedPosition - player.currentPosition).coerceAtLeast(0L) / 1000).toInt()))
+        add(stringResource(R.string.player_stats_dropped, droppedFrames))
+        display?.mode?.let { add(stringResource(R.string.player_stats_display, "${it.physicalWidth}\u00D7${it.physicalHeight} @ ${TrackNames.fps(it.refreshRate)} Hz")) }
+    }
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+            .padding(16.dp)
+            .testTag(PLAYER_INFO_TAG),
+    ) {
+        lines.forEach { line -> BasicText(line, style = ScaryType.Caption.copy(color = Color.White, textDirection = TextDirection.Content)) }
+    }
+}

@@ -12,12 +12,14 @@ import androidx.compose.ui.test.isSelected
 import io.github.diamondrubinny.scary.core.player.LanguagePrefs
 import io.github.diamondrubinny.scary.core.player.OnlineSubtitles
 import io.github.diamondrubinny.scary.core.player.SubtitleFiles
+import io.github.diamondrubinny.scary.core.player.TrackMemory
 import io.github.diamondrubinny.scary.core.realdebrid.RealDebrid
 import io.github.diamondrubinny.scary.ui.player.PLAYER_SUBTITLES_OFF_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_TRACKS_BUTTON_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_TRACKS_TAG
 import io.github.diamondrubinny.scary.ui.player.trackTag
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -54,6 +56,16 @@ import io.github.diamondrubinny.scary.ui.player.LOOK_COLOR_TAG
 import io.github.diamondrubinny.scary.ui.player.LOOK_BACKGROUND_TAG
 import io.github.diamondrubinny.scary.ui.player.LOOK_POSITION_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_REPLAY_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_LOUDER_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_INFO_TOGGLE_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_INFO_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_MATCH_RATE_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_SUBTITLE_EARLIER_TAG
+import io.github.diamondrubinny.scary.ui.player.LOOK_OUTLINE_TAG
+import io.github.diamondrubinny.scary.ui.player.LOOK_BOLD_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_FAILED_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_TRY_AGAIN_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_TOAST_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_SPEED_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_SEEKBAR_TAG
@@ -422,6 +434,12 @@ class PlayerTest {
             assertTrue("yellow subtitles are kept", container.watchStore.subtitleColor == 1)
             rule.onNode(hasTestTag(LOOK_BACKGROUND_TAG)).performScrollTo().assertExists()
             rule.onNode(hasTestTag(LOOK_POSITION_TAG)).performScrollTo().assertExists()
+            // Outline and bold letters, kept for every film too.
+            rule.onNode(hasTestTag(LOOK_OUTLINE_TAG)).performScrollTo().performClick()
+            waitFor(hasText(text(R.string.tracks_look_outline_on)))
+            rule.onNode(hasTestTag(LOOK_BOLD_TAG)).performScrollTo().performClick()
+            waitFor(hasText(text(R.string.tracks_look_bold_on)))
+            assertTrue("outline and bold are kept", container.watchStore.subtitleOutline && container.watchStore.subtitleBold)
 
             // Back closes the window, not the film.
             rule.waitForIdle()
@@ -437,6 +455,108 @@ class PlayerTest {
             rule.runOnUiThread { vm.clearWatchHistory() }
             container.watchStore.setLanguages(LanguagePrefs())
             container.watchStore.subtitleColor = 0
+            container.watchStore.subtitleOutline = false
+            container.watchStore.subtitleBold = false
+        }
+    }
+
+    /** The MKV with the torrent's Hebrew subtitle file, as the track window test plays it. */
+    private fun tracksSession(key: String, subtitleOut: File): PlayerSession {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val clip = File(rule.activity.cacheDir, "tracks.mkv")
+        context.assets.open("tracks.mkv").use { input -> clip.outputStream().use(input::copyTo) }
+        val subtitleBytes = context.assets.open("tracks-he-1255.srt").use { it.readBytes() }
+        return PlayerSession(
+            key = key,
+            playable = RealDebridRepository.Playable(clip.toURI().toString(), "Tracks") { null },
+            movieId = null,
+            startAtMs = 0L,
+            subtitles = listOf(RealDebrid.RdSubtitle("Tracks.heb.srt", subtitleBytes.size.toLong(), "https://real-debrid.com/d/TESTSUB")),
+            fetchSubtitle = { subtitle ->
+                SubtitleFiles.decode(subtitleBytes, SubtitleFiles.mimeType(subtitle.name), "he")?.let { text -> subtitleOut.apply { writeText(text) } }
+            },
+        )
+    }
+
+    /**
+     * "Subtitles earlier": a subtitle file is loaded again with its times moved (core SubtitleTiming), and the delay
+     * is kept for the file, as "later" is.
+     */
+    @Test
+    fun subtitlesFromAFileComeEarlier() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val container = (rule.activity.application as ScaryApplication).container
+        container.watchStore.setLanguages(LanguagePrefs())
+        val vm = viewModel()
+        val out = File(rule.activity.cacheDir, "early-he-utf8.srt")
+        val early = File(rule.activity.cacheDir, "early-he-utf8.early1000.srt").also { it.delete() }
+        try {
+            rule.runOnUiThread { vm.playForTest(tracksSession("d:TESTEARLY", out)) }
+            waitFor(hasTestTag(PLAYER_TAG))
+            waitFor(hasText(text(R.string.player_pause)))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            waitFor(hasTestTag(PLAYER_TRACKS_BUTTON_TAG))
+            rule.onNode(hasTestTag(PLAYER_TRACKS_BUTTON_TAG)).performClick()
+            waitFor(hasTestTag(PLAYER_TRACKS_TAG))
+            rule.onNode(hasTestTag(trackTag("x0"))).performScrollTo().performClick()
+            waitFor(hasTestTag(trackTag("x0")) and isSelected(), LONG_TIMEOUT_MS)
+            rule.waitForIdle()
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TRACKS_TAG)).fetchSemanticsNodes().isEmpty() }
+
+            waitFor(hasTestTag(PLAYER_SUBTITLE_EARLIER_TAG))
+            rule.onNode(hasTestTag(PLAYER_SUBTITLE_EARLIER_TAG)).performClick()
+            rule.onNode(hasTestTag(PLAYER_SUBTITLE_EARLIER_TAG)).performClick()
+            waitFor(hasText(rule.activity.getString(R.string.player_subtitle_delay, "\u22121.0")))
+            // Once the presses stop, the file is loaded again a second earlier: its first line can only start at 0.
+            rule.waitUntil(LONG_TIMEOUT_MS) { early.exists() }
+            assertTrue(early.readText().contains("00:00:00,000 --> 00:00:05,000"))
+            assertEquals(-1_000L, container.watchStore.trackMemory("d:TESTEARLY")?.subtitleDelayMs)
+            // The film plays on with it.
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PLAY)
+            waitFor(hasText(text(R.string.player_pause)), LONG_TIMEOUT_MS)
+            assertTrue(rule.onAllNodes(hasTestTag(PLAYER_FAILED_TAG)).fetchSemanticsNodes().isEmpty())
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+        } finally {
+            rule.runOnUiThread { vm.clearWatchHistory() }
+            container.watchStore.setLanguages(LanguagePrefs())
+        }
+    }
+
+    /**
+     * "What did they say?" with subtitles off: back ten seconds with the English subtitles on, and off again once the
+     * film is back where the viewer pressed; nothing is kept for the file.
+     */
+    @Test
+    fun whatDidTheySayShowsSubtitlesForAMoment() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val container = (rule.activity.application as ScaryApplication).container
+        // Subtitles off for every film.
+        container.watchStore.setLanguages(LanguagePrefs(subtitles = null))
+        val vm = viewModel()
+        try {
+            rule.runOnUiThread { vm.playForTest(tracksSession("d:TESTREPLAY", File(rule.activity.cacheDir, "replay-he-utf8.srt"))) }
+            waitFor(hasTestTag(PLAYER_TAG))
+            waitFor(hasText(text(R.string.player_pause)))
+            // A few seconds in, no subtitles.
+            android.os.SystemClock.sleep(2_500)
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            waitFor(hasText(text(R.string.player_play)))
+            assertTrue(rule.onAllNodes(hasText("Hello from the English track")).fetchSemanticsNodes().isEmpty())
+
+            waitFor(hasTestTag(PLAYER_REPLAY_TAG))
+            rule.onNode(hasTestTag(PLAYER_REPLAY_TAG)).performClick()
+            waitFor(hasText("Hello from the English track"), LONG_TIMEOUT_MS)
+            // Back where the viewer pressed, they go off again by themselves.
+            rule.waitUntil(LONG_TIMEOUT_MS) { rule.onAllNodes(hasText("Hello from the English track")).fetchSemanticsNodes().isEmpty() }
+            val memory = container.watchStore.trackMemory("d:TESTREPLAY")
+            assertTrue("Nothing kept for the file: $memory", memory?.subtitle == null)
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+        } finally {
+            rule.runOnUiThread { vm.clearWatchHistory() }
+            container.watchStore.setLanguages(LanguagePrefs())
         }
     }
 
@@ -610,14 +730,138 @@ class PlayerTest {
         }
     }
 
+    /**
+     * A link that leads nowhere and no way to a new one (core PlaybackRecovery, LINK): two quiet tries, then the reason
+     * with "Try again" and "Close".
+     */
     @Test
-    fun aFileThatCannotPlaySaysSoAndCloses() {
+    fun aLinkThatLeadsNowhereSaysSoAndOffersTryAgain() {
         waitFor(hasTestTag(HOME_ROWS_TAG))
         val missing = File(rule.activity.cacheDir, "missing-file.mkv").also { it.delete() }
         rule.runOnUiThread { viewModel().playForTest(session(missing.toURI().toString())) }
-        waitFor(hasText(text(R.string.player_error)))
+        waitFor(hasTestTag(PLAYER_FAILED_TAG), LONG_TIMEOUT_MS)
+        rule.onNode(hasText(text(R.string.player_error_link))).assertExists()
+        rule.onNode(hasTestTag(PLAYER_TRY_AGAIN_TAG)).assertExists()
         rule.onNode(hasText(text(R.string.player_close))).performClick()
         rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /**
+     * A link that stopped working (as one that expired an hour into a film): the player asks the account for a fresh
+     * link to the same file by itself and plays on, with no message to dismiss.
+     */
+    @Test
+    fun aLinkThatStoppedWorkingIsReplacedByAFreshOne() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val clip = File(rule.activity.cacheDir, "test-clip.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("test-clip.mp4").use { input -> clip.outputStream().use(input::copyTo) }
+        val gone = File(rule.activity.cacheDir, "expired-link.mp4").also { it.delete() }
+        var asked = 0
+        val session = PlayerSession(
+            key = "test:fresh-link",
+            playable = RealDebridRepository.Playable(gone.toURI().toString(), "Test clip", transcode = { null }, refresh = { asked++; clip.toURI().toString() }),
+            movieId = null,
+            startAtMs = 0L,
+        )
+        rule.runOnUiThread { viewModel().playForTest(session) }
+        waitFor(hasTestTag(PLAYER_TAG))
+        waitFor(hasText(text(R.string.player_pause)), LONG_TIMEOUT_MS)
+        assertEquals(1, asked)
+        assertTrue(rule.onAllNodes(hasTestTag(PLAYER_FAILED_TAG)).fetchSemanticsNodes().isEmpty())
+        pressBack()
+        rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /**
+     * Picture and sound: "Louder" steps up and is kept, the info screen shows what plays, and "Match refresh rate" is
+     * kept (an emulator has one display mode, so nothing switches there).
+     */
+    @Test
+    fun loudnessInfoAndRefreshRateAreOneButtonAway() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val clip = File(rule.activity.cacheDir, "test-clip.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("test-clip.mp4").use { input -> clip.outputStream().use(input::copyTo) }
+        val store = (rule.activity.application as ScaryApplication).container.watchStore
+        try {
+            rule.runOnUiThread { viewModel().playForTest(session(clip.toURI().toString())) }
+            waitFor(hasTestTag(PLAYER_TAG))
+            waitFor(hasText(text(R.string.player_pause)))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            waitFor(hasText(text(R.string.player_play)))
+
+            rule.onNode(hasTestTag(PLAYER_LOUDER_TAG)).performClick()
+            waitFor(hasText(rule.activity.getString(R.string.player_louder, "+3 dB")))
+            assertEquals(1, store.volumeBoost)
+
+            rule.onNode(hasTestTag(PLAYER_INFO_TOGGLE_TAG)).performClick()
+            waitFor(hasTestTag(PLAYER_INFO_TAG))
+            waitFor(hasText(rule.activity.getString(R.string.player_stats_video, "").trim(), substring = true))
+            rule.onNode(hasTestTag(PLAYER_INFO_TOGGLE_TAG)).performClick()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_INFO_TAG)).fetchSemanticsNodes().isEmpty() }
+
+            rule.onNode(hasTestTag(PLAYER_MATCH_RATE_TAG)).performClick()
+            waitFor(hasText(rule.activity.getString(R.string.player_match_rate, text(R.string.value_on))))
+            assertTrue(store.matchRefreshRate)
+            assertTrue(rule.onAllNodes(hasTestTag(PLAYER_FAILED_TAG)).fetchSemanticsNodes().isEmpty())
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+        } finally {
+            store.volumeBoost = 0
+            store.matchRefreshRate = false
+        }
+    }
+
+    /**
+     * The remote and the series: number 9 jumps to 90% of the film, and the speed chosen in one episode is where the
+     * next episode of the series starts.
+     */
+    @Test
+    fun numberKeysJumpAndTheNextEpisodeKeepsTheSpeed() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val clip = File(rule.activity.cacheDir, "test-clip.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("test-clip.mp4").use { input -> clip.outputStream().use(input::copyTo) }
+        val vm = viewModel()
+        fun episode(n: Int) = PlayerSession(
+            key = "d:SPEEDSHOW$n",
+            playable = RealDebridRepository.Playable(clip.toURI().toString(), "Speedshow.S01E0$n.mkv") { null },
+            movieId = null,
+            startAtMs = 0L,
+        )
+        val seekbarAtLeast = { share: Float ->
+            SemanticsMatcher("seek bar at ${share * 100}% or more") { node ->
+                node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo)?.current?.let { it >= share } == true
+            }
+        }
+        try {
+            rule.runOnUiThread { vm.playForTest(episode(1)) }
+            waitFor(hasTestTag(PLAYER_TAG))
+            waitFor(hasText(text(R.string.player_pause)))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            waitFor(hasText(text(R.string.player_play)))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_9)
+            waitFor(hasTestTag(PLAYER_SEEKBAR_TAG) and seekbarAtLeast(0.85f))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_0)
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_SEEKBAR_TAG) and seekbarAtLeast(0.5f)).fetchSemanticsNodes().isEmpty() }
+
+            rule.onNode(hasTestTag(PLAYER_SPEED_TAG)).performClick()
+            waitFor(hasText(rule.activity.getString(R.string.player_speed, "1.25×")))
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+
+            // The next episode, a file never played: it starts at the series' speed.
+            rule.runOnUiThread { vm.playForTest(episode(2)) }
+            waitFor(hasTestTag(PLAYER_TAG))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            waitFor(hasText(rule.activity.getString(R.string.player_speed, "1.25×")))
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+        } finally {
+            rule.runOnUiThread { vm.clearWatchHistory() }
+            val store = (rule.activity.application as ScaryApplication).container.watchStore
+            store.rememberSeries("speedshow", TrackMemory())
+            store.rememberTracks("d:SPEEDSHOW1", TrackMemory())
+            store.rememberTracks("d:SPEEDSHOW2", TrackMemory())
+        }
     }
 
     @Test

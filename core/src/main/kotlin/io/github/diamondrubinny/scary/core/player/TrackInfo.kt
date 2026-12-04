@@ -138,6 +138,50 @@ object TrackNames {
         "application/x-media3-cues" to null,
     )
     private val BITMAP = setOf("application/pgs", "application/vobsub", "application/dvbsubs")
+    private val VIDEO = mapOf(
+        "video/avc" to "H.264",
+        "video/hevc" to "HEVC",
+        "video/av01" to "AV1",
+        "video/x-vnd.on2.vp9" to "VP9",
+        "video/x-vnd.on2.vp8" to "VP8",
+        "video/mpeg2" to "MPEG-2",
+        "video/wvc1" to "VC-1",
+        "video/dolby-vision" to "Dolby Vision",
+    )
+
+    /** "HEVC", "AV1"; null for formats without a name worth showing. */
+    fun videoFormat(mimeType: String?): String? = VIDEO[mimeType?.lowercase()]
+
+    /**
+     * The picture's dynamic range by its transfer function (Media3 C.COLOR_TRANSFER_*: 6 is SMPTE ST 2084, 7 is
+     * HLG): "HDR10", "HLG", or null for standard range. Dolby Vision is named by its format instead.
+     */
+    fun dynamicRange(colorTransfer: Int): String? = when (colorTransfer) {
+        6 -> "HDR10"
+        7 -> "HLG"
+        else -> null
+    }
+
+    /** "3840×2160 · HEVC · HDR10 · 23.976 fps", from what is known; parts not known are left out. */
+    fun videoLine(width: Int, height: Int, mimeType: String?, colorTransfer: Int, frameRate: Float): String = listOfNotNull(
+        if (width > 0 && height > 0) "${width}\u00D7$height" else null,
+        videoFormat(mimeType),
+        dynamicRange(colorTransfer),
+        if (frameRate > 0) "${fps(frameRate)} fps" else null,
+    ).joinToString(" · ")
+
+    /** "24", "23.976", "29.97": whole rates without decimals. */
+    fun fps(frameRate: Float): String {
+        val rounded = Math.round(frameRate * 1000) / 1000.0
+        return if (rounded % 1.0 == 0.0) rounded.toLong().toString() else rounded.toBigDecimal().stripTrailingZeros().toPlainString()
+    }
+
+    /** "24.5 Mb/s", "850 kb/s"; null when not known. */
+    fun bitrate(bitsPerSecond: Int): String? = when {
+        bitsPerSecond <= 0 -> null
+        bitsPerSecond >= 1_000_000 -> String.format(java.util.Locale.ROOT, "%.1f Mb/s", bitsPerSecond / 1_000_000.0)
+        else -> "${bitsPerSecond / 1000} kb/s"
+    }
 
     /** "Dolby Digital Plus", "PGS"; null for formats without a name worth showing. */
     fun format(mimeType: String?): String? {

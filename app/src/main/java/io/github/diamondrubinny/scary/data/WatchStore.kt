@@ -69,15 +69,17 @@ class WatchStore(context: Context) {
         }
     }
 
-    /** "Clear watch history", and signing out of Real-Debrid: the tracks chosen per file go with it. */
+    /** "Clear watch history", and signing out of Real-Debrid: the tracks chosen per file and per series go with it. */
     @Synchronized
     fun clear() {
         _entries.value = emptyList()
         memories.clear()
+        seriesMemories.clear()
         _fileFilms.value = emptyMap()
         prefs.edit {
             remove(historyKey)
             remove(TRACK_MEMORY)
+            remove(SERIES_TRACK_MEMORY)
             remove(FILE_FILMS)
         }
     }
@@ -160,6 +162,23 @@ class WatchStore(context: Context) {
         prefs.edit { putString(TRACK_MEMORY, TrackChoice.encodeAll(memories)) }
     }
 
+    private val seriesMemories: LinkedHashMap<String, TrackMemory> by lazy {
+        TrackChoice.decodeAll(prefs.getString(SERIES_TRACK_MEMORY, null), TrackChoice::isValidSeriesKey)
+    }
+
+    /** What the viewer chose in the last episode of [series] they changed anything in (core IntroSkip.seriesKey). */
+    @Synchronized
+    fun seriesMemory(series: String): TrackMemory? = seriesMemories[series]
+
+    @Synchronized
+    fun rememberSeries(series: String, memory: TrackMemory) {
+        if (!TrackChoice.isValidSeriesKey(series)) return
+        seriesMemories.remove(series)
+        seriesMemories[series] = memory
+        while (seriesMemories.size > TrackChoice.MAX_FILES) seriesMemories.remove(seriesMemories.keys.first())
+        prefs.edit { putString(SERIES_TRACK_MEMORY, TrackChoice.encodeAll(seriesMemories)) }
+    }
+
     private val intros: LinkedHashMap<String, io.github.diamondrubinny.scary.core.player.IntroSkip.Range> by lazy {
         io.github.diamondrubinny.scary.core.player.IntroSkip.decode(prefs.getString(INTROS, null))
     }
@@ -195,9 +214,30 @@ class WatchStore(context: Context) {
         get() = prefs.getInt(SUBTITLE_POSITION, 0).coerceIn(0, 1)
         set(value) = prefs.edit { putInt(SUBTITLE_POSITION, value.coerceIn(0, 1)) }
 
+    /** A black outline around each letter (off unless turned on): readable over any picture, also for weak sight. */
+    var subtitleOutline: Boolean
+        get() = prefs.getBoolean(SUBTITLE_OUTLINE, false)
+        set(value) = prefs.edit { putBoolean(SUBTITLE_OUTLINE, value) }
+
+    /** Bold letters (off unless turned on). */
+    var subtitleBold: Boolean
+        get() = prefs.getBoolean(SUBTITLE_BOLD, false)
+        set(value) = prefs.edit { putBoolean(SUBTITLE_BOLD, value) }
+
+    /** Fit, fill, stretch, zoom (films with black bars on every side) or 4:3. */
     var pictureMode: Int
-        get() = prefs.getInt(PICTURE, 0).coerceIn(0, 2)
-        set(value) = prefs.edit { putInt(PICTURE, value.coerceIn(0, 2)) }
+        get() = prefs.getInt(PICTURE, 0).coerceIn(0, 4)
+        set(value) = prefs.edit { putInt(PICTURE, value.coerceIn(0, 4)) }
+
+    /** "Louder": the step of extra gain (0 off, then +3, +6 and +9 dB). */
+    var volumeBoost: Int
+        get() = prefs.getInt(VOLUME_BOOST, 0).coerceIn(0, 3)
+        set(value) = prefs.edit { putInt(VOLUME_BOOST, value.coerceIn(0, 3)) }
+
+    /** "Match refresh rate": the TV switches to a mode at the film's frame rate while it plays (off unless turned on). */
+    var matchRefreshRate: Boolean
+        get() = prefs.getBoolean(MATCH_REFRESH_RATE, false)
+        set(value) = prefs.edit { putBoolean(MATCH_REFRESH_RATE, value) }
 
     var nightSound: Boolean
         get() = prefs.getBoolean(NIGHT_SOUND, false)
@@ -251,6 +291,11 @@ class WatchStore(context: Context) {
         const val SUBTITLE_COLOR = "subtitle_color"
         const val SUBTITLE_BACKGROUND = "subtitle_background"
         const val SUBTITLE_POSITION = "subtitle_position"
+        const val SUBTITLE_OUTLINE = "subtitle_outline"
+        const val SUBTITLE_BOLD = "subtitle_bold"
+        const val VOLUME_BOOST = "volume_boost"
+        const val SERIES_TRACK_MEMORY = "series_track_memory"
+        const val MATCH_REFRESH_RATE = "match_refresh_rate"
         const val PICTURE = "picture"
         const val NIGHT_SOUND = "night_sound"
         const val AUDIO_LANGUAGE = "audio_language"
