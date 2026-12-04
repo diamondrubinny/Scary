@@ -54,6 +54,10 @@ import io.github.diamondrubinny.scary.ui.player.LOOK_COLOR_TAG
 import io.github.diamondrubinny.scary.ui.player.LOOK_BACKGROUND_TAG
 import io.github.diamondrubinny.scary.ui.player.LOOK_POSITION_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_REPLAY_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_SUBTITLE_EARLIER_TAG
+import io.github.diamondrubinny.scary.ui.player.LOOK_OUTLINE_TAG
+import io.github.diamondrubinny.scary.ui.player.LOOK_BOLD_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_FAILED_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_TRY_AGAIN_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_TOAST_TAG
@@ -424,6 +428,12 @@ class PlayerTest {
             assertTrue("yellow subtitles are kept", container.watchStore.subtitleColor == 1)
             rule.onNode(hasTestTag(LOOK_BACKGROUND_TAG)).performScrollTo().assertExists()
             rule.onNode(hasTestTag(LOOK_POSITION_TAG)).performScrollTo().assertExists()
+            // Outline and bold letters, kept for every film too.
+            rule.onNode(hasTestTag(LOOK_OUTLINE_TAG)).performScrollTo().performClick()
+            waitFor(hasText(text(R.string.tracks_look_outline_on)))
+            rule.onNode(hasTestTag(LOOK_BOLD_TAG)).performScrollTo().performClick()
+            waitFor(hasText(text(R.string.tracks_look_bold_on)))
+            assertTrue("outline and bold are kept", container.watchStore.subtitleOutline && container.watchStore.subtitleBold)
 
             // Back closes the window, not the film.
             rule.waitForIdle()
@@ -439,6 +449,107 @@ class PlayerTest {
             rule.runOnUiThread { vm.clearWatchHistory() }
             container.watchStore.setLanguages(LanguagePrefs())
             container.watchStore.subtitleColor = 0
+            container.watchStore.subtitleOutline = false
+            container.watchStore.subtitleBold = false
+        }
+    }
+
+    /** The MKV with the torrent's Hebrew subtitle file, as the track window test plays it. */
+    private fun tracksSession(key: String, subtitleOut: File): PlayerSession {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val clip = File(rule.activity.cacheDir, "tracks.mkv")
+        context.assets.open("tracks.mkv").use { input -> clip.outputStream().use(input::copyTo) }
+        val subtitleBytes = context.assets.open("tracks-he-1255.srt").use { it.readBytes() }
+        return PlayerSession(
+            key = key,
+            playable = RealDebridRepository.Playable(clip.toURI().toString(), "Tracks") { null },
+            movieId = null,
+            startAtMs = 0L,
+            subtitles = listOf(RealDebrid.RdSubtitle("Tracks.heb.srt", subtitleBytes.size.toLong(), "https://real-debrid.com/d/TESTSUB")),
+            fetchSubtitle = { subtitle ->
+                SubtitleFiles.decode(subtitleBytes, SubtitleFiles.mimeType(subtitle.name), "he")?.let { text -> subtitleOut.apply { writeText(text) } }
+            },
+        )
+    }
+
+    /**
+     * "Subtitles earlier": a subtitle file is loaded again with its times moved (core SubtitleTiming), and the delay
+     * is kept for the file, as "later" is.
+     */
+    @Test
+    fun subtitlesFromAFileComeEarlier() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val container = (rule.activity.application as ScaryApplication).container
+        container.watchStore.setLanguages(LanguagePrefs())
+        val vm = viewModel()
+        val out = File(rule.activity.cacheDir, "early-he-utf8.srt")
+        val early = File(rule.activity.cacheDir, "early-he-utf8.early1000.srt").also { it.delete() }
+        try {
+            rule.runOnUiThread { vm.playForTest(tracksSession("d:TESTEARLY", out)) }
+            waitFor(hasTestTag(PLAYER_TAG))
+            waitFor(hasText(text(R.string.player_pause)))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            waitFor(hasTestTag(PLAYER_TRACKS_BUTTON_TAG))
+            rule.onNode(hasTestTag(PLAYER_TRACKS_BUTTON_TAG)).performClick()
+            waitFor(hasTestTag(PLAYER_TRACKS_TAG))
+            rule.onNode(hasTestTag(trackTag("x0"))).performScrollTo().performClick()
+            waitFor(hasTestTag(trackTag("x0")) and isSelected(), LONG_TIMEOUT_MS)
+            rule.waitForIdle()
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TRACKS_TAG)).fetchSemanticsNodes().isEmpty() }
+
+            waitFor(hasTestTag(PLAYER_SUBTITLE_EARLIER_TAG))
+            rule.onNode(hasTestTag(PLAYER_SUBTITLE_EARLIER_TAG)).performScrollTo().performClick()
+            rule.onNode(hasTestTag(PLAYER_SUBTITLE_EARLIER_TAG)).performClick()
+            waitFor(hasText(rule.activity.getString(R.string.player_subtitle_delay, "\u22121.0")))
+            // Once the presses stop, the file is loaded again a second earlier: its first line can only start at 0.
+            rule.waitUntil(LONG_TIMEOUT_MS) { early.exists() }
+            assertTrue(early.readText().contains("00:00:00,000 --> 00:00:05,000"))
+            assertEquals(-1_000L, container.watchStore.trackMemory("d:TESTEARLY")?.subtitleDelayMs)
+            // The film plays on with it.
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PLAY)
+            waitFor(hasText(text(R.string.player_pause)), LONG_TIMEOUT_MS)
+            assertTrue(rule.onAllNodes(hasTestTag(PLAYER_FAILED_TAG)).fetchSemanticsNodes().isEmpty())
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+        } finally {
+            rule.runOnUiThread { vm.clearWatchHistory() }
+            container.watchStore.setLanguages(LanguagePrefs())
+        }
+    }
+
+    /**
+     * "What did they say?" with subtitles off: back ten seconds with the English subtitles on, and off again once the
+     * film is back where the viewer pressed; nothing is kept for the file.
+     */
+    @Test
+    fun whatDidTheySayShowsSubtitlesForAMoment() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val container = (rule.activity.application as ScaryApplication).container
+        // Subtitles off for every film.
+        container.watchStore.setLanguages(LanguagePrefs(subtitles = null))
+        val vm = viewModel()
+        try {
+            rule.runOnUiThread { vm.playForTest(tracksSession("d:TESTREPLAY", File(rule.activity.cacheDir, "replay-he-utf8.srt"))) }
+            waitFor(hasTestTag(PLAYER_TAG))
+            waitFor(hasText(text(R.string.player_pause)))
+            // A few seconds in, no subtitles.
+            android.os.SystemClock.sleep(2_500)
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            waitFor(hasText(text(R.string.player_play)))
+            assertTrue(rule.onAllNodes(hasText("Hello from the English track")).fetchSemanticsNodes().isEmpty())
+
+            rule.onNode(hasTestTag(PLAYER_REPLAY_TAG)).performScrollTo().performClick()
+            waitFor(hasText("Hello from the English track"), LONG_TIMEOUT_MS)
+            // Back where the viewer pressed, they go off again by themselves.
+            rule.waitUntil(LONG_TIMEOUT_MS) { rule.onAllNodes(hasText("Hello from the English track")).fetchSemanticsNodes().isEmpty() }
+            val memory = container.watchStore.trackMemory("d:TESTREPLAY")
+            assertTrue("Nothing kept for the file: $memory", memory?.subtitle == null)
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+        } finally {
+            rule.runOnUiThread { vm.clearWatchHistory() }
+            container.watchStore.setLanguages(LanguagePrefs())
         }
     }
 

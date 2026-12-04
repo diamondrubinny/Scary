@@ -729,6 +729,10 @@
     <string name="tracks_look_position">Положение: %1$s</string>
     <string name="tracks_look_bottom">внизу</string>
     <string name="tracks_look_higher">выше</string>
+    <string name="tracks_look_outline_on">Обводка: вкл.</string>
+    <string name="tracks_look_outline_off">Обводка: выкл.</string>
+    <string name="tracks_look_bold_on">Жирный шрифт: вкл.</string>
+    <string name="tracks_look_bold_off">Жирный шрифт: выкл.</string>
     <string name="tracks_pref_audio">Язык звука: %1$s</string>
     <string name="tracks_pref_subtitles">Язык субтитров: %1$s</string>
     <string name="tracks_as_in_file">как в файле</string>
@@ -792,7 +796,11 @@
     <string name="player_size_small">Мелкий</string>
     <string name="player_size_medium">Средний</string>
     <string name="player_size_large">Крупный</string>
-    <string name="player_subtitle_delay">Задержка субтитров: +%1$s с</string>
+    <string name="player_subtitle_delay">Задержка субтитров: %1$s с</string>
+    <string name="player_subtitle_earlier">Субтитры раньше</string>
+    <string name="player_subtitle_earlier_files_only">«Раньше» работает только с файлами субтитров (из торрента или найденными в сети), но не с субтитрами внутри видео.</string>
+    <string name="player_what_did_they_say">Что сказали?</string>
+    <string name="player_no_subtitles_to_replay">У этого фильма нет субтитров для показа.</string>
     <string name="player_speed">Скорость: %1$s</string>
     <string name="player_picture">Изображение: %1$s</string>
     <string name="player_picture_fit">Вписать</string>

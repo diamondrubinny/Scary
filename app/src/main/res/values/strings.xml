@@ -717,6 +717,10 @@
     <string name="tracks_look_position">Place: %1$s</string>
     <string name="tracks_look_bottom">at the bottom</string>
     <string name="tracks_look_higher">higher</string>
+    <string name="tracks_look_outline_on">Outline: on</string>
+    <string name="tracks_look_outline_off">Outline: off</string>
+    <string name="tracks_look_bold_on">Bold letters: on</string>
+    <string name="tracks_look_bold_off">Bold letters: off</string>
     <string name="tracks_pref_audio">Audio language: %1$s</string>
     <string name="tracks_pref_subtitles">Subtitle language: %1$s</string>
     <string name="tracks_as_in_file">as in the file</string>
@@ -780,7 +784,11 @@
     <string name="player_size_small">Small</string>
     <string name="player_size_medium">Medium</string>
     <string name="player_size_large">Large</string>
-    <string name="player_subtitle_delay">Subtitle delay: +%1$s s</string>
+    <string name="player_subtitle_delay">Subtitle delay: %1$s s</string>
+    <string name="player_subtitle_earlier">Subtitles earlier</string>
+    <string name="player_subtitle_earlier_files_only">Earlier works only for subtitle files (from the torrent or found online), not for subtitles inside the video.</string>
+    <string name="player_what_did_they_say">What did they say?</string>
+    <string name="player_no_subtitles_to_replay">There are no subtitles to show for this film.</string>
     <string name="player_speed">Speed: %1$s</string>
     <string name="player_picture">Picture: %1$s</string>
     <string name="player_picture_fit">Fit</string>

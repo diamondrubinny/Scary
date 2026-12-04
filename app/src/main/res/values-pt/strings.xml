@@ -722,6 +722,10 @@
     <string name="tracks_look_position">Posição: %1$s</string>
     <string name="tracks_look_bottom">embaixo</string>
     <string name="tracks_look_higher">mais alta</string>
+    <string name="tracks_look_outline_on">Contorno: ligado</string>
+    <string name="tracks_look_outline_off">Contorno: desligado</string>
+    <string name="tracks_look_bold_on">Letras em negrito: ligado</string>
+    <string name="tracks_look_bold_off">Letras em negrito: desligado</string>
     <string name="tracks_pref_audio">Idioma do áudio: %1$s</string>
     <string name="tracks_pref_subtitles">Idioma das legendas: %1$s</string>
     <string name="tracks_as_in_file">como no arquivo</string>
@@ -785,7 +789,11 @@
     <string name="player_size_small">Pequeno</string>
     <string name="player_size_medium">Médio</string>
     <string name="player_size_large">Grande</string>
-    <string name="player_subtitle_delay">Atraso da legenda: +%1$s s</string>
+    <string name="player_subtitle_delay">Atraso da legenda: %1$s s</string>
+    <string name="player_subtitle_earlier">Legendas antes</string>
+    <string name="player_subtitle_earlier_files_only">\"Antes\" funciona só com arquivos de legenda (do torrent ou encontrados online), não com legendas dentro do vídeo.</string>
+    <string name="player_what_did_they_say">O que disseram?</string>
+    <string name="player_no_subtitles_to_replay">Este filme não tem legendas para mostrar.</string>
     <string name="player_speed">Velocidade: %1$s</string>
     <string name="player_picture">Imagem: %1$s</string>
     <string name="player_picture_fit">Ajustar</string>

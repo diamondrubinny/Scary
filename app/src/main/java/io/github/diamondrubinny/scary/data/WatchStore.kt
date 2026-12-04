@@ -195,6 +195,16 @@ class WatchStore(context: Context) {
         get() = prefs.getInt(SUBTITLE_POSITION, 0).coerceIn(0, 1)
         set(value) = prefs.edit { putInt(SUBTITLE_POSITION, value.coerceIn(0, 1)) }
 
+    /** A black outline around each letter (off unless turned on): readable over any picture, also for weak sight. */
+    var subtitleOutline: Boolean
+        get() = prefs.getBoolean(SUBTITLE_OUTLINE, false)
+        set(value) = prefs.edit { putBoolean(SUBTITLE_OUTLINE, value) }
+
+    /** Bold letters (off unless turned on). */
+    var subtitleBold: Boolean
+        get() = prefs.getBoolean(SUBTITLE_BOLD, false)
+        set(value) = prefs.edit { putBoolean(SUBTITLE_BOLD, value) }
+
     var pictureMode: Int
         get() = prefs.getInt(PICTURE, 0).coerceIn(0, 2)
         set(value) = prefs.edit { putInt(PICTURE, value.coerceIn(0, 2)) }
@@ -251,6 +261,8 @@ class WatchStore(context: Context) {
         const val SUBTITLE_COLOR = "subtitle_color"
         const val SUBTITLE_BACKGROUND = "subtitle_background"
         const val SUBTITLE_POSITION = "subtitle_position"
+        const val SUBTITLE_OUTLINE = "subtitle_outline"
+        const val SUBTITLE_BOLD = "subtitle_bold"
         const val PICTURE = "picture"
         const val NIGHT_SOUND = "night_sound"
         const val AUDIO_LANGUAGE = "audio_language"

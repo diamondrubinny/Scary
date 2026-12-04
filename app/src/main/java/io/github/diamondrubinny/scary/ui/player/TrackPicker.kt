@@ -62,7 +62,13 @@ fun onlineLanguageTag(code: String) = "onlineLanguage:$code"
 fun trackTag(id: String) = "track:$id"
 
 /** How subtitles look in every film: their colour, a dark box behind them, and how high they sit. */
-data class SubtitleLook(val color: Int = WHITE, val background: Boolean = true, val position: Int = BOTTOM) {
+data class SubtitleLook(
+    val color: Int = WHITE,
+    val background: Boolean = true,
+    val position: Int = BOTTOM,
+    val outline: Boolean = false,
+    val bold: Boolean = false,
+) {
     companion object {
         const val WHITE = 0
         const val YELLOW = 1
@@ -74,6 +80,8 @@ data class SubtitleLook(val color: Int = WHITE, val background: Boolean = true, 
 const val LOOK_COLOR_TAG = "subtitleLookColor"
 const val LOOK_BACKGROUND_TAG = "subtitleLookBackground"
 const val LOOK_POSITION_TAG = "subtitleLookPosition"
+const val LOOK_OUTLINE_TAG = "subtitleLookOutline"
+const val LOOK_BOLD_TAG = "subtitleLookBold"
 
 /** Where the search for subtitles online stands. */
 enum class OnlinePhase { IDLE, SEARCHING, READY, UNREACHABLE, NONE }
@@ -187,6 +195,16 @@ fun TrackPicker(state: TrackPickerState, actions: TrackPickerActions, focusReque
             stringResource(R.string.tracks_look_position, stringResource(if (state.look.position == SubtitleLook.HIGHER) R.string.tracks_look_higher else R.string.tracks_look_bottom)),
             onClick = { actions.onLook(state.look.copy(position = if (state.look.position == SubtitleLook.HIGHER) SubtitleLook.BOTTOM else SubtitleLook.HIGHER)) },
             modifier = Modifier.testTag(LOOK_POSITION_TAG),
+        )
+        ScaryButton(
+            stringResource(if (state.look.outline) R.string.tracks_look_outline_on else R.string.tracks_look_outline_off),
+            onClick = { actions.onLook(state.look.copy(outline = !state.look.outline)) },
+            modifier = Modifier.testTag(LOOK_OUTLINE_TAG),
+        )
+        ScaryButton(
+            stringResource(if (state.look.bold) R.string.tracks_look_bold_on else R.string.tracks_look_bold_off),
+            onClick = { actions.onLook(state.look.copy(bold = !state.look.bold)) },
+            modifier = Modifier.testTag(LOOK_BOLD_TAG),
         )
         Heading(stringResource(R.string.tracks_every_film))
         LanguagePrefButtons(state.prefs, actions.onPrefs)

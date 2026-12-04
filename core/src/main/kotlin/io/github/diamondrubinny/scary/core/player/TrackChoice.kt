@@ -61,6 +61,21 @@ object TrackChoice {
             ?: forcedFor(text, audioLanguage)
     }
 
+    /**
+     * "What did they say?": the subtitles to show for a moment while they are off. The viewer's subtitle language,
+     * else the film's sound language, else the app's language ([uiLanguage]), else the first full track; never a
+     * forced track (it holds only the foreign lines) or one this TV cannot show. Null when there is none.
+     */
+    fun forReplay(tracks: List<TrackInfo>, prefs: LanguagePrefs, audioLanguage: String?, uiLanguage: String?): TrackInfo? {
+        val text = tracks.filter { it.kind == TrackKind.TEXT && it.supported && !it.isForced }
+        if (text.isEmpty()) return null
+        val order = compareBy<TrackInfo>({ it.isSdh }, { it.external || it.online }, { !it.isDefault })
+        for (language in listOfNotNull(prefs.subtitles, audioLanguage, uiLanguage)) {
+            text.filter { it.language == language }.sortedWith(order).firstOrNull()?.let { return it }
+        }
+        return text.sortedWith(order).first()
+    }
+
     private fun forcedFor(text: List<TrackInfo>, audioLanguage: String?): TrackInfo? =
         text.firstOrNull { it.isForced && it.language != null && it.language == audioLanguage }
             ?: text.firstOrNull { it.isForced && it.language == null && it.isDefault }
