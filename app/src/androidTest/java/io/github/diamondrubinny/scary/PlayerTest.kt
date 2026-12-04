@@ -499,7 +499,7 @@ class PlayerTest {
             rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TRACKS_TAG)).fetchSemanticsNodes().isEmpty() }
 
             waitFor(hasTestTag(PLAYER_SUBTITLE_EARLIER_TAG))
-            rule.onNode(hasTestTag(PLAYER_SUBTITLE_EARLIER_TAG)).performScrollTo().performClick()
+            rule.onNode(hasTestTag(PLAYER_SUBTITLE_EARLIER_TAG)).performClick()
             rule.onNode(hasTestTag(PLAYER_SUBTITLE_EARLIER_TAG)).performClick()
             waitFor(hasText(rule.activity.getString(R.string.player_subtitle_delay, "\u22121.0")))
             // Once the presses stop, the file is loaded again a second earlier: its first line can only start at 0.
@@ -539,7 +539,8 @@ class PlayerTest {
             waitFor(hasText(text(R.string.player_play)))
             assertTrue(rule.onAllNodes(hasText("Hello from the English track")).fetchSemanticsNodes().isEmpty())
 
-            rule.onNode(hasTestTag(PLAYER_REPLAY_TAG)).performScrollTo().performClick()
+            waitFor(hasTestTag(PLAYER_REPLAY_TAG))
+            rule.onNode(hasTestTag(PLAYER_REPLAY_TAG)).performClick()
             waitFor(hasText("Hello from the English track"), LONG_TIMEOUT_MS)
             // Back where the viewer pressed, they go off again by themselves.
             rule.waitUntil(LONG_TIMEOUT_MS) { rule.onAllNodes(hasText("Hello from the English track")).fetchSemanticsNodes().isEmpty() }
