@@ -671,7 +671,7 @@
     <string name="rd_files_title">Seus vídeos</string>
     <string name="rd_files_loading">Carregando seus vídeos…</string>
     <string name="rd_files_empty">Ainda não há vídeos na sua conta.</string>
-    <string name="rd_unreachable">Não foi possível acessar o Real-Debrid. Tente mais tarde.</string>
+    <string name="rd_unreachable">Não foi possível acessar sua conta (Real-Debrid ou TorBox). Tente mais tarde.</string>
     <string name="rd_expired">O código expirou. Conecte de novo.</string>
     <string name="rd_storage">A TV não conseguiu guardar a conexão com segurança.</string>
     <string name="rd_session_ended">O Real-Debrid encerrou a conexão. Conecte de novo.</string>
@@ -680,7 +680,7 @@
     <string name="rd_play_file">Reproduzir %1$s</string>
     <string name="settings_realdebrid">Real-Debrid (seus arquivos)</string>
     <string name="value_rd_none">Não conectado</string>
-    <string name="action_play_rd">Reproduzir do Real-Debrid</string>
+    <string name="action_play_rd">Reproduzir da minha conta</string>
     <string name="rd_choose_title">Qual dos seus arquivos?</string>
     <string name="rd_film_title">De que filme é este arquivo?</string>
     <string name="rd_film_none">Não é um filme da biblioteca</string>
@@ -749,8 +749,8 @@
     <string name="continue_from">Continuar de %1$s</string>
     <string name="resume_title">De onde você quer começar?</string>
     <string name="resume_from_start">Do início</string>
-    <string name="rd_continue_signed_out">Conecte o Real-Debrid de novo nas configurações para continuar assistindo.</string>
-    <string name="rd_file_gone">Esse arquivo não está mais na sua conta Real-Debrid e foi removido de Continuar assistindo.</string>
+    <string name="rd_continue_signed_out">Conecte sua conta de novo nas configurações para continuar assistindo.</string>
+    <string name="rd_file_gone">Esse arquivo não está mais na sua conta e foi removido de Continuar assistindo.</string>
     <string name="continue_removed">Removido de Continuar assistindo</string>
     <string name="continue_menu_watched">Já vi: marcar como visto e tirar desta fileira</string>
     <string name="continue_menu_remove">Só tirar desta fileira</string>
@@ -830,4 +830,5 @@
     <string name="diag_drawing">Desenho: %1$s por quadro. Esta TV é lenta para o fundo em movimento, então ele fica parado até o SCARY reiniciar.</string>
     <string name="diag_none">Nenhum travamento ou congelamento registrado.</string>
     <string name="diag_clear">Limpar diagnóstico</string>
+    <string name="debrid_title">Meus arquivos</string>
 </resources>

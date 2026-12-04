@@ -29,4 +29,17 @@
     <string name="together_joined_play">Noite dos irmãos com %1$s: dê play no filme pela sua conta, e ele começa junto</string>
     <string name="together_button">Noite dos irmãos</string>
     <string name="together_default_name">Um amigo</string>
+    <string name="together_choose">Escolher juntos</string>
+    <string name="together_choose_title">Escolher um filme juntos</string>
+    <string name="together_choose_how">Pressione OK nos filmes que quer; de novo para desmarcar. Você não vê o que o outro marcou, só os filmes que os dois querem.</string>
+    <string name="together_choose_waiting_list">Esperando a lista de filmes de %1$s…</string>
+    <string name="together_choose_matches">Os dois querem</string>
+    <string name="together_choose_none">Ainda não há um filme que os dois querem.</string>
+    <string name="together_choose_more">Mais 30 filmes</string>
+    <string name="together_choose_want">✓ Quero</string>
+    <string name="together_choose_marked">você quer</string>
+    <string name="together_choose_watch">Assistir: %1$s</string>
+    <string name="together_choose_host_picks">%1$s escolhe qual vocês assistem.</string>
+    <string name="together_problem_old_relay">O servidor da Noite dos irmãos precisa de uma atualização para isso. Quem o administra: execute o instalador de novo.</string>
+    <string name="together_web_hint">Amigo sem SCARY (iPhone, Apple TV)? Leia o código QR com o celular, ou abra %1$s e digite o código.</string>
 </resources>

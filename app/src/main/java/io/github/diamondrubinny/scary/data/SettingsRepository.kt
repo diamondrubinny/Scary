@@ -115,6 +115,8 @@ data class LauncherPrefs(
     val bucketIds: List<String> = emptyList(),
     /** The bucket-list film handed to Stremio, until SCARY is back on screen; null otherwise. */
     val bucketPlaying: String? = null,
+    /** With both accounts connected, the one the viewer added to last ("REAL_DEBRID" or "TORBOX"): offered first. */
+    val lastDebrid: String? = null,
     /** "Who is watching?": the TV's profiles (always the first one), and the one on screen (core Profiles). */
     val profiles: List<Profiles.Profile> = listOf(Profiles.Profile(Profiles.FIRST)),
     val activeProfileId: String = Profiles.FIRST,
@@ -169,6 +171,7 @@ class SettingsRepository(private val context: Context) {
                 aiShareTaste = p[AI_SHARE_TASTE] ?: false,
                 aiCustomUrl = p[AI_CUSTOM_URL].orEmpty(),
                 aiHomeRow = p[AI_HOME_ROW] ?: true,
+                lastDebrid = p[LAST_DEBRID],
                 rentBuyCountry = Region.normalize(p[RENT_BUY_COUNTRY]),
                 trailerAutoplay = p[TRAILER_AUTOPLAY] ?: true,
                 trailerSound = p[TRAILER_SOUND] ?: false,
@@ -267,6 +270,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAiCustomUrl(url: String) = edit { it[AI_CUSTOM_URL] = url }
 
     suspend fun setAiHomeRow(enabled: Boolean) = edit { it[AI_HOME_ROW] = enabled }
+
+    suspend fun setLastDebrid(service: String) = edit { it[LAST_DEBRID] = service }
 
     suspend fun setUpdateLastCheck(millis: Long) = edit { it[UPDATE_LAST_CHECK] = millis }
 
@@ -631,6 +636,7 @@ class SettingsRepository(private val context: Context) {
         private val AI_SHARE_TASTE = booleanPreferencesKey("ai_share_taste")
         private val AI_CUSTOM_URL = stringPreferencesKey("ai_custom_url")
         private val AI_HOME_ROW = booleanPreferencesKey("ai_home_row")
+        private val LAST_DEBRID = stringPreferencesKey("last_debrid")
 
         /** "openai=gpt-x" lines: the model saved for each service. */
         fun decodeModels(raw: String?): Map<String, String> = raw.orEmpty().lines()

@@ -116,6 +116,8 @@ class RdSourcesActions(
     val onRemoveSource: (Int) -> Unit = {},
     /** Turns "search through Tor" on or off. */
     val onSetTor: (Boolean) -> Unit = {},
+    /** After one account refused the release: the viewer sends it to the other one instead. */
+    val onPullAgainTo: (Service) -> Unit = {},
 )
 
 /**
@@ -137,6 +139,8 @@ fun RdSourcesScreen(
     initialQuery: String = "",
     /** The connected accounts. With both, the viewer says where a release goes. */
     services: List<Service> = listOf(Service.REAL_DEBRID),
+    /** The account added to last: its button comes first and has the focus. */
+    preferred: Service? = null,
 ) {
     var query by rememberSaveable(initialQuery) { mutableStateOf(initialQuery) }
     var filter by rememberSaveable { mutableStateOf(Releases.Filter.ALL) }
@@ -148,6 +152,7 @@ fun RdSourcesScreen(
         ReleaseDialog(
             release,
             choose = services.size > 1,
+            preferred = preferred,
             onPull = { service -> if (service == null) actions.onPull(release) else actions.onPullTo(release, service) },
             onDone = { chosen = null },
         )
@@ -242,6 +247,7 @@ fun RdSourcesScreen(
             style = ScaryType.BodyStrong.copy(color = ScaryColors.Candle),
             modifier = Modifier.testTag(RD_SOURCES_STATUS_TAG).semantics { liveRegion = LiveRegionMode.Polite },
         )
+        OtherAccountButton(pull, services, actions.onPullAgainTo)
         if (shown.isNotEmpty()) {
             BasicText(stringResource(R.string.rd_scraper_results_title), style = ScaryType.RowTitle, modifier = Modifier.semantics { heading() })
             LazyColumn(
@@ -321,7 +327,7 @@ private fun ReleaseRow(release: Releases.Candidate, onClick: () -> Unit) {
 
 /** One release, before anything is added: the viewer says yes, or goes back. */
 @Composable
-private fun ReleaseDialog(release: Releases.Candidate, choose: Boolean, onPull: (Service?) -> Unit, onDone: () -> Unit) {
+private fun ReleaseDialog(release: Releases.Candidate, choose: Boolean, preferred: Service?, onPull: (Service?) -> Unit, onDone: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -346,20 +352,17 @@ private fun ReleaseDialog(release: Releases.Candidate, choose: Boolean, onPull: 
             BasicText(detail(release), style = ScaryType.Caption.copy(color = ScaryColors.Candle, textDirection = TextDirection.Content))
             BasicText(stringResource(if (choose) R.string.debrid_pull_confirm else R.string.rd_sources_pull_confirm), style = ScaryType.Body)
             if (choose) {
-                // Both accounts are connected: the viewer says where this release goes, each time.
-                ScaryButton(
-                    stringResource(R.string.debrid_add_to_rd),
-                    onClick = { onPull(Service.REAL_DEBRID); onDone() },
-                    primary = true,
-                    focusRequester = first,
-                    modifier = Modifier.testTag(RD_SOURCES_PULL_TAG),
-                )
-                ScaryButton(
-                    stringResource(R.string.debrid_add_to_torbox),
-                    onClick = { onPull(Service.TORBOX); onDone() },
-                    primary = true,
-                    modifier = Modifier.testTag(RD_SOURCES_PULL_TORBOX_TAG),
-                )
+                // Both accounts are connected: the viewer says where this release goes, each time. The one added to
+                // last comes first, with the focus, so a quick OK goes where it went before.
+                orderedServices(preferred).forEachIndexed { index, service ->
+                    ScaryButton(
+                        stringResource(if (service == Service.REAL_DEBRID) R.string.debrid_add_to_rd else R.string.debrid_add_to_torbox),
+                        onClick = { onPull(service); onDone() },
+                        primary = true,
+                        focusRequester = first.takeIf { index == 0 },
+                        modifier = Modifier.testTag(if (service == Service.REAL_DEBRID) RD_SOURCES_PULL_TAG else RD_SOURCES_PULL_TORBOX_TAG),
+                    )
+                }
             } else {
                 ScaryButton(
                     stringResource(R.string.rd_sources_pull_yes),

@@ -29,4 +29,17 @@
     <string name="together_joined_play">ערב אחים עם %1$s: נגנו את הסרט מהחשבון שלכם, והוא יתחיל יחד</string>
     <string name="together_button">ערב אחים</string>
     <string name="together_default_name">חבר</string>
+    <string name="together_choose">בוחרים ביחד</string>
+    <string name="together_choose_title">בוחרים סרט ביחד</string>
+    <string name="together_choose_how">לחצו OK על הסרטים שאתם רוצים, ושוב כדי לבטל. לא רואים מה השני סימן, רק את הסרטים ששניכם רוצים.</string>
+    <string name="together_choose_waiting_list">מחכים לרשימת הסרטים של %1$s…</string>
+    <string name="together_choose_matches">שניכם רוצים</string>
+    <string name="together_choose_none">עדיין אין סרט ששניכם רוצים.</string>
+    <string name="together_choose_more">עוד 30 סרטים</string>
+    <string name="together_choose_want">✓ רוצה</string>
+    <string name="together_choose_marked">סימנת שאתה רוצה</string>
+    <string name="together_choose_watch">לצפות: %1$s</string>
+    <string name="together_choose_host_picks">%1$s בוחר באיזה מהם צופים.</string>
+    <string name="together_problem_old_relay">שרת ערב אחים צריך עדכון בשביל זה. מי שמפעיל אותו: להריץ שוב את סקריפט ההתקנה.</string>
+    <string name="together_web_hint">לחבר אין SCARY (אייפון, Apple TV)? סורקים את קוד ה־QR בטלפון, או נכנסים ל־%1$s ומקלידים את הקוד.</string>
 </resources>

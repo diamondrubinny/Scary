@@ -1,0 +1,65 @@
+/* Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary (Apache-2.0, see NOTICE). */
+:root {
+  --void: #000000;
+  --crypt: #0f0f0f;
+  --bone: #e9e1cf;
+  --ash: #a39e92;
+  --line: #3a3732;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0 auto;
+  max-width: 960px;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  background: var(--void);
+  color: var(--bone);
+  font: 1.0625rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Hebrew", "Noto Sans Arabic", sans-serif;
+}
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+h1 { font-size: 1.75rem; margin: 0.4em 0; letter-spacing: 0.02em; }
+h2 { font-size: 1.35rem; margin: 1em 0 0.4em; }
+h3 { font-size: 1.1rem; margin: 1em 0 0.3em; }
+a { color: var(--bone); }
+.hint, footer { color: var(--ash); font-size: 0.95rem; }
+.status { min-height: 1.5em; font-weight: 700; }
+.status.error { border: 2px solid var(--bone); padding: 8px 12px; border-radius: 4px; }
+label { display: block; font-weight: 600; margin-top: 12px; }
+input[type="text"], input:not([type]), input[type="password"] {
+  display: block; width: 100%; margin-top: 4px; padding: 12px 14px;
+  background: var(--crypt); color: var(--bone); border: 2px solid var(--line); border-radius: 4px; font: inherit;
+}
+#code { letter-spacing: 0.25em; text-transform: uppercase; font-size: 1.4rem; }
+fieldset { border: 1px solid var(--line); border-radius: 4px; margin: 12px 0 0; padding: 8px 12px; }
+.choice { display: flex; align-items: center; gap: 10px; font-weight: 500; margin: 6px 0; }
+.choice input { width: 22px; height: 22px; }
+button {
+  font: inherit; font-weight: 700; min-height: 48px; padding: 10px 18px; margin-top: 16px;
+  border-radius: 4px; border: 2px solid var(--bone); background: transparent; color: var(--bone); cursor: pointer;
+}
+button.primary { background: var(--bone); color: var(--void); }
+button.quiet { border-color: var(--line); font-weight: 500; }
+button:disabled { opacity: 0.55; cursor: wait; }
+:focus-visible { outline: 3px solid var(--bone); outline-offset: 3px; }
+input:focus-visible { border-color: var(--bone); outline-offset: 0; }
+.skip { position: absolute; inset-inline-start: -9999px; }
+.skip:focus { inset-inline-start: 16px; top: 8px; background: var(--bone); color: var(--void); padding: 8px 12px; z-index: 2; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.grid { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
+.grid button {
+  width: 100%; margin: 0; padding: 0; min-height: 0; display: flex; flex-direction: column; text-align: start;
+  border: 2px solid var(--line); background: var(--crypt); overflow: hidden;
+}
+.grid button[aria-pressed="true"] { border: 4px solid var(--bone); }
+.grid img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; display: block; background: #1a1714; }
+.grid .meta { padding: 8px; font-weight: 500; }
+.grid .mark { display: block; font-weight: 800; margin-top: 4px; }
+.list { list-style: none; padding: 0; margin: 8px 0; }
+.list li + li { margin-top: 8px; }
+.list button { width: 100%; text-align: start; margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+video { width: 100%; max-height: 70vh; background: #000; border-radius: 4px; margin-top: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+footer { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 12px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

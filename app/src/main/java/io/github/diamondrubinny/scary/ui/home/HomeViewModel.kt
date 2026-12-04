@@ -326,6 +326,7 @@ class HomeViewModel(
             aiCustomUrl = prefs.aiCustomUrl,
             aiShareTaste = prefs.aiShareTaste,
             aiHomeRow = prefs.aiHomeRow,
+            lastDebrid = io.github.diamondrubinny.scary.data.DebridAccounts.Service.entries.firstOrNull { it.name == prefs.lastDebrid },
         )
     }.flowOn(Dispatchers.Default)
 
@@ -1576,6 +1577,19 @@ class HomeViewModel(
     }
 
     /** The viewer's magnet link: added to their account, and played in SCARY's player as soon as it is ready. */
+    /** The last magnet link sent, for "Add to the other account instead" after a refusal. */
+    private var lastPull: String? = null
+
+    /**
+     * After one account refused a release, the viewer chose to add it to [service] instead. Never done without that
+     * choice: one account's refusal is not a reason to use the other.
+     */
+    fun pullAgainTo(service: io.github.diamondrubinny.scary.data.DebridAccounts.Service) {
+        val text = lastPull ?: return
+        _rdTorrents.update { it.copy(pull = RdPullState.Idle) }
+        pullMagnet(text, service)
+    }
+
     fun pullMagnet(text: String, service: io.github.diamondrubinny.scary.data.DebridAccounts.Service? = null) {
         val repository = debrid ?: return
         if (_rdTorrents.value.pull == RdPullState.Working) return
@@ -1585,6 +1599,9 @@ class HomeViewModel(
             return
         }
         _rdTorrents.update { it.copy(pull = RdPullState.Working) }
+        lastPull = text
+        // The account chosen is offered first next time (a quick OK then goes where it went before).
+        if (service != null) viewModelScope.launch { settings.setLastDebrid(service.name) }
         pullWatch?.cancel()
         pullWatch = viewModelScope.launch {
             // The account it goes to, as DebridAccounts.pull picks it, so a refusal names the right one.
@@ -1618,6 +1635,15 @@ class HomeViewModel(
         Episodes.whereToStart(files.map { Episodes.Item(it.key, it.name) }, ::finished)?.let { start -> files.firstOrNull { it.key == start.key } }
             ?: RealDebrid.mainFile(files)
 
+    /** "… could not prepare this file", naming the account it is in (TorBox's with what TorBox answered). */
+    private fun showPlayFailed(service: io.github.diamondrubinny.scary.data.DebridAccounts.Service, problem: String? = null) {
+        when {
+            service == io.github.diamondrubinny.scary.data.DebridAccounts.Service.REAL_DEBRID -> show(R.string.rd_play_failed)
+            problem != null -> show(R.string.tb_play_failed_because, problem)
+            else -> show(R.string.tb_play_failed)
+        }
+    }
+
     private fun serviceOfTorrent(id: String): io.github.diamondrubinny.scary.data.DebridAccounts.Service =
         if (io.github.diamondrubinny.scary.core.torbox.TorBox.parseStatusId(id) != null) io.github.diamondrubinny.scary.data.DebridAccounts.Service.TORBOX
         else io.github.diamondrubinny.scary.data.DebridAccounts.Service.REAL_DEBRID
@@ -1648,7 +1674,7 @@ class HomeViewModel(
                     _rdTorrents.update { it.copy(pull = RdPullState.Idle) }
                     refreshRdTorrents()
                     val file = repository.torrentVideos(torrentId)?.let(::firstToPlay)
-                    if (file == null) show(R.string.rd_play_failed) else playRealDebrid(file, movieId = (screen as? Screen.RdSources)?.movieId)
+                    if (file == null) showPlayFailed(serviceOfTorrent(torrentId)) else playRealDebrid(file, movieId = (screen as? Screen.RdSources)?.movieId)
                     return
                 }
                 RealDebrid.TorrentState.FAILED -> {
@@ -1781,7 +1807,7 @@ class HomeViewModel(
         val repository = debrid ?: return
         viewModelScope.launch {
             val file = repository.torrentVideos(id)?.let(RealDebrid::mainFile)
-            if (file == null) show(R.string.rd_play_failed) else playRealDebrid(file, movieId = null)
+            if (file == null) showPlayFailed(serviceOfTorrent(id)) else playRealDebrid(file, movieId = null)
         }
     }
 
@@ -1842,7 +1868,7 @@ class HomeViewModel(
         viewModelScope.launch {
             val playable = repository.playable(file)
             if (playable == null) {
-                show(R.string.rd_play_failed)
+                showPlayFailed(repository.serviceOf(file), repository.torBoxLinkProblem())
                 return@launch
             }
             movieId?.let { settings.pushRecent(it) }
@@ -1948,6 +1974,24 @@ class HomeViewModel(
             io.github.diamondrubinny.scary.core.together.Together.Film(it, io.github.diamondrubinny.scary.core.together.Together.cleanText(movie.title, io.github.diamondrubinny.scary.core.together.Together.MAX_TITLE))
         }
     }
+
+    /**
+     * "Choose together" (docs/BROTHER_NIGHT_PLAN.md, section 11): the list the host's TV offers, from the films shown
+     * here (films only, none seen, none the parental lock covers, none offered earlier this evening: [skip]).
+     */
+    fun togetherCandidates(seed: Long, skip: Set<String>): List<String> {
+        val catalog = visibleCatalog() ?: return emptyList()
+        val prefs = latestPrefs
+        val watched = uiState.value.watchedIds
+        val open = catalog.movies.filter { prefs == null || !ParentalGate.isLocked(prefs.parentalEnabled, isSessionUnlocked(), prefs.lockFromFear, it) }
+        return io.github.diamondrubinny.scary.core.together.TogetherPick.candidates(open, skip + watched, seed)
+    }
+
+    /** A film of a "Choose together" list, by its IMDb id, as this TV shows it; null when its library lacks it. */
+    fun togetherMovie(imdbId: String): Movie? = visibleCatalog()?.movies?.firstOrNull { it.imdbId == imdbId && !it.isSeries }
+
+    /** The host chose a film together with the friend: its page opens here, to play it from this viewer's account. */
+    fun openChosenFilm(movie: Movie) = openDetails(movie.id)
 
     /**
      * A friend's room was joined: their film's page opens here, with what to do next. Its sources are this viewer's

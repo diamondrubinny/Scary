@@ -243,7 +243,7 @@ private fun TopBarButtons(
     }
     // The viewer's own files, one press away instead of a row far down Settings (asked for by the owner, 0.6.2).
     if (onOpenRealDebrid != null) {
-        NavWord(stringResource(R.string.rd_title), stringResource(R.string.rd_title), onOpenRealDebrid, Modifier.testTag(REAL_DEBRID_NAV_TAG))
+        NavWord(stringResource(R.string.debrid_title), stringResource(R.string.debrid_title), onOpenRealDebrid, Modifier.testTag(REAL_DEBRID_NAV_TAG))
     }
     // The effects switch is in Settings: one word fewer here, and the bar fits in every language.
     NavWord(stringResource(R.string.nav_settings), stringResource(R.string.settings_title), onOpenSettings)

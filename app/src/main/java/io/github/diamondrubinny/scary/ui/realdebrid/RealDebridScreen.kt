@@ -166,7 +166,7 @@ fun RealDebridScreen(
       item(key = "top") {
       Column(Modifier.testTag(REAL_DEBRID_TAG), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         BasicText(
-            stringResource(R.string.rd_title),
+            stringResource(R.string.debrid_title),
             style = ScaryType.Display.copy(fontSize = ScaryType.Display.fontSize * 0.7f),
             modifier = Modifier.semantics { heading() },
         )

@@ -693,7 +693,7 @@
     <string name="rd_files_title">مقاطع الفيديو الخاصة بك</string>
     <string name="rd_files_loading">جارٍ تحميل مقاطع الفيديو…</string>
     <string name="rd_files_empty">لا توجد مقاطع فيديو في حسابك بعد.</string>
-    <string name="rd_unreachable">تعذّر الوصول إلى Real-Debrid. حاول لاحقًا.</string>
+    <string name="rd_unreachable">تعذّر الوصول إلى حسابك (Real-Debrid أو TorBox). حاول لاحقًا.</string>
     <string name="rd_expired">انتهت صلاحية الرمز. اتصل مجددًا.</string>
     <string name="rd_storage">لم يتمكن التلفاز من حفظ الاتصال بأمان.</string>
     <string name="rd_session_ended">أنهى Real-Debrid الاتصال. اتصل مجددًا.</string>
@@ -702,7 +702,7 @@
     <string name="rd_play_file">تشغيل %1$s</string>
     <string name="settings_realdebrid">Real-Debrid (ملفاتك)</string>
     <string name="value_rd_none">غير متصل</string>
-    <string name="action_play_rd">تشغيل من Real-Debrid</string>
+    <string name="action_play_rd">تشغيل من حسابي</string>
     <string name="rd_choose_title">أيّ ملفاتك؟</string>
     <string name="rd_film_title">لأيّ فيلم يعود هذا الملف؟</string>
     <string name="rd_film_none">ليس فيلمًا من المكتبة</string>
@@ -771,8 +771,8 @@
     <string name="continue_from">المتابعة من %1$s</string>
     <string name="resume_title">من أين تريد البدء؟</string>
     <string name="resume_from_start">من البداية</string>
-    <string name="rd_continue_signed_out">لمتابعة المشاهدة، اربط Real-Debrid مجددًا من الإعدادات.</string>
-    <string name="rd_file_gone">لم يعد هذا الملف في حسابك على Real-Debrid، لذا أُزيل من متابعة المشاهدة.</string>
+    <string name="rd_continue_signed_out">لمتابعة المشاهدة، اربط حسابك مجددًا من الإعدادات.</string>
+    <string name="rd_file_gone">لم يعد هذا الملف في حسابك، لذا أُزيل من متابعة المشاهدة.</string>
     <string name="continue_removed">أُزيل من متابعة المشاهدة</string>
     <string name="continue_menu_watched">شاهدته: وضع علامة «شوهد» وإزالته من هذا الصف</string>
     <string name="continue_menu_remove">إزالته من هذا الصف فقط</string>
@@ -855,4 +855,5 @@
     <string name="diag_drawing">الرسم: %1$s لكل إطار. هذا التلفاز بطيء على الخلفية المتحركة، لذا تُثبَّت حتى تشغيل SCARY التالي.</string>
     <string name="diag_none">لم تُسجَّل أعطال أو حالات تجمّد.</string>
     <string name="diag_clear">مسح التشخيص</string>
+    <string name="debrid_title">ملفاتي</string>
 </resources>

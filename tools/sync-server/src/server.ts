@@ -9,9 +9,11 @@
  * only, behind a web server that gives it HTTPS (README.md).
  */
 
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
 import { MAX_MESSAGE_BYTES, newCode, parse, type ErrorCode, type Film, type Incoming, type Outgoing } from "./protocol.js";
+import { build, forward, tokenOf, UPSTREAMS, type Upstreams } from "./proxy.js";
+import { loadAssets, serve } from "./web.js";
 
 export interface Options {
   /** TVs in one room: the host and their friends. */
@@ -28,6 +30,10 @@ export interface Options {
   pingEveryMs: number;
   /** Whether to read the viewer's address from X-Real-IP (only behind the web server, which sets it). */
   trustProxy: boolean;
+  /** Requests one address may make to its own Real-Debrid or TorBox account through here, per minute. */
+  accountCallsPerMinute: number;
+  /** Where the account requests go (the services; a stand-in in tests). */
+  upstreams: Upstreams;
   now: () => number;
 }
 
@@ -40,6 +46,8 @@ export const DEFAULTS: Options = {
   messagesPerSecond: 20,
   pingEveryMs: 30_000,
   trustProxy: true,
+  accountCallsPerMinute: 60,
+  upstreams: UPSTREAMS,
   now: () => Date.now(),
 };
 
@@ -53,7 +61,8 @@ interface Member {
 
 interface Room {
   code: string;
-  film: Film;
+  /** Null while the film is being chosen together; set by "choose". */
+  film: Film | null;
   members: Set<Member>;
   closesAt: number;
 }
@@ -94,15 +103,62 @@ export function createRelay(options: Partial<Options> = {}): Relay {
   const members = new Map<WebSocket, Member>();
   const creates = new Limiter(o.createsPerMinute, o.now);
   const joins = new Limiter(o.joinsPerMinute, o.now);
+  const accountCalls = new Limiter(o.accountCallsPerMinute, o.now);
+  const assets = loadAssets();
 
   const http = createServer((request, response) => {
-    // Only a health check over plain HTTP; everything else is the WebSocket.
-    if (request.url === "/health") {
+    const path = (request.url ?? "").split("?")[0]!.replace(/\/$/, "") || "/";
+    if (path === "/health") {
       response.writeHead(200, { "Content-Type": "text/plain", "Cache-Control": "no-store" }).end("ok");
-    } else {
-      response.writeHead(404, { "Content-Type": "text/plain" }).end("not found");
+      return;
     }
+    const asset = request.method === "GET" ? assets.get(path) : undefined;
+    if (asset) return serve(response, asset, request.headers.host);
+    const api = /^\/api\/(rd|tb)\/([a-z]{1,16})$/.exec(path);
+    if (api && request.method === "POST") return void accountCall(request, response, api[1]!, api[2]!);
+    response.writeHead(404, { "Content-Type": "text/plain" }).end("not found");
   });
+
+  function answer(response: ServerResponse, status: number, body: string): void {
+    response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }).end(body);
+  }
+
+  /**
+   * One request of the browser page to the friend's own account (proxy.ts). Only from the page itself: it sends
+   * X-Scary, which a page of another site cannot send without asking first (and nothing here ever says yes).
+   */
+  async function accountCall(request: IncomingMessage, response: ServerResponse, service: string, action: string): Promise<void> {
+    const site = request.headers["sec-fetch-site"];
+    if (request.headers["x-scary"] !== "1" || (site !== undefined && site !== "same-origin")) return answer(response, 403, '{"error":"forbidden"}');
+    if (!accountCalls.allow(addressOf(request))) return answer(response, 429, '{"error":"too_many"}');
+    const token = tokenOf(request.headers.authorization);
+    if (!token) return answer(response, 401, '{"error":"no_token"}');
+    let raw = "";
+    let tooBig = false;
+    for await (const chunk of request) {
+      raw += chunk;
+      if (raw.length > 2048) {
+        tooBig = true;
+        break;
+      }
+    }
+    if (tooBig) return answer(response, 413, '{"error":"too_big"}');
+    let params: Record<string, unknown> = {};
+    if (raw.length > 0) {
+      try {
+        const value: unknown = JSON.parse(raw);
+        if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error();
+        params = value as Record<string, unknown>;
+      } catch {
+        return answer(response, 400, '{"error":"bad_request"}');
+      }
+    }
+    const call = build(service, action, params, token, o.upstreams);
+    if (!call) return answer(response, 400, '{"error":"bad_request"}');
+    const result = await forward(call, token);
+    if (!result) return answer(response, 502, '{"error":"unreachable"}');
+    answer(response, result.status, result.body);
+  }
   const wss = new WebSocketServer({ server: http, path: "/sync", maxPayload: MAX_MESSAGE_BYTES, perMessageDeflate: false });
 
   function addressOf(request: IncomingMessage): string {
@@ -143,7 +199,7 @@ export function createRelay(options: Partial<Options> = {}): Relay {
         if (rooms.size >= o.maxRooms || !creates.allow(address)) return fail(member, "too_many");
         let code = newCode();
         while (rooms.has(code)) code = newCode();
-        const room: Room = { code, film: message.film, members: new Set([member]), closesAt: o.now() + o.roomLifetimeMs };
+        const room: Room = { code, film: message.film ?? null, members: new Set([member]), closesAt: o.now() + o.roomLifetimeMs };
         rooms.set(code, room);
         member.name = message.name;
         member.room = room;
@@ -160,7 +216,7 @@ export function createRelay(options: Partial<Options> = {}): Relay {
         member.name = message.name;
         member.room = room;
         room.members.add(member);
-        send(member, { t: "joined", film: room.film, names });
+        send(member, room.film ? { t: "joined", film: room.film, names } : { t: "joined", names });
         for (const other of room.members) if (other !== member) send(other, { t: "peer_joined", name: member.name });
         return;
       }
@@ -169,6 +225,8 @@ export function createRelay(options: Partial<Options> = {}): Relay {
       default: {
         const room = member.room;
         if (!room) return fail(member, "not_in_room");
+        // The film chosen together is the room's from now on: whoever joins later gets it.
+        if (message.t === "choose") room.film = message.film;
         for (const other of room.members) if (other !== member) send(other, { t: "relay", from: member.name, m: message });
       }
     }
@@ -214,6 +272,7 @@ export function createRelay(options: Partial<Options> = {}): Relay {
     for (const room of [...rooms.values()]) if (now >= room.closesAt) closeRoom(room);
     creates.sweep();
     joins.sweep();
+    accountCalls.sweep();
   }, o.pingEveryMs);
   timer.unref();
 

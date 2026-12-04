@@ -73,6 +73,8 @@ data class HomeUiState(
     val aiCustomUrl: String = "",
     val aiShareTaste: Boolean = false,
     val aiHomeRow: Boolean = true,
+    /** With both accounts connected, the one added to last: its button comes first and has the focus. */
+    val lastDebrid: io.github.diamondrubinny.scary.data.DebridAccounts.Service? = null,
     /** "Who is watching?": the TV's profiles (always at least the first), and the one on screen. */
     val profiles: List<io.github.diamondrubinny.scary.core.profiles.Profiles.Profile> =
         listOf(io.github.diamondrubinny.scary.core.profiles.Profiles.Profile(io.github.diamondrubinny.scary.core.profiles.Profiles.FIRST)),

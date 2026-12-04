@@ -72,6 +72,8 @@ class TogetherLink(
     /** Makes a room for the film playing; null when it has no IMDb id (a file SCARY knows no film for). */
     val host: (() -> Unit)?,
     val leave: () -> Unit,
+    /** The page for a friend without SCARY, for a code; null where there is none. */
+    val webLink: (String?) -> String? = { null },
 )
 
 /** The code a friend types, large, in two halves, with what happens next. */
@@ -82,6 +84,8 @@ fun TogetherPanel(
     onClose: () -> Unit,
     focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
+    /** The page for a friend without SCARY, with the code; the QR code opens it on a phone. */
+    webLink: String? = null,
 ) {
     Column(
         modifier
@@ -110,8 +114,9 @@ fun TogetherPanel(
                     style = TextStyle(color = ScaryColors.Bone, fontSize = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp),
                     modifier = Modifier.testTag(TOGETHER_CODE_TAG).semantics { contentDescription = spoken },
                 )
-                QrImage(code = remember(code) { Donation.qr(code) }, size = 120.dp, description = stringResource(R.string.together_qr, spoken))
+                QrImage(code = remember(code, webLink) { Donation.qr(webLink ?: code) }, size = 120.dp, description = stringResource(R.string.together_qr, spoken))
             }
+            webLink?.let { WebHint(it) }
         }
         BasicText(status, style = ScaryType.BodyStrong, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         BasicText(stringResource(R.string.together_note), style = ScaryType.Caption)
@@ -122,6 +127,18 @@ fun TogetherPanel(
     }
 }
 
+/** "Friend without SCARY (an iPhone, an Apple TV)? Scan the code, or open … on a phone." */
+@Composable
+fun WebHint(link: String) {
+    BasicText(
+        stringResource(R.string.together_web_hint, link.substringAfter("https://").substringBefore('#')),
+        style = ScaryType.Caption,
+        modifier = Modifier.testTag(TOGETHER_WEB_TAG),
+    )
+}
+
+const val TOGETHER_WEB_TAG = "togetherWeb"
+
 fun problemText(problem: TogetherRepository.Problem): Int = when (problem) {
     TogetherRepository.Problem.UNREACHABLE -> R.string.together_problem_unreachable
     TogetherRepository.Problem.NO_ROOM -> R.string.together_problem_no_room
@@ -129,6 +146,7 @@ fun problemText(problem: TogetherRepository.Problem): Int = when (problem) {
     TogetherRepository.Problem.TOO_MANY -> R.string.together_problem_too_many
     TogetherRepository.Problem.BAD_CODE -> R.string.together_problem_bad_code
     TogetherRepository.Problem.BLOCKED -> R.string.together_problem_blocked
+    TogetherRepository.Problem.OLD_RELAY -> R.string.together_problem_old_relay
 }
 
 /**
@@ -248,7 +266,8 @@ fun TogetherSync(player: Player, link: TogetherLink, state: TogetherRepository.S
                     }
                     Together.Out.Ready -> latestSay(latestWords.ready.format(event.from))
                     Together.Out.Leave -> latestSay(latestWords.left.format(event.from))
-                    is Together.Out.Create, is Together.Out.Join -> Unit
+                    // Choosing together happens before the film plays (TogetherPickScreen), never in the player.
+                    is Together.Out.Create, is Together.Out.Join, is Together.Out.Candidates, is Together.Out.Likes, is Together.Out.Choose -> Unit
                 }
             }
             }
@@ -283,6 +302,8 @@ fun TogetherJoinDialog(
     state: TogetherRepository.State,
     onJoin: (String) -> Unit,
     onDismiss: () -> Unit,
+    /** "Choose together": a room made here without a film, to choose it with the friend; null where it is not offered. */
+    onChooseTogether: (() -> Unit)? = null,
 ) {
     var input by remember { mutableStateOf("") }
     val fieldFocus = remember { FocusRequester() }
@@ -350,6 +371,7 @@ fun TogetherJoinDialog(
                 ScaryButton(stringResource(R.string.together_join), onClick = { onJoin(input) }, primary = true)
                 ScaryButton(stringResource(R.string.pin_cancel), onClick = onDismiss)
             }
+            if (onChooseTogether != null) ChooseTogetherButton(onChooseTogether)
         }
     }
 }

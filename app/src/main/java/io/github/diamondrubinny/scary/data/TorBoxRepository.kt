@@ -279,16 +279,41 @@ class TorBoxRepository(
 
     /** A link to play [file]. TorBox offers no converted stream, so there is none to fall back to. */
     suspend fun playable(file: RealDebrid.RdFile): Playable? = withContext(Dispatchers.IO) {
-        link(file.link)?.let { url -> Playable(url = url, title = file.name) { null } }
+        // A torrent TorBox just finished can take a moment before its link is given: asked again a few times.
+        var url: String? = null
+        for (attempt in 0 until LINK_ATTEMPTS) {
+            if (attempt > 0) delay(LINK_RETRY_MS * attempt)
+            url = link(file.link)
+            if (url != null || token == null || lastLinkProblem == UNAUTHORIZED) break
+        }
+        url?.let { Playable(url = it, title = file.name) { null } }
     }
+
+    /**
+     * Why the last link could not be had, for the message under "TorBox could not prepare this file": TorBox's own
+     * error name (PLAN_RESTRICTED_FEATURE, DOWNLOAD_NOT_READY…), "HTTP <code>", or what SCARY refused in the answer.
+     * Never the address, never the token.
+     */
+    @Volatile var lastLinkProblem: String? = null
+        private set
 
     /** The address of the file [ref] names, asked for by SCARY itself: the request's own address holds the token. */
     private suspend fun link(ref: String): String? {
-        val (torrentId, fileId) = TorBox.parseFileRef(ref) ?: return null
-        val held = token ?: return null
-        val answer = send("GET", TorBox.linkUrl(held, torrentId, fileId)) ?: return null
-        if (answer.code == HttpURLConnection.HTTP_UNAUTHORIZED) sessionEnded()
-        return answer.body?.takeIf { answer.ok }?.let { TorBox.parseLink(it, held) }
+        val (torrentId, fileId) = TorBox.parseFileRef(ref) ?: return null.also { lastLinkProblem = "BAD_FILE" }
+        val held = token ?: return null.also { lastLinkProblem = UNAUTHORIZED }
+        val answer = send("GET", TorBox.linkUrl(held, torrentId, fileId)) ?: return null.also { lastLinkProblem = "UNREACHABLE" }
+        if (answer.code == HttpURLConnection.HTTP_UNAUTHORIZED) {
+            lastLinkProblem = UNAUTHORIZED
+            sessionEnded()
+            return null
+        }
+        if (!answer.ok) {
+            lastLinkProblem = TorBox.errorName(answer.body)?.takeIf { Regex("^[A-Z0-9_]{1,48}$").matches(it) } ?: "HTTP ${answer.code}"
+            return null
+        }
+        val url = answer.body?.let { TorBox.parseLink(it, held) }
+        lastLinkProblem = if (url != null) null else TorBox.linkProblem(answer.body.orEmpty(), held)
+        return url
     }
 
     /** A subtitle file of the viewer's torrent as UTF-8 text on the TV, as Real-Debrid's are kept. Never run, only read. */
@@ -390,6 +415,9 @@ class TorBoxRepository(
     }
 
     private companion object {
+        private const val LINK_ATTEMPTS = 3
+        private const val LINK_RETRY_MS = 2_000L
+        private const val UNAUTHORIZED = "UNAUTHORIZED"
         const val TAG = "TorBox"
         const val SECRET_NAME = "torbox_account"
         const val JSON = "application/json"

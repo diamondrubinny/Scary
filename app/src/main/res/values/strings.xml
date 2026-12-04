@@ -666,7 +666,7 @@
     <string name="rd_files_title">Your videos</string>
     <string name="rd_files_loading">Loading your videos…</string>
     <string name="rd_files_empty">No videos in your account yet.</string>
-    <string name="rd_unreachable">Real-Debrid could not be reached. Try again later.</string>
+    <string name="rd_unreachable">Your account (Real-Debrid or TorBox) could not be reached. Try again later.</string>
     <string name="rd_expired">The code expired. Connect again.</string>
     <string name="rd_storage">The TV could not store the connection safely.</string>
     <string name="rd_session_ended">Real-Debrid ended the connection. Connect again.</string>
@@ -675,7 +675,7 @@
     <string name="rd_play_file">Play %1$s</string>
     <string name="settings_realdebrid">Real-Debrid (your own files)</string>
     <string name="value_rd_none">Not connected</string>
-    <string name="action_play_rd">Play from Real-Debrid</string>
+    <string name="action_play_rd">Play from my account</string>
     <string name="rd_choose_title">Which of your files?</string>
     <string name="rd_film_title">Which film is this file?</string>
     <string name="rd_film_none">Not a film from the library</string>
@@ -744,8 +744,8 @@
     <string name="continue_from">Continue from %1$s</string>
     <string name="resume_title">Where would you like to start?</string>
     <string name="resume_from_start">From the start</string>
-    <string name="rd_continue_signed_out">Connect Real-Debrid again in Settings to continue watching.</string>
-    <string name="rd_file_gone">That file is no longer in your Real-Debrid account, so it was removed from Continue watching.</string>
+    <string name="rd_continue_signed_out">Connect your account again in Settings to continue watching.</string>
+    <string name="rd_file_gone">That file is no longer in your account, so it was removed from Continue watching.</string>
     <string name="continue_removed">Removed from Continue watching</string>
     <string name="continue_menu_watched">Watched it: mark as watched and remove from this row</string>
     <string name="continue_menu_remove">Only remove from this row</string>
@@ -824,4 +824,5 @@
     <string name="diag_drawing">Drawing: %1$s per frame. This TV is slow for the moving background, so it is held still until SCARY starts again.</string>
     <string name="diag_none">No crashes or freezes recorded.</string>
     <string name="diag_clear">Clear diagnostics</string>
+    <string name="debrid_title">My files</string>
 </resources>

@@ -5,7 +5,7 @@ Copyright 2026 diamondrubinny. See the LICENSE and NOTICE files.
 -->
 # SCARY sync relay (Brother night)
 
-Relays play, pause, jumps and positions between TVs watching the same film together (`docs/BROTHER_NIGHT_PLAN.md`).
+Relays play, pause, jumps and positions between TVs watching the same film together, and, for "Choose together", the list of films and which of them each side wants: IMDb ids only (`docs/BROTHER_NIGHT_PLAN.md`).
 It holds rooms in memory only: no database, nothing written to disk, nothing about a room logged. No film, link,
 account or file goes through it.
 
@@ -15,7 +15,18 @@ A relay has to stay connected to both TVs for the whole evening. GitHub Pages se
 Actions job is a build that ends; neither keeps a live connection open for viewers. So the code lives here, in the
 repository, and runs on a server of your own.
 
-## Install (Ubuntu, Node 18 or newer: `apt-get install -y nodejs npm` gives 18 on 24.04)
+## Install in one go
+
+`install.sh` does every step below on an Ubuntu or Debian server, as root, and checks each one: the DNS name, Node 18
+or newer, the code in its own user, the service, nginx, the certificate and the check from outside. Run it again to
+update; it keeps what is already set up.
+
+```bash
+sudo bash install.sh                 # for sync.scary.network
+sudo bash install.sh other.name      # or another name pointing at the server
+```
+
+## Install by hand (Ubuntu, Node 18 or newer: `apt-get install -y nodejs npm` gives 18 on 24.04)
 
 Run as root on the server. It needs a DNS name pointing at the server; the example uses `sync.scary.network`.
 
@@ -98,3 +109,18 @@ Then `nginx -t && systemctl reload nginx`, and `curl -s https://sync.scary.netwo
 ```bash
 npm ci && npm test
 ```
+
+
+## The page for a friend without SCARY (`/together`)
+
+A friend with an iPhone, an iPad, a Mac or an Apple TV (which has no browser) joins from a phone's browser at
+`https://<relay>/together`, or by scanning the QR code on the host's TV (the code travels after `#`, so no server sees
+it in an address). They connect their own Real-Debrid or TorBox account with its API key, choose the film together,
+play it from their own account, and press AirPlay to watch on the Apple TV; play, pause and jumps stay in step.
+
+- Real-Debrid and TorBox do not answer other sites' pages (CORS), so the page reaches the friend's account through the
+  relay: `POST /api/rd|tb/<action>` (`src/proxy.ts`). Only a short list of requests exists, every value is checked, and
+  the request to the service is built by the relay. The key is used for that request and never kept or logged.
+- The video never goes through the relay: the browser plays it from the service (Real-Debrid's HLS stream on Safari).
+- `web/index.html`, `web/style.css` and `web/src/app.ts` (built to `dist/web/app.js`), served with a strict CSP.
+- After updating, run `install.sh` again: it also points nginx at the page and the account requests.

@@ -39,11 +39,15 @@ describe("protocol", () => {
       '{"t":"create","name":"Dani","film":{"imdb":"0081505"}}',
       '{"t":"create","name":"Dani","film":{"imdb":"tt0081505","hash":"xyz"}}',
       '{"t":"join","code":"short","name":"Dani"}',
+      '{"t":"likes","ids":["nope"]}',
+      JSON.stringify({ t: "candidates", ids: Array.from({ length: 31 }, (_, i) => `tt${1000000 + i}`) }),
+      '{"t":"choose","film":{"imdb":"x"}}',
       '{"t":"delete_everything"}',
       JSON.stringify({ t: "join", code: "ABCDEFGH", name: "x".repeat(2000) }),
     ]) {
       assert.equal(parse(bad), null, bad);
     }
+    assert.deepEqual(parse('{"t":"create","name":"Dani"}'), { t: "create", name: "Dani" });
     // Direction overrides and control characters never reach the other TV's screen.
     assert.deepEqual(parse('{"t":"join","code":"ABCDEFGH","name":"Da\\u202eni\\u0007"}'), { t: "join", code: "ABCDEFGH", name: "Dani" });
   });
@@ -119,6 +123,29 @@ describe("relay", () => {
     assert.deepEqual(await host.next(), { t: "peer_left", name: "Avi" });
     host.ws.close();
     third.ws.close();
+  });
+
+  it("lets two TVs choose the film together, and keeps the one they chose", async () => {
+    const host = await tv();
+    host.send({ t: "create", name: "Dani" });
+    const created = await host.next();
+    const friend = await tv();
+    friend.send({ t: "join", code: created.code, name: "Avi" });
+    assert.deepEqual(await friend.next(), { t: "joined", names: ["Dani"] });
+    await host.next();
+
+    host.send({ t: "candidates", ids: ["tt0081505", "tt0070047"] });
+    assert.deepEqual(await friend.next(), { t: "relay", from: "Dani", m: { t: "candidates", ids: ["tt0081505", "tt0070047"] } });
+    friend.send({ t: "likes", ids: ["tt0070047"] });
+    assert.deepEqual(await host.next(), { t: "relay", from: "Avi", m: { t: "likes", ids: ["tt0070047"] } });
+    host.send({ t: "choose", film: { imdb: "tt0070047", title: "The Exorcist" } });
+    assert.deepEqual(await friend.next(), { t: "relay", from: "Dani", m: { t: "choose", film: { imdb: "tt0070047", title: "The Exorcist" } } });
+
+    // A list that breaks a rule goes nowhere.
+    host.send({ t: "likes", ids: ["tt0070047", "tt0070047"] });
+    assert.deepEqual(await host.next(), { t: "error", e: "bad_message" });
+    host.ws.close();
+    friend.ws.close();
   });
 
   it("refuses bad messages, play before joining, and guessing codes too fast", async () => {

@@ -35,4 +35,8 @@
     <string name="tb_torrent_error_too_big">Этот торрент слишком большой для вашего тарифа TorBox.</string>
     <string name="tb_torrent_error_dead">TorBox не смог загрузить этот торрент, поэтому он удалён из аккаунта.</string>
     <string name="tb_torrent_error_not_allowed">Ваш тариф TorBox этого не позволяет. Проверьте тариф на сайте TorBox или отправьте релиз в другой аккаунт.</string>
+    <string name="debrid_try_torbox">Добавить в TorBox вместо этого</string>
+    <string name="debrid_try_rd">Добавить в Real-Debrid вместо этого</string>
+    <string name="tb_play_failed">TorBox не смог подготовить этот файл. Попробуйте ещё раз через минуту.</string>
+    <string name="tb_play_failed_because">TorBox не смог подготовить этот файл (ответ TorBox: %1$s). Попробуйте ещё раз через минуту.</string>
 </resources>

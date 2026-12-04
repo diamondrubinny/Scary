@@ -21,6 +21,8 @@ const MAX_POSITION_MS = 12 * 60 * 60 * 1000;
 const MAX_NAME = 24;
 const MAX_TITLE = 120;
 export const MAX_MESSAGE_BYTES = 1024;
+/** Films in one list to choose from, and wanted of it ("Choose together"). */
+export const MAX_PICKS = 30;
 
 export interface Film {
   imdb: string;
@@ -31,7 +33,8 @@ export interface Film {
 
 /** What a TV may send. */
 export type Incoming =
-  | { t: "create"; name: string; film: Film }
+  /** Without a film: a room where the film is chosen together (candidates, likes, choose). */
+  | { t: "create"; name: string; film?: Film }
   | { t: "join"; code: string; name: string }
   | { t: "ready" }
   | { t: "play"; at: number }
@@ -39,12 +42,15 @@ export type Incoming =
   | { t: "seek"; to: number }
   | { t: "position"; at: number; playing: boolean }
   | { t: "buffering" }
-  | { t: "leave" };
+  | { t: "leave" }
+  | { t: "candidates"; ids: string[] }
+  | { t: "likes"; ids: string[] }
+  | { t: "choose"; film: Film };
 
 /** What the server sends. */
 export type Outgoing =
   | { t: "created"; code: string }
-  | { t: "joined"; film: Film; names: string[] }
+  | { t: "joined"; film?: Film; names: string[] }
   | { t: "peer_joined"; name: string }
   | { t: "peer_left"; name: string }
   | { t: "relay"; from: string; m: Incoming }
@@ -97,6 +103,13 @@ function film(value: unknown): Film | null {
   return out;
 }
 
+/** IMDb ids, each once, at most [MAX_PICKS]; null when anything breaks a rule. */
+function ids(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length > MAX_PICKS) return null;
+  if (!value.every((id) => typeof id === "string" && IMDB.test(id))) return null;
+  return new Set(value).size === value.length ? (value as string[]) : null;
+}
+
 /** [raw] as a message, or null when it breaks any rule. Unknown fields are dropped, never passed on. */
 export function parse(raw: string): Incoming | null {
   if (Buffer.byteLength(raw, "utf8") > MAX_MESSAGE_BYTES) return null;
@@ -111,8 +124,10 @@ export function parse(raw: string): Incoming | null {
   switch (m.t) {
     case "create": {
       const name = cleanText(m.name, MAX_NAME);
+      if (name === null) return null;
+      if (m.film === undefined) return { t: "create", name };
       const f = film(m.film);
-      return name !== null && f !== null ? { t: "create", name, film: f } : null;
+      return f !== null ? { t: "create", name, film: f } : null;
     }
     case "join": {
       const code = normalizeCode(m.code);
@@ -135,6 +150,15 @@ export function parse(raw: string): Incoming | null {
     case "position": {
       const at = position(m.at);
       return at === null || typeof m.playing !== "boolean" ? null : { t: "position", at, playing: m.playing };
+    }
+    case "candidates":
+    case "likes": {
+      const list = ids(m.ids);
+      return list === null ? null : { t: m.t, ids: list };
+    }
+    case "choose": {
+      const f = film(m.film);
+      return f === null ? null : { t: "choose", film: f };
     }
     default:
       return null;

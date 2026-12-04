@@ -35,4 +35,8 @@
     <string name="tb_torrent_error_too_big">This torrent is too big for your TorBox plan.</string>
     <string name="tb_torrent_error_dead">TorBox could not fetch this torrent, so it was removed from your account.</string>
     <string name="tb_torrent_error_not_allowed">Your TorBox plan does not allow this. Check your plan on TorBox\'s site, or send the release to another account.</string>
+    <string name="debrid_try_torbox">Add it to TorBox instead</string>
+    <string name="debrid_try_rd">Add it to Real-Debrid instead</string>
+    <string name="tb_play_failed">TorBox could not prepare this file. Try again in a moment.</string>
+    <string name="tb_play_failed_because">TorBox could not prepare this file (TorBox answered: %1$s). Try again in a moment.</string>
 </resources>

@@ -5,6 +5,7 @@
 package io.github.diamondrubinny.scary.core.together
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -31,6 +32,9 @@ object Together {
     const val MAX_NAME = 24
     const val MAX_TITLE = 120
     const val MAX_MESSAGE_CHARS = 1024
+
+    /** Films in one list to choose from, and wanted of it. */
+    const val MAX_PICKS = 30
     private const val MAX_POSITION_MS = 12L * 60 * 60 * 1000
 
     /** How far apart the two TVs may be before the one behind jumps to the other's place. */
@@ -48,7 +52,8 @@ object Together {
 
     /** What a TV sends. */
     sealed interface Out {
-        data class Create(val name: String, val film: Film) : Out
+        /** A room for [film], or, with none, a room where the film is chosen together ([Candidates], [Likes], [Choose]). */
+        data class Create(val name: String, val film: Film?) : Out
         data class Join(val code: String, val name: String) : Out
         data object Ready : Out
         data class Play(val atMs: Long) : Out
@@ -57,12 +62,22 @@ object Together {
         data class Position(val atMs: Long, val playing: Boolean) : Out
         data object Buffering : Out
         data object Leave : Out
+
+        /** Choosing together: the host's films to choose from (IMDb ids, at most [MAX_PICKS]); a new list starts over. */
+        data class Candidates(val ids: List<String>) : Out
+
+        /** The films one side wants, of the list (at most [MAX_PICKS]); each message replaces the last. */
+        data class Likes(val ids: List<String>) : Out
+
+        /** The film both chose: the room is for it from now on. */
+        data class Choose(val film: Film) : Out
     }
 
     /** What the relay sends. */
     sealed interface In {
         data class Created(val code: String) : In
-        data class Joined(val film: Film, val names: List<String>) : In
+        /** The room's film, or null in a room where it is chosen together. */
+        data class Joined(val film: Film?, val names: List<String>) : In
         data class PeerJoined(val name: String) : In
         data class PeerLeft(val name: String) : In
         data class Relayed(val from: String, val message: Out) : In
@@ -79,6 +94,17 @@ object Together {
     }
 
     /** "ABCD EFGH": a code in two halves, as it is shown and read out. */
+    /**
+     * The Brother night page for a friend without SCARY (a phone, then AirPlay to an Apple TV), served by the relay at
+     * [relayUrl]: "https://<relay>/together", with [code] after "#" (never sent to a server that way), or null when
+     * the relay's address is not a wss:// one.
+     */
+    fun webLink(relayUrl: String, code: String? = null): String? {
+        val match = Regex("^wss://([a-z0-9.-]{1,253}(?::\\d{1,5})?)/sync$").find(relayUrl.lowercase()) ?: return null
+        val base = "https://${match.groupValues[1]}/together"
+        return if (code != null && normalizeCode(code) != null) "$base#${normalizeCode(code)}" else base
+    }
+
     fun spaced(code: String): String = if (code.length == CODE_LENGTH) code.substring(0, 4) + " " + code.substring(4) else code
 
     /** One line of plain text: no control or format characters (direction overrides among them), trimmed. */
@@ -92,14 +118,7 @@ object Together {
         is Out.Create -> buildJsonObject {
             put("t", "create")
             put("name", message.name)
-            put(
-                "film",
-                buildJsonObject {
-                    put("imdb", message.film.imdbId)
-                    message.film.title?.let { put("title", it) }
-                    message.film.hash?.let { put("hash", it) }
-                },
-            )
+            message.film?.let { put("film", filmJson(it)) }
         }
         is Out.Join -> buildJsonObject {
             put("t", "join")
@@ -126,7 +145,25 @@ object Together {
             put("at", message.atMs)
             put("playing", message.playing)
         }
+        is Out.Candidates -> buildJsonObject {
+            put("t", "candidates")
+            put("ids", JsonArray(message.ids.map(::JsonPrimitive)))
+        }
+        is Out.Likes -> buildJsonObject {
+            put("t", "likes")
+            put("ids", JsonArray(message.ids.map(::JsonPrimitive)))
+        }
+        is Out.Choose -> buildJsonObject {
+            put("t", "choose")
+            put("film", filmJson(message.film))
+        }
     }.toString()
+
+    private fun filmJson(film: Film): JsonObject = buildJsonObject {
+        put("imdb", film.imdbId)
+        film.title?.let { put("title", it) }
+        film.hash?.let { put("hash", it) }
+    }
 
     /** What the relay sent, or null when it breaks any rule (it is dropped then, never acted on). */
     fun decode(text: String): In? {
@@ -135,7 +172,8 @@ object Together {
         return when (obj.string("t")) {
             "created" -> obj.string("code")?.let(::normalizeCode)?.let { In.Created(it) }
             "joined" -> {
-                val film = film(obj["film"]) ?: return null
+                // No film: a room where it is chosen together. A film that breaks a rule drops the message.
+                val film = obj["film"]?.let { film(it) ?: return null }
                 val names = runCatching { obj["names"]!!.jsonArray.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.let { n -> cleanText(n, MAX_NAME) } } }.getOrNull() ?: return null
                 In.Joined(film, names.take(8))
             }
@@ -171,8 +209,22 @@ object Together {
             val playing = (m["playing"] as? JsonPrimitive)?.booleanOrNull ?: return null
             Out.Position(at, playing)
         }
+        "candidates" -> ids(m["ids"])?.let { Out.Candidates(it) }
+        "likes" -> ids(m["ids"])?.let { Out.Likes(it) }
+        "choose" -> film(m["film"])?.let { Out.Choose(it) }
         else -> null
     }
+
+    /** A list of IMDb ids, each once, at most [MAX_PICKS]; null when anything in it breaks a rule. */
+    private fun ids(value: JsonElement?): List<String>? {
+        val array = value as? JsonArray ?: return null
+        if (array.size > MAX_PICKS) return null
+        val out = array.map { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.contentOrNull?.takeIf(imdb::matches) ?: return null }
+        return out.takeIf { it.distinct().size == it.size }
+    }
+
+    /** Whether [id] can be sent as a film to choose (an IMDb id). */
+    fun isImdbId(id: String): Boolean = imdb.matches(id)
 
     private fun film(value: JsonElement?): Film? {
         val obj = value as? JsonObject ?: return null

@@ -87,6 +87,8 @@ class RdTorrentsActions(
     val onSearch: () -> Unit = {},
     /** Adds the link to the account the viewer chose, when both are connected. */
     val onPullTo: (String, Service) -> Unit = { text, _ -> onPull(text) },
+    /** After one account refused the link: the viewer sends it to the other one instead. */
+    val onPullAgainTo: (Service) -> Unit = {},
 )
 
 /**
@@ -100,6 +102,8 @@ fun RdTorrentsScreen(
     actions: RdTorrentsActions,
     /** The connected accounts. With both, the viewer says where each link goes: there is one button for each. */
     services: List<Service> = listOf(Service.REAL_DEBRID),
+    /** The account added to last: its button comes first. */
+    preferred: Service? = null,
 ) {
     var input by rememberSaveable { mutableStateOf("") }
     var chosen by remember { mutableStateOf<TorrentStatus?>(null) }
@@ -165,8 +169,13 @@ fun RdTorrentsScreen(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (choose) {
-                ScaryButton(stringResource(R.string.debrid_add_to_rd), onClick = { pullTo(Service.REAL_DEBRID) }, primary = true, modifier = Modifier.testTag(RD_TORRENTS_PULL_TAG))
-                ScaryButton(stringResource(R.string.debrid_add_to_torbox), onClick = { pullTo(Service.TORBOX) }, primary = true, modifier = Modifier.testTag(RD_TORRENTS_PULL_TORBOX_TAG))
+                for (service in orderedServices(preferred)) {
+                    if (service == Service.REAL_DEBRID) {
+                        ScaryButton(stringResource(R.string.debrid_add_to_rd), onClick = { pullTo(Service.REAL_DEBRID) }, primary = true, modifier = Modifier.testTag(RD_TORRENTS_PULL_TAG))
+                    } else {
+                        ScaryButton(stringResource(R.string.debrid_add_to_torbox), onClick = { pullTo(Service.TORBOX) }, primary = true, modifier = Modifier.testTag(RD_TORRENTS_PULL_TORBOX_TAG))
+                    }
+                }
             } else {
                 ScaryButton(stringResource(R.string.rd_torrent_pull_action), onClick = ::pull, primary = true, modifier = Modifier.testTag(RD_TORRENTS_PULL_TAG))
             }
@@ -180,6 +189,7 @@ fun RdTorrentsScreen(
             style = ScaryType.BodyStrong.copy(color = ScaryColors.Candle),
             modifier = Modifier.testTag(RD_TORRENTS_STATUS_TAG).semantics { liveRegion = LiveRegionMode.Polite },
         )
+        OtherAccountButton(state.pull, services, actions.onPullAgainTo)
         BasicText(stringResource(R.string.rd_torrent_recent_title), style = ScaryType.RowTitle, modifier = Modifier.semantics { heading() })
         val torrents = state.torrents
         when {
@@ -194,6 +204,29 @@ fun RdTorrentsScreen(
             }
         }
     }
+}
+
+const val DEBRID_TRY_OTHER_TAG = "debridTryOther"
+
+/** Both accounts, the one added to last first (Real-Debrid first when there is none yet). */
+internal fun orderedServices(preferred: Service?): List<Service> =
+    if (preferred == Service.TORBOX) listOf(Service.TORBOX, Service.REAL_DEBRID) else listOf(Service.REAL_DEBRID, Service.TORBOX)
+
+/**
+ * After one account refused a release, with both connected: a button to send the same release to the other one. It
+ * is only offered, never done for the viewer (one account's refusal is no reason to use the other on its own).
+ */
+@Composable
+internal fun OtherAccountButton(pull: RdPullState, services: List<Service>, onPullAgainTo: (Service) -> Unit) {
+    val failed = pull as? RdPullState.Failed ?: return
+    val from = failed.service ?: return
+    if (services.size < 2 || failed.reason == PullError.NO_FILE) return
+    val other = services.firstOrNull { it != from } ?: return
+    ScaryButton(
+        stringResource(if (other == Service.TORBOX) R.string.debrid_try_torbox else R.string.debrid_try_rd),
+        onClick = { onPullAgainTo(other) },
+        modifier = Modifier.testTag(DEBRID_TRY_OTHER_TAG),
+    )
 }
 
 @Composable

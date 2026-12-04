@@ -671,7 +671,7 @@
     <string name="rd_files_title">הסרטונים שלך</string>
     <string name="rd_files_loading">טוען את הסרטונים שלך…</string>
     <string name="rd_files_empty">אין עדיין סרטונים בחשבון.</string>
-    <string name="rd_unreachable">לא הצלחנו להגיע ל־Real-Debrid. נסו שוב מאוחר יותר.</string>
+    <string name="rd_unreachable">לא הצלחנו להגיע לחשבון שלכם (Real-Debrid או TorBox). נסו שוב מאוחר יותר.</string>
     <string name="rd_expired">הקוד פג. התחברו שוב.</string>
     <string name="rd_storage">הטלוויזיה לא הצליחה לשמור את החיבור בבטחה.</string>
     <string name="rd_session_ended">Real-Debrid סיים את החיבור. התחברו שוב.</string>
@@ -680,7 +680,7 @@
     <string name="rd_play_file">ניגון %1$s</string>
     <string name="settings_realdebrid">Real-Debrid (הקבצים שלך)</string>
     <string name="value_rd_none">לא מחובר</string>
-    <string name="action_play_rd">ניגון מ־Real-Debrid</string>
+    <string name="action_play_rd">ניגון מהחשבון שלי</string>
     <string name="rd_choose_title">איזה מהקבצים שלך?</string>
     <string name="rd_film_title">לאיזה סרט שייך הקובץ?</string>
     <string name="rd_film_none">לא סרט מהספרייה</string>
@@ -749,8 +749,8 @@
     <string name="continue_from">המשך מ־%1$s</string>
     <string name="resume_title">מאיפה להתחיל?</string>
     <string name="resume_from_start">מההתחלה</string>
-    <string name="rd_continue_signed_out">כדי להמשיך לצפות, חברו שוב את Real-Debrid בהגדרות.</string>
-    <string name="rd_file_gone">הקובץ כבר לא נמצא בחשבון ה־Real-Debrid שלכם, ולכן הוסר מ"המשך צפייה".</string>
+    <string name="rd_continue_signed_out">כדי להמשיך לצפות, חברו שוב את החשבון בהגדרות.</string>
+    <string name="rd_file_gone">הקובץ כבר לא נמצא בחשבון שלכם, ולכן הוסר מ"המשך צפייה".</string>
     <string name="continue_removed">הוסר מ"המשך צפייה"</string>
     <string name="continue_menu_watched">צפיתי: סימון כנצפה והסרה מהשורה</string>
     <string name="continue_menu_remove">רק הסרה מהשורה</string>
@@ -830,4 +830,5 @@
     <string name="diag_drawing">ציור: %1$s לכל תמונה. הטלוויזיה הזאת איטית לרקע הנע, ולכן הוא עומד במקום עד ההפעלה הבאה של SCARY.</string>
     <string name="diag_none">לא נרשמו קריסות או היתקעויות.</string>
     <string name="diag_clear">ניקוי האבחון</string>
+    <string name="debrid_title">הקבצים שלי</string>
 </resources>

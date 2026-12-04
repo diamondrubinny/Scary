@@ -35,4 +35,8 @@
     <string name="tb_torrent_error_too_big">هذا التورنت أكبر مما تسمح به خطتك على TorBox.</string>
     <string name="tb_torrent_error_dead">لم يتمكن TorBox من جلب هذا التورنت، لذلك أُزيل من حسابك.</string>
     <string name="tb_torrent_error_not_allowed">خطتك على TorBox لا تسمح بذلك. تحقّق من خطتك على موقع TorBox، أو أرسل الإصدار إلى حساب آخر.</string>
+    <string name="debrid_try_torbox">إضافته إلى TorBox بدلًا من ذلك</string>
+    <string name="debrid_try_rd">إضافته إلى Real-Debrid بدلًا من ذلك</string>
+    <string name="tb_play_failed">لم يتمكن TorBox من تجهيز هذا الملف. حاول مرة أخرى بعد قليل.</string>
+    <string name="tb_play_failed_because">لم يتمكن TorBox من تجهيز هذا الملف (رد TorBox: %1$s). حاول مرة أخرى بعد قليل.</string>
 </resources>
