@@ -62,6 +62,8 @@
     <string name="value_effects_tv_off">Ligado, mas a TV remove as animações</string>
     <string name="settings_refresh_films">Atualizar os filmes agora</string>
     <string name="settings_origins">Filmes árabes e indianos</string>
+    <string name="settings_compact_home">Tela inicial compacta</string>
+    <string name="settings_compact_home_note">Ligado: Minha lista, Vistos e as fileiras \"O que você quer ver hoje à noite?\" e \"Quanto tempo você tem?\" saem da tela inicial, que fica mais curta. Buscar e Surpresa continuam no topo, e suas listas mantêm os filmes. Cada fileira também pode voltar sozinha em Fileiras da tela inicial.</string>
     <string name="settings_home_rows">Fileiras da tela inicial</string>
     <string name="home_rows_all">Todas visíveis</string>
     <string name="home_rows_hidden_count">Ocultas: %1$d</string>

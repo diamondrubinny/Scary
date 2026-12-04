@@ -69,6 +69,7 @@ import io.github.diamondrubinny.scary.ui.details.CAST_NAME_TAG
 import io.github.diamondrubinny.scary.ui.details.CAST_ROW_TAG
 import io.github.diamondrubinny.scary.ui.person.PERSON_SCREEN_TAG
 import io.github.diamondrubinny.scary.ui.settings.ORIGINS_ROW_TAG
+import io.github.diamondrubinny.scary.ui.settings.COMPACT_HOME_ROW_TAG
 import io.github.diamondrubinny.scary.ui.settings.HOME_ROWS_ROW_TAG
 import io.github.diamondrubinny.scary.ui.settings.HOME_ROWS_SCREEN_TAG
 import io.github.diamondrubinny.scary.ui.settings.HOME_ROWS_SHOW_ALL_TAG
@@ -388,6 +389,30 @@ class ScaryUiTest {
         rule.onNode(hasTestTag(HOME_ROWS_SCREEN_TAG)).performScrollToNode(hasTestTag(HOME_ROWS_SHOW_ALL_TAG))
         rule.onNode(hasTestTag(HOME_ROWS_SHOW_ALL_TAG)).performClick()
         waitForGone(hasTestTag(HOME_ROWS_SHOW_ALL_TAG))
+        backToHome()
+    }
+
+    /** Settings → Compact home screen: the mood and time rows leave the home screen together, and come back together. */
+    @Test
+    fun compactHomeScreenTakesTheListsAndTheWaysOfFindingOffTogether() {
+        waitForHome()
+        rule.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        waitFor(hasTestTag(COMPACT_HOME_ROW_TAG))
+        rule.onNode(hasTestTag(COMPACT_HOME_ROW_TAG)).performScrollTo()
+        waitFor(hasTestTag(COMPACT_HOME_ROW_TAG) and hasContentDescription(text(R.string.value_off), substring = true))
+        rule.onNode(hasTestTag(COMPACT_HOME_ROW_TAG)).performClick()
+        waitFor(hasTestTag(COMPACT_HOME_ROW_TAG) and hasContentDescription(text(R.string.value_on), substring = true))
+        // Four rows off, shown on "Home screen rows" too.
+        waitFor(hasTestTag(HOME_ROWS_ROW_TAG) and hasContentDescription(rule.activity.getString(R.string.home_rows_hidden_count, 4), substring = true))
+        backToHome()
+        waitForGone(hasText(text(R.string.row_moods)))
+        waitForGone(hasText(text(R.string.row_time)))
+
+        rule.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
+        waitFor(hasTestTag(COMPACT_HOME_ROW_TAG))
+        rule.onNode(hasTestTag(COMPACT_HOME_ROW_TAG)).performScrollTo().performClick()
+        waitFor(hasTestTag(COMPACT_HOME_ROW_TAG) and hasContentDescription(text(R.string.value_off), substring = true))
+        waitFor(hasTestTag(HOME_ROWS_ROW_TAG) and hasContentDescription(text(R.string.home_rows_all), substring = true))
         backToHome()
     }
 

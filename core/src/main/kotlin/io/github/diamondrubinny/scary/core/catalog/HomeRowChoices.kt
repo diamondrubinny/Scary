@@ -19,9 +19,24 @@ object HomeRowChoices {
     const val MOODS = "moods"
     const val TIME = "time"
     const val NOW_OUT = "nowout"
+    /** The Watched row, shown only while "Hide films I've watched" is on. */
+    const val WATCHED = "watched"
 
     /** The fixed kinds, in the order the home screen shows them. */
-    val FIXED = listOf(CONTINUE, STREMIO, NOW_OUT, RECENT, MY_LIST, BECAUSE, MOODS, TIME)
+    val FIXED = listOf(CONTINUE, STREMIO, NOW_OUT, RECENT, MY_LIST, BECAUSE, MOODS, TIME, WATCHED)
+
+    /**
+     * "Compact home screen": the viewer's own lists (My list, Watched) and the ways of finding a film on the home screen
+     * (the mood and time rows) off at once, so the home screen is short. Search, Surprise and the lists' films stay
+     * where they always are: the films can still be found by searching, and a film's page still shows it is in a list.
+     */
+    val COMPACT = setOf(MY_LIST, WATCHED, MOODS, TIME)
+
+    /** Whether every row of [COMPACT] is off. */
+    fun isCompact(hidden: Set<String>): Boolean = hidden.containsAll(COMPACT)
+
+    /** [hidden] with the rows of [COMPACT] all turned on when they were all off, and all off otherwise. Other rows keep their state. */
+    fun compactToggled(hidden: Set<String>): Set<String> = sanitize(if (isCompact(hidden)) hidden - COMPACT else hidden + COMPACT)
 
     const val COLLECTION_PREFIX = "c:"
 
