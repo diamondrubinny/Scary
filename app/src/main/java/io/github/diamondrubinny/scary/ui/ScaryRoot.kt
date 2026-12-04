@@ -551,6 +551,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                                     send = repo::send,
                                     host = viewModel.togetherFilm(playing.movieId)?.let { film -> { repo.host(myName, film) } },
                                     leave = repo::leave,
+                                    webLink = repo::webLink,
                                 )
                             }
                         },
@@ -1119,6 +1120,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                         pickingTogether = false
                         togetherRepo.leave()
                     },
+                    webLink = togetherRepo.webLink(togetherState.code),
                 )
             }
             // The friend's TV: the room is one to choose in (its list comes from the host), or the host chose the film.

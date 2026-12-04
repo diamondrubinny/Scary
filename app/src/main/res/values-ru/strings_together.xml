@@ -41,4 +41,5 @@
     <string name="together_choose_watch">Смотреть: %1$s</string>
     <string name="together_choose_host_picks">%1$s выбирает, какой из них смотреть.</string>
     <string name="together_problem_old_relay">Серверу «Вечера братьев» нужно обновление. Тот, кто его запускает: запустите установщик ещё раз.</string>
+    <string name="together_web_hint">У друга нет SCARY (iPhone, Apple TV)? Отсканируйте QR-код телефоном или откройте %1$s и введите код.</string>
 </resources>

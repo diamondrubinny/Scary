@@ -82,6 +82,8 @@ fun TogetherPickScreen(
     onMore: (() -> Unit)?,
     onChoose: (Movie) -> Unit,
     onLeave: () -> Unit,
+    /** The page for a friend without SCARY, with the code. */
+    webLink: String? = null,
 ) {
     val films = remember(state.candidates, movieOf) { state.candidates.mapNotNull(movieOf) }
     val matches = remember(state.matches, movieOf) { state.matches.mapNotNull(movieOf) }
@@ -111,6 +113,7 @@ fun TogetherPickScreen(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     BasicText(stringResource(R.string.together_choose_title), style = ScaryType.Title, modifier = Modifier.semantics { heading() })
                     BasicText(stringResource(R.string.together_choose_how), style = ScaryType.Caption)
+                    if (state.hosting && state.peers.isEmpty() && webLink != null) WebHint(webLink)
                     BasicText(
                         statusText(state),
                         style = ScaryType.BodyStrong.copy(color = ScaryColors.Candle),
@@ -127,7 +130,7 @@ fun TogetherPickScreen(
                             modifier = Modifier.testTag(TOGETHER_CODE_TAG).semantics { contentDescription = spoken },
                         )
                     }
-                    QrImage(code = remember(code) { Donation.qr(code) }, size = 96.dp, description = stringResource(R.string.together_qr, spoken))
+                    QrImage(code = remember(code, webLink) { Donation.qr(webLink ?: code) }, size = 96.dp, description = stringResource(R.string.together_qr, spoken))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (onMore != null && state.problem == null) ScaryButton(stringResource(R.string.together_choose_more), onClick = onMore)

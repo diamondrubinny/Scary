@@ -73,6 +73,7 @@ class TogetherTest {
                 state.value = TogetherRepository.State(Phase.WAITING, code = "ABCDEFGH", hosting = true)
             },
             leave = {},
+            webLink = { code -> "https://sync.example.net/together#$code" },
         )
         val session = PlayerSession(
             key = "test:together",
@@ -97,6 +98,8 @@ class TogetherTest {
         assertTrue("The room was asked for", hosted == 1)
         rule.onNode(hasTestTag(TOGETHER_CODE_TAG) and hasText("ABCD EFGH")).assertExists()
         rule.onNode(hasContentDescription("A B C D E F G H")).assertExists()
+        // A friend without SCARY is told where to join from (a phone), without the code in the words.
+        rule.onNode(hasTestTag(io.github.diamondrubinny.scary.ui.together.TOGETHER_WEB_TAG) and hasText("sync.example.net/together", substring = true)).assertExists()
 
         // The friend joins and presses Play: this player plays, and says who.
         rule.runOnUiThread { state.value = state.value.copy(phase = Phase.TOGETHER, peers = listOf("Avi")) }

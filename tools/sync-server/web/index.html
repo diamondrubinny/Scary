@@ -1,0 +1,89 @@
+<!doctype html>
+<!-- Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary (Apache-2.0, see NOTICE). -->
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>ערב אחים · SCARY</title>
+<link rel="stylesheet" href="/together/style.css">
+<script type="module" src="/together/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main" data-t="skip">לתוכן</a>
+<header>
+  <h1 data-t="title">ערב אחים</h1>
+  <button type="button" id="lang" class="quiet" aria-label="English">English</button>
+</header>
+<main id="main" tabindex="-1">
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+
+  <section id="join" aria-labelledby="join-h">
+    <h2 id="join-h" data-t="joinTitle">הצטרפות עם קוד</h2>
+    <p data-t="joinWhat">את הקוד בן 8 התווים רואים על המסך של מי שפתח את הערב. כל אחד צופה מהחשבון שלו, ורק נגינה, עצירה והמקום בסרט עוברים ביניכם.</p>
+    <form id="join-form" novalidate>
+      <label for="code" data-t="code">קוד</label>
+      <input id="code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" dir="ltr" inputmode="text" required aria-describedby="code-hint">
+      <p id="code-hint" class="hint" data-t="codeHint">8 אותיות וספרות, למשל ABCD EFGH</p>
+      <label for="name" data-t="name">השם שלך</label>
+      <input id="name" name="name" autocomplete="nickname" maxlength="24" required>
+      <button type="submit" class="primary" data-t="joinButton">הצטרפות</button>
+    </form>
+  </section>
+
+  <section id="account" hidden aria-labelledby="account-h">
+    <h2 id="account-h" data-t="accountTitle">החשבון שלך</h2>
+    <p data-t="accountWhat">כדי לצפות צריך חשבון Real-Debrid או TorBox משלך. המפתח נשמר רק בדפדפן הזה, ועובר דרך שרת ערב אחים רק כדי לפנות לחשבון שלך. הוא לא נשמר שם ולא נרשם.</p>
+    <form id="account-form" novalidate>
+      <fieldset>
+        <legend data-t="service">השירות</legend>
+        <label class="choice"><input type="radio" name="service" value="rd" checked> Real-Debrid</label>
+        <label class="choice"><input type="radio" name="service" value="tb"> TorBox</label>
+      </fieldset>
+      <label for="token" data-t="token">מפתח API</label>
+      <input id="token" name="token" type="password" autocomplete="off" spellcheck="false" dir="ltr" required aria-describedby="token-hint">
+      <p id="token-hint" class="hint"><span data-t="tokenHint">את המפתח מוצאים כאן:</span> <a id="token-link" href="https://real-debrid.com/apitoken" target="_blank" rel="noopener noreferrer">real-debrid.com/apitoken</a></p>
+      <label class="choice"><input type="checkbox" id="remember"> <span data-t="remember">לזכור בדפדפן הזה</span></label>
+      <button type="submit" class="primary" data-t="connect">חיבור</button>
+    </form>
+  </section>
+
+  <section id="choose" hidden aria-labelledby="choose-h">
+    <h2 id="choose-h" data-t="chooseTitle">בוחרים סרט ביחד</h2>
+    <p data-t="chooseHow">סמנו את הסרטים שאתם רוצים. לא רואים מה השני סימן, רק את הסרטים ששניכם רוצים.</p>
+    <div id="matches" hidden>
+      <h3 data-t="matches">שניכם רוצים</h3>
+      <p id="matches-list"></p>
+      <p class="hint" id="host-picks"></p>
+    </div>
+    <ul id="candidates" class="grid"></ul>
+  </section>
+
+  <section id="film" hidden aria-labelledby="film-h">
+    <h2 id="film-h"></h2>
+    <p class="hint" id="film-note" data-t="filmNote">נגנו מהחשבון שלכם. הסרט יתחיל יחד עם מי שפתח את הערב.</p>
+    <button type="button" id="add-same" class="primary" hidden data-t="addSame">להוסיף את אותו שחרור לחשבון שלי</button>
+    <h3 data-t="myFiles">הקבצים שלי</h3>
+    <ul id="files" class="list"></ul>
+  </section>
+
+  <section id="watch" hidden aria-labelledby="watch-h">
+    <h2 id="watch-h" class="visually-hidden" data-t="watchTitle">צפייה</h2>
+    <video id="video" controls playsinline x-webkit-airplay="allow" preload="auto"></video>
+    <p class="hint" data-t="airplay">כדי לצפות ב־Apple TV: לחצו על סמל AirPlay בנגן. השאירו את הדף פתוח כדי שהסנכרון ימשיך.</p>
+  </section>
+
+  <div class="actions">
+    <button type="button" id="leave" class="quiet" hidden data-t="leave">יציאה מערב אחים</button>
+    <button type="button" id="forget" class="quiet" hidden data-t="forget">שכחת המפתח מהדפדפן</button>
+  </div>
+</main>
+<footer>
+  <p data-t="privacy">בלי עוגיות ובלי מעקב. פרטי הסרטים מגיעים מ־Cinemeta, והווידאו מגיע ישר מהחשבון שלכם.</p>
+  <p>Powered by SCARY · <a href="https://github.com/diamondrubinny/Scary" rel="noopener noreferrer">Open source</a></p>
+</footer>
+</body>
+</html>

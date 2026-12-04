@@ -64,6 +64,9 @@ class TogetherRepository(private val relayUrl: String) {
 
     var blocked: () -> Boolean = { false }
 
+    /** The page a friend without SCARY joins from (a phone, then AirPlay), for [code]; null without a relay. */
+    fun webLink(code: String?): String? = Together.webLink(relayUrl, code)
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.SECONDS)

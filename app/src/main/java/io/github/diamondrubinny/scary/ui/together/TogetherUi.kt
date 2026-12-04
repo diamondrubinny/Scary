@@ -72,6 +72,8 @@ class TogetherLink(
     /** Makes a room for the film playing; null when it has no IMDb id (a file SCARY knows no film for). */
     val host: (() -> Unit)?,
     val leave: () -> Unit,
+    /** The page for a friend without SCARY, for a code; null where there is none. */
+    val webLink: (String?) -> String? = { null },
 )
 
 /** The code a friend types, large, in two halves, with what happens next. */
@@ -82,6 +84,8 @@ fun TogetherPanel(
     onClose: () -> Unit,
     focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
+    /** The page for a friend without SCARY, with the code; the QR code opens it on a phone. */
+    webLink: String? = null,
 ) {
     Column(
         modifier
@@ -110,8 +114,9 @@ fun TogetherPanel(
                     style = TextStyle(color = ScaryColors.Bone, fontSize = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp),
                     modifier = Modifier.testTag(TOGETHER_CODE_TAG).semantics { contentDescription = spoken },
                 )
-                QrImage(code = remember(code) { Donation.qr(code) }, size = 120.dp, description = stringResource(R.string.together_qr, spoken))
+                QrImage(code = remember(code, webLink) { Donation.qr(webLink ?: code) }, size = 120.dp, description = stringResource(R.string.together_qr, spoken))
             }
+            webLink?.let { WebHint(it) }
         }
         BasicText(status, style = ScaryType.BodyStrong, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         BasicText(stringResource(R.string.together_note), style = ScaryType.Caption)
@@ -121,6 +126,18 @@ fun TogetherPanel(
         }
     }
 }
+
+/** "Friend without SCARY (an iPhone, an Apple TV)? Scan the code, or open … on a phone." */
+@Composable
+fun WebHint(link: String) {
+    BasicText(
+        stringResource(R.string.together_web_hint, link.substringAfter("https://").substringBefore('#')),
+        style = ScaryType.Caption,
+        modifier = Modifier.testTag(TOGETHER_WEB_TAG),
+    )
+}
+
+const val TOGETHER_WEB_TAG = "togetherWeb"
 
 fun problemText(problem: TogetherRepository.Problem): Int = when (problem) {
     TogetherRepository.Problem.UNREACHABLE -> R.string.together_problem_unreachable

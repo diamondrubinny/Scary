@@ -41,4 +41,5 @@
     <string name="together_choose_watch">Watch: %1$s</string>
     <string name="together_choose_host_picks">%1$s chooses which one you watch.</string>
     <string name="together_problem_old_relay">The Brother night server needs an update for this. Whoever runs it: run its installer again.</string>
+    <string name="together_web_hint">Friend without SCARY (an iPhone, an Apple TV)? Scan the QR code with a phone, or open %1$s and type the code.</string>
 </resources>

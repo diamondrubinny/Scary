@@ -41,4 +41,5 @@
     <string name="together_choose_watch">Assistir: %1$s</string>
     <string name="together_choose_host_picks">%1$s escolhe qual vocês assistem.</string>
     <string name="together_problem_old_relay">O servidor da Noite dos irmãos precisa de uma atualização para isso. Quem o administra: execute o instalador de novo.</string>
+    <string name="together_web_hint">Amigo sem SCARY (iPhone, Apple TV)? Leia o código QR com o celular, ou abra %1$s e digite o código.</string>
 </resources>

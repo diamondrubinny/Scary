@@ -109,3 +109,18 @@ Then `nginx -t && systemctl reload nginx`, and `curl -s https://sync.scary.netwo
 ```bash
 npm ci && npm test
 ```
+
+
+## The page for a friend without SCARY (`/together`)
+
+A friend with an iPhone, an iPad, a Mac or an Apple TV (which has no browser) joins from a phone's browser at
+`https://<relay>/together`, or by scanning the QR code on the host's TV (the code travels after `#`, so no server sees
+it in an address). They connect their own Real-Debrid or TorBox account with its API key, choose the film together,
+play it from their own account, and press AirPlay to watch on the Apple TV; play, pause and jumps stay in step.
+
+- Real-Debrid and TorBox do not answer other sites' pages (CORS), so the page reaches the friend's account through the
+  relay: `POST /api/rd|tb/<action>` (`src/proxy.ts`). Only a short list of requests exists, every value is checked, and
+  the request to the service is built by the relay. The key is used for that request and never kept or logged.
+- The video never goes through the relay: the browser plays it from the service (Real-Debrid's HLS stream on Safari).
+- `web/index.html`, `web/style.css` and `web/src/app.ts` (built to `dist/web/app.js`), served with a strict CSP.
+- After updating, run `install.sh` again: it also points nginx at the page and the account requests.

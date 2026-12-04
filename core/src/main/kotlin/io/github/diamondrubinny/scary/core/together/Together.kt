@@ -94,6 +94,17 @@ object Together {
     }
 
     /** "ABCD EFGH": a code in two halves, as it is shown and read out. */
+    /**
+     * The Brother night page for a friend without SCARY (a phone, then AirPlay to an Apple TV), served by the relay at
+     * [relayUrl]: "https://<relay>/together", with [code] after "#" (never sent to a server that way), or null when
+     * the relay's address is not a wss:// one.
+     */
+    fun webLink(relayUrl: String, code: String? = null): String? {
+        val match = Regex("^wss://([a-z0-9.-]{1,253}(?::\\d{1,5})?)/sync$").find(relayUrl.lowercase()) ?: return null
+        val base = "https://${match.groupValues[1]}/together"
+        return if (code != null && normalizeCode(code) != null) "$base#${normalizeCode(code)}" else base
+    }
+
     fun spaced(code: String): String = if (code.length == CODE_LENGTH) code.substring(0, 4) + " " + code.substring(4) else code
 
     /** One line of plain text: no control or format characters (direction overrides among them), trimmed. */

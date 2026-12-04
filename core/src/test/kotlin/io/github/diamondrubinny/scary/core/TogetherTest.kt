@@ -66,6 +66,15 @@ class TogetherTest {
     }
 
     @Test
+    fun `the page for a friend without SCARY is the relay's own, with the code after the hash`() {
+        assertEquals("https://sync.example.net/together", Together.webLink("wss://sync.example.net/sync"))
+        assertEquals("https://sync.example.net/together#ABCDEFGH", Together.webLink("wss://sync.example.net/sync", "abcd efgh"))
+        assertEquals("https://sync.example.net/together", Together.webLink("wss://sync.example.net/sync", "bad"))
+        assertNull(Together.webLink("ws://sync.example.net/sync"))
+        assertNull(Together.webLink("wss://evil.net/x?y=/sync"))
+    }
+
+    @Test
     fun `a room to choose in has no film, and its lists keep every rule`() {
         assertEquals("""{"t":"create","name":"Dani"}""", Together.encode(Out.Create("Dani", null)))
         assertEquals(In.Joined(null, listOf("Dani")), Together.decode("""{"t":"joined","names":["Dani"]}"""))

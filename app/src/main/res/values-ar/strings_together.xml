@@ -41,4 +41,5 @@
     <string name="together_choose_watch">مشاهدة: %1$s</string>
     <string name="together_choose_host_picks">%1$s يختار أيها تشاهدون.</string>
     <string name="together_problem_old_relay">خادم ليلة الإخوة يحتاج إلى تحديث لهذا. على من يديره تشغيل برنامج التثبيت مرة أخرى.</string>
+    <string name="together_web_hint">صديق بلا SCARY (iPhone أو Apple TV)؟ امسح رمز QR بالهاتف، أو افتح %1$s واكتب الرمز.</string>
 </resources>

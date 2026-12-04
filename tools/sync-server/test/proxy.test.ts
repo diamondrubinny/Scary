@@ -91,6 +91,18 @@ describe("account requests through the relay", () => {
     assert.equal(last.body, `magnet=${encodeURIComponent(`magnet:?xt=urn:btih:${HASH}`)}`);
   });
 
+  it("serves the page with its policy, and nothing it does not know", async () => {
+    const page = await fetch(base + "/together", { headers: { Host: "sync.example.net" } });
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get("content-type") ?? "", /text\/html/);
+    assert.match(page.headers.get("content-security-policy") ?? "", /default-src 'none'/);
+    assert.equal(page.headers.get("x-frame-options"), "DENY");
+    assert.match(await page.text(), /together\/app\.js/);
+    assert.equal((await fetch(base + "/together/app.js")).status, 200);
+    assert.equal((await fetch(base + "/together/../package.json")).status, 404);
+    assert.equal((await fetch(base + "/api/rd/user")).status, 404, "a GET is no account request");
+  });
+
   it("refuses other sites, missing tokens, unknown requests, and too many", async () => {
     assert.equal((await call("/api/rd/user", { headers: { "X-Scary": "" } })).status, 403);
     assert.equal((await call("/api/rd/user", { headers: { "Sec-Fetch-Site": "cross-site" } })).status, 403);

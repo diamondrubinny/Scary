@@ -962,6 +962,7 @@ fun PlayerScreen(
                 },
                 focusRequester = togetherFocus,
                 modifier = Modifier.align(Alignment.CenterEnd).padding(32.dp),
+                webLink = together.webLink(togetherState.code),
             )
         }
         if (showEpisodes) {

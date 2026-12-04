@@ -41,4 +41,5 @@
     <string name="together_choose_watch">לצפות: %1$s</string>
     <string name="together_choose_host_picks">%1$s בוחר באיזה מהם צופים.</string>
     <string name="together_problem_old_relay">שרת ערב אחים צריך עדכון בשביל זה. מי שמפעיל אותו: להריץ שוב את סקריפט ההתקנה.</string>
+    <string name="together_web_hint">לחבר אין SCARY (אייפון, Apple TV)? סורקים את קוד ה־QR בטלפון, או נכנסים ל־%1$s ומקלידים את הקוד.</string>
 </resources>

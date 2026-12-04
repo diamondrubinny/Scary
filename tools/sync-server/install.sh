@@ -50,7 +50,7 @@ id scary-sync >/dev/null 2>&1 || useradd --system --home "$DIR" --shell /usr/sbi
 mkdir -p "$DIR"
 TMP="$(mktemp -d)"
 curl -fsSL https://codeload.github.com/diamondrubinny/Scary/tar.gz/main | tar -xz -C "$TMP" --strip-components=3 Scary-main/tools/sync-server
-rm -rf "$DIR"/src "$DIR"/test "$DIR"/dist
+rm -rf "$DIR"/src "$DIR"/test "$DIR"/dist "$DIR"/web
 cp -a "$TMP"/. "$DIR"/
 rm -rf "$TMP"
 cd "$DIR"
@@ -117,8 +117,15 @@ $LISTEN_IP
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_read_timeout 120s;
     }
-    location = /health { proxy_pass http://127.0.0.1:$PORT; }
-    location / { return 404; }
+    # The health check, the Brother night page for a friend without SCARY (/together), and its account requests
+    # (/api/…, small, checked by the relay). Anything else gets the relay's 404.
+    location / {
+        proxy_pass http://127.0.0.1:$PORT;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        client_max_body_size 8k;
+        proxy_read_timeout 30s;
+    }
     # No access log for this site: the relay keeps nothing about who watched what.
     access_log off;
 }
