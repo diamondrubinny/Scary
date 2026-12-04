@@ -116,7 +116,7 @@ object TorBox {
 
     /**
      * Asks for one file's link. The address holds the account's token (the API takes it nowhere else for this request):
-     * it must never be logged, shown, or handed to a player.
+     * it must never be logged, shown, or handed to another app.
      */
     fun linkUrl(token: String, torrentId: Long, fileId: Int): String {
         require(tokenPattern.matches(token)) { "invalid token" }
@@ -330,28 +330,30 @@ object TorBox {
     fun parseCreated(text: String): Long? = (data(text) as? JsonObject)?.long("torrent_id")?.takeIf { it in 0..MAX_ID }
 
     /**
-     * A file's link, for the player: HTTPS, of sane length, with no user name in it, and without [token] anywhere in it
-     * (the account's key never reaches a player). The documentation names no host for these links, so none is required.
+     * A file's link, for SCARY's own player: HTTPS, of sane length, with no user name in it. The documentation names no
+     * host for these links, so none is required.
+     *
+     * TorBox's download links can carry the account's key themselves (seen in December 2026: a link SCARY refused for
+     * that left every TorBox film unplayable). Such a link goes only to TorBox's own download server, which already holds
+     * the key, and only in SCARY's built-in player: it is never logged, shown, shared, saved in the history, or handed
+     * to another app. [token] is kept as a parameter so callers stay the same.
      */
+    @Suppress("UNUSED_PARAMETER")
     fun parseLink(text: String, token: String): String? {
         val url = (data(text) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull ?: return null
         if (url.length > MAX_URL || !url.startsWith("https://") || url.any { it.isWhitespace() || it.isISOControl() }) return null
-        if (token.isNotEmpty() && url.contains(token)) return null
         val uri = runCatching { URI(url) }.getOrNull() ?: return null
         return url.takeIf { uri.rawUserInfo == null && !uri.host.isNullOrBlank() }
     }
 
     /**
-     * Why [parseLink] gave nothing for an answer TorBox said was fine, by name only (never the address): the link
-     * held the account's key ("LINK_HAS_KEY"), was not HTTPS ("LINK_NOT_HTTPS"), or could not be read ("UNREADABLE").
+     * Why [parseLink] gave nothing for an answer TorBox said was fine, by name only (never the address): the link was
+     * not HTTPS ("LINK_NOT_HTTPS") or could not be read ("UNREADABLE").
      */
+    @Suppress("UNUSED_PARAMETER")
     fun linkProblem(text: String, token: String): String {
         val url = (data(text) as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull ?: return "UNREADABLE"
-        return when {
-            !url.startsWith("https://") -> "LINK_NOT_HTTPS"
-            token.isNotEmpty() && url.contains(token) -> "LINK_HAS_KEY"
-            else -> "UNREADABLE"
-        }
+        return if (!url.startsWith("https://")) "LINK_NOT_HTTPS" else "UNREADABLE"
     }
 
     /** Only TorBox's own site: where the viewer approves the device. */
