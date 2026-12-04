@@ -55,6 +55,10 @@ import io.github.diamondrubinny.scary.ui.player.LOOK_BACKGROUND_TAG
 import io.github.diamondrubinny.scary.ui.player.LOOK_POSITION_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_REPLAY_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_LOUDER_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_INFO_TOGGLE_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_INFO_TAG
+import io.github.diamondrubinny.scary.ui.player.PLAYER_MATCH_RATE_TAG
 import io.github.diamondrubinny.scary.ui.player.PLAYER_SUBTITLE_EARLIER_TAG
 import io.github.diamondrubinny.scary.ui.player.LOOK_OUTLINE_TAG
 import io.github.diamondrubinny.scary.ui.player.LOOK_BOLD_TAG
@@ -764,6 +768,45 @@ class PlayerTest {
         assertTrue(rule.onAllNodes(hasTestTag(PLAYER_FAILED_TAG)).fetchSemanticsNodes().isEmpty())
         pressBack()
         rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /**
+     * Picture and sound: "Louder" steps up and is kept, the info screen shows what plays, and "Match refresh rate" is
+     * kept (an emulator has one display mode, so nothing switches there).
+     */
+    @Test
+    fun loudnessInfoAndRefreshRateAreOneButtonAway() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val clip = File(rule.activity.cacheDir, "test-clip.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("test-clip.mp4").use { input -> clip.outputStream().use(input::copyTo) }
+        val store = (rule.activity.application as ScaryApplication).container.watchStore
+        try {
+            rule.runOnUiThread { viewModel().playForTest(session(clip.toURI().toString())) }
+            waitFor(hasTestTag(PLAYER_TAG))
+            waitFor(hasText(text(R.string.player_pause)))
+            InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            waitFor(hasText(text(R.string.player_play)))
+
+            rule.onNode(hasTestTag(PLAYER_LOUDER_TAG)).performClick()
+            waitFor(hasText(rule.activity.getString(R.string.player_louder, "+3 dB")))
+            assertEquals(1, store.volumeBoost)
+
+            rule.onNode(hasTestTag(PLAYER_INFO_TOGGLE_TAG)).performClick()
+            waitFor(hasTestTag(PLAYER_INFO_TAG))
+            waitFor(hasText(rule.activity.getString(R.string.player_stats_video, "").trim(), substring = true))
+            rule.onNode(hasTestTag(PLAYER_INFO_TOGGLE_TAG)).performClick()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_INFO_TAG)).fetchSemanticsNodes().isEmpty() }
+
+            rule.onNode(hasTestTag(PLAYER_MATCH_RATE_TAG)).performClick()
+            waitFor(hasText(rule.activity.getString(R.string.player_match_rate, text(R.string.value_on))))
+            assertTrue(store.matchRefreshRate)
+            assertTrue(rule.onAllNodes(hasTestTag(PLAYER_FAILED_TAG)).fetchSemanticsNodes().isEmpty())
+            pressBack()
+            rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+        } finally {
+            store.volumeBoost = 0
+            store.matchRefreshRate = false
+        }
     }
 
     @Test

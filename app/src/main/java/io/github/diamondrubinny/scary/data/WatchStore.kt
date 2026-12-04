@@ -205,9 +205,20 @@ class WatchStore(context: Context) {
         get() = prefs.getBoolean(SUBTITLE_BOLD, false)
         set(value) = prefs.edit { putBoolean(SUBTITLE_BOLD, value) }
 
+    /** Fit, fill, stretch, zoom (films with black bars on every side) or 4:3. */
     var pictureMode: Int
-        get() = prefs.getInt(PICTURE, 0).coerceIn(0, 2)
-        set(value) = prefs.edit { putInt(PICTURE, value.coerceIn(0, 2)) }
+        get() = prefs.getInt(PICTURE, 0).coerceIn(0, 4)
+        set(value) = prefs.edit { putInt(PICTURE, value.coerceIn(0, 4)) }
+
+    /** "Louder": the step of extra gain (0 off, then +3, +6 and +9 dB). */
+    var volumeBoost: Int
+        get() = prefs.getInt(VOLUME_BOOST, 0).coerceIn(0, 3)
+        set(value) = prefs.edit { putInt(VOLUME_BOOST, value.coerceIn(0, 3)) }
+
+    /** "Match refresh rate": the TV switches to a mode at the film's frame rate while it plays (off unless turned on). */
+    var matchRefreshRate: Boolean
+        get() = prefs.getBoolean(MATCH_REFRESH_RATE, false)
+        set(value) = prefs.edit { putBoolean(MATCH_REFRESH_RATE, value) }
 
     var nightSound: Boolean
         get() = prefs.getBoolean(NIGHT_SOUND, false)
@@ -263,6 +274,8 @@ class WatchStore(context: Context) {
         const val SUBTITLE_POSITION = "subtitle_position"
         const val SUBTITLE_OUTLINE = "subtitle_outline"
         const val SUBTITLE_BOLD = "subtitle_bold"
+        const val VOLUME_BOOST = "volume_boost"
+        const val MATCH_REFRESH_RATE = "match_refresh_rate"
         const val PICTURE = "picture"
         const val NIGHT_SOUND = "night_sound"
         const val AUDIO_LANGUAGE = "audio_language"

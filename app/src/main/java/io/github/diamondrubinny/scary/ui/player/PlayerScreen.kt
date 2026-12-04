@@ -87,6 +87,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.util.Log
@@ -120,6 +121,7 @@ import io.github.diamondrubinny.scary.core.player.Languages
 import io.github.diamondrubinny.scary.core.player.OnlineSubtitles
 import io.github.diamondrubinny.scary.core.player.SubtitleFiles
 import io.github.diamondrubinny.scary.core.player.SubtitleTiming
+import io.github.diamondrubinny.scary.core.player.FrameRateMatch
 import io.github.diamondrubinny.scary.core.player.TrackChoice
 import io.github.diamondrubinny.scary.core.player.TrackInfo
 import io.github.diamondrubinny.scary.core.player.TrackKind
@@ -165,6 +167,10 @@ const val PLAYER_TRY_AGAIN_TAG = "playerTryAgain"
 const val PLAYER_REPLAY_TAG = "playerWhatDidTheySay"
 const val PLAYER_SUBTITLE_LATER_TAG = "playerSubtitleLater"
 const val PLAYER_SUBTITLE_EARLIER_TAG = "playerSubtitleEarlier"
+const val PLAYER_LOUDER_TAG = "playerLouder"
+const val PLAYER_MATCH_RATE_TAG = "playerMatchRate"
+const val PLAYER_INFO_TOGGLE_TAG = "playerInfoToggle"
+const val PLAYER_INFO_TAG = "playerInfo"
 
 class PlayerActions(
     /** Where the film is (and how long it is): saved now and then, and when the player closes. */
@@ -287,6 +293,13 @@ fun PlayerScreen(
     }
     var picture by remember { mutableIntStateOf(settings?.pictureMode ?: PICTURE_FIT) }
     var nightOn by remember { mutableStateOf(settings?.nightSound == true && NightSound.supported) }
+    var boostStep by remember { mutableIntStateOf(settings?.volumeBoost ?: 0) }
+    var matchRate by remember { mutableStateOf(settings?.matchRefreshRate == true) }
+    // The film's frame rate, once the video is known (0 until then).
+    var videoFrameRate by remember { mutableStateOf(0f) }
+    var showInfo by remember { mutableStateOf(false) }
+    // Frames the TV could not show in time, from the video decoder's own count.
+    var droppedFrames by remember { mutableIntStateOf(0) }
     var showBookmarks by remember { mutableStateOf(false) }
     var showEpisodes by remember { mutableStateOf(false) }
     var showTogether by remember { mutableStateOf(false) }
@@ -326,6 +339,7 @@ fun PlayerScreen(
     val convertFailedText = stringResource(R.string.player_convert_failed)
     val earlierFilesOnlyText = stringResource(R.string.player_subtitle_earlier_files_only)
     val noReplaySubtitlesText = stringResource(R.string.player_no_subtitles_to_replay)
+    val matchRateOnText = stringResource(R.string.player_match_rate_on)
 
     fun poke() {
         controlsVisible = true
@@ -657,6 +671,7 @@ fun PlayerScreen(
                 if (videoSize.width > 0 && videoSize.height > 0) {
                     videoAspect = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
                 }
+                player.videoFormat?.frameRate?.takeIf { it > 0 }?.let { videoFrameRate = it }
             }
 
             override fun onCues(cueGroup: CueGroup) {
@@ -715,6 +730,33 @@ fun PlayerScreen(
         onDispose { effect?.release() }
     }
 
+    // "Louder": Android's loudness enhancer on the same audio session, at the chosen step.
+    DisposableEffect(player, boostStep) {
+        val effect = VolumeBoost.start(audioSession, VolumeBoost.STEPS_MB[boostStep.coerceIn(0, VolumeBoost.STEPS_MB.size - 1)])
+        onDispose { effect?.release() }
+    }
+
+    // "Match refresh rate": the window asks the display for a mode at the film's rate (core FrameRateMatch), and gives
+    // the choice back when the film closes or the viewer turns it off.
+    val rateView = LocalView.current
+    DisposableEffect(matchRate, videoFrameRate) {
+        val window = rateView.context.findActivity()?.window
+        val display = rateView.display
+        val before = window?.attributes?.preferredDisplayModeId ?: 0
+        if (matchRate && window != null && display != null && videoFrameRate > 0) {
+            val current = display.mode.let { FrameRateMatch.Mode(it.modeId, it.physicalWidth, it.physicalHeight, it.refreshRate) }
+            val modes = display.supportedModes.map { FrameRateMatch.Mode(it.modeId, it.physicalWidth, it.physicalHeight, it.refreshRate) }
+            FrameRateMatch.pick(videoFrameRate, modes, current)?.let { id ->
+                window.attributes = window.attributes.apply { preferredDisplayModeId = id }
+            }
+        }
+        onDispose {
+            if (window != null && window.attributes.preferredDisplayModeId != before) {
+                window.attributes = window.attributes.apply { preferredDisplayModeId = before }
+            }
+        }
+    }
+
     // The screen stays on while the film plays.
     val view = LocalView.current
     DisposableEffect(playing) {
@@ -730,6 +772,7 @@ fun PlayerScreen(
             position = player.currentPosition
             if (player.duration > 0) duration = player.duration
             if (replayUntilMs >= 0 && position >= replayUntilMs + REPLAY_GRACE_MS) endReplay()
+            if (showInfo) droppedFrames = player.videoDecoderCounters?.droppedBufferCount ?: 0
             // A minute of playing well and a later failure counts as a new run of trouble (core PlaybackRecovery).
             if (playing) {
                 playingWellMs += TICK_MS
@@ -963,6 +1006,9 @@ fun PlayerScreen(
             }
         }
         if (bitmapCues.isNotEmpty()) BitmapSubtitles(bitmapCues, videoAspect)
+        if (showInfo) {
+            PlaybackInfo(player, position, droppedFrames, rateView.display, Modifier.align(Alignment.TopStart).padding(32.dp))
+        }
         val recoveringNow = recovering
         if (recoveringNow != null && !failed) {
             BasicText(
@@ -1356,13 +1402,47 @@ fun PlayerScreen(
                             },
                         )
                     }
+                    ScaryButton(
+                        stringResource(R.string.player_louder, if (boostStep == 0) stringResource(R.string.value_off) else "+${VolumeBoost.STEPS_MB[boostStep] / 100} dB"),
+                        onClick = {
+                            boostStep = (boostStep + 1) % VolumeBoost.STEPS_MB.size
+                            settings?.volumeBoost = boostStep
+                            poke()
+                        },
+                        modifier = Modifier.testTag(PLAYER_LOUDER_TAG),
+                    )
+                    ScaryButton(
+                        stringResource(R.string.player_match_rate, stringResource(if (matchRate) R.string.value_on else R.string.value_off)),
+                        onClick = {
+                            matchRate = !matchRate
+                            settings?.matchRefreshRate = matchRate
+                            if (matchRate) say(matchRateOnText)
+                            poke()
+                        },
+                        modifier = Modifier.testTag(PLAYER_MATCH_RATE_TAG),
+                    )
+                    ScaryButton(
+                        stringResource(R.string.player_info_toggle),
+                        onClick = {
+                            showInfo = !showInfo
+                            poke()
+                        },
+                        modifier = Modifier.testTag(PLAYER_INFO_TOGGLE_TAG),
+                    )
                 }
             }
         }
     }
 }
 
-/** The video: fit inside the screen, fill it (cropping the edges), or stretch to it. */
+/** The size of a picture of [aspect] fitted inside [width] × [height] (of [screenAspect]). */
+private fun fit(aspect: Float, screenAspect: Float, width: Dp, height: Dp): Pair<Dp, Dp> =
+    if (aspect > screenAspect) width to width / aspect else height * aspect to height
+
+/**
+ * The video: fit inside the screen, fill it (cropping the edges), stretch to it, zoom a wide film past its black bars,
+ * or show it as 4:3.
+ */
 @OptIn(UnstableApi::class)
 @Composable
 private fun Picture(player: ExoPlayer, aspect: Float, mode: Int) {
@@ -1373,7 +1453,9 @@ private fun Picture(player: ExoPlayer, aspect: Float, mode: Int) {
         val size = when (mode) {
             PICTURE_STRETCH -> Modifier.requiredSize(maxWidth, maxHeight)
             PICTURE_FILL -> if (aspect > screenAspect) Modifier.requiredSize(maxHeight * aspect, maxHeight) else Modifier.requiredSize(maxWidth, maxWidth / aspect)
-            else -> if (aspect > screenAspect) Modifier.requiredSize(maxWidth, maxWidth / aspect) else Modifier.requiredSize(maxHeight * aspect, maxHeight)
+            PICTURE_ZOOM -> fit(aspect, screenAspect, maxWidth, maxHeight).let { (w, h) -> Modifier.requiredSize(w * WIDE_FILM_ZOOM, h * WIDE_FILM_ZOOM) }
+            PICTURE_4_3 -> fit(4f / 3f, screenAspect, maxWidth, maxHeight).let { (w, h) -> Modifier.requiredSize(w, h) }
+            else -> fit(aspect, screenAspect, maxWidth, maxHeight).let { (w, h) -> Modifier.requiredSize(w, h) }
         }
         PlayerSurface(player = player, modifier = size.then(surface))
     }
@@ -1804,7 +1886,17 @@ private val SUBTITLE_SIZE_LABELS = listOf(R.string.player_size_small, R.string.p
 private const val PICTURE_FIT = 0
 private const val PICTURE_FILL = 1
 private const val PICTURE_STRETCH = 2
-private val PICTURE_LABELS = listOf(R.string.player_picture_fit, R.string.player_picture_fill, R.string.player_picture_stretch)
+private const val PICTURE_ZOOM = 3
+private const val PICTURE_4_3 = 4
+// A 2.39:1 film inside a 16:9 frame (black bars at top and bottom, and often at the sides too): 2.39 / 1.78.
+private const val WIDE_FILM_ZOOM = 1.34f
+private val PICTURE_LABELS = listOf(
+    R.string.player_picture_fit,
+    R.string.player_picture_fill,
+    R.string.player_picture_stretch,
+    R.string.player_picture_zoom,
+    R.string.player_picture_43,
+)
 private const val TAG = "ScaryPlayer"
 private const val SEEK_MS = 10_000L
 
@@ -1880,4 +1972,51 @@ private fun shiftedSubtitle(file: File, mimeType: String?, shiftMs: Long): File 
         out.writeText(SubtitleTiming.shift(file.readText(Charsets.UTF_8), mimeType, shiftMs), Charsets.UTF_8)
         out
     }.getOrElse { file }
+}
+
+/** The activity behind a view's context, through any wrappers (for its window). */
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/**
+ * The info screen (docs/PLAYER_PRO_PLAN.md, item 9): what plays and how well, to understand why a film stalls. Only
+ * technical facts of the video, never an address or a file name.
+ */
+@OptIn(UnstableApi::class)
+@Composable
+private fun PlaybackInfo(
+    player: ExoPlayer,
+    // The position, so the lines are read again with every tick of it.
+    @Suppress("UNUSED_PARAMETER") position: Long,
+    droppedFrames: Int,
+    display: android.view.Display?,
+    modifier: Modifier,
+) {
+    val video = player.videoFormat
+    val audio = player.audioFormat
+    val lines = buildList {
+        video?.let {
+            add(stringResource(R.string.player_stats_video, TrackNames.videoLine(it.width, it.height, it.sampleMimeType, it.colorInfo?.colorTransfer ?: -1, it.frameRate)))
+        }
+        audio?.let {
+            val parts = listOfNotNull(TrackNames.format(it.sampleMimeType), TrackNames.surround(it.channelCount) ?: if (it.channelCount > 0) "${it.channelCount} ch" else null, it.language)
+            if (parts.isNotEmpty()) add(stringResource(R.string.player_stats_audio, parts.joinToString(" · ")))
+        }
+        TrackNames.bitrate(video?.bitrate?.takeIf { it > 0 } ?: video?.peakBitrate ?: -1)?.let { add(stringResource(R.string.player_stats_bitrate, it)) }
+        add(stringResource(R.string.player_stats_buffer, ((player.bufferedPosition - player.currentPosition).coerceAtLeast(0L) / 1000).toInt()))
+        add(stringResource(R.string.player_stats_dropped, droppedFrames))
+        display?.mode?.let { add(stringResource(R.string.player_stats_display, "${it.physicalWidth}\u00D7${it.physicalHeight} @ ${TrackNames.fps(it.refreshRate)} Hz")) }
+    }
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier
+            .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+            .padding(16.dp)
+            .testTag(PLAYER_INFO_TAG),
+    ) {
+        lines.forEach { line -> BasicText(line, style = ScaryType.Caption.copy(color = Color.White, textDirection = TextDirection.Content)) }
+    }
 }
