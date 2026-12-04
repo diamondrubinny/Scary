@@ -96,9 +96,15 @@ if [ ! -f "$CERT" ]; then
 fi
 
 say "6/7 HTTPS in front of the relay"
+# A hosting panel (HestiaCP and the like) makes nginx listen on the server's own address (IP:443). nginx then picks
+# among those sites only, and never reaches a plain "listen 443" one: the panel's self-signed default answers instead.
+# So this site also listens on that address when it is one of this server's own.
+LISTEN_IP=""
+if [ -n "$THERE" ] && ip -4 addr show | grep -qw "inet $THERE"; then LISTEN_IP="    listen $THERE:443 ssl;"; fi
 cat > "/etc/nginx/conf.d/scary-sync.conf" <<NGINX
 server {
     listen 443 ssl;
+$LISTEN_IP
     server_name $NAME;
     ssl_certificate     /etc/letsencrypt/live/$NAME/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/$NAME/privkey.pem;
