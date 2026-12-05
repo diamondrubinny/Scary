@@ -52,6 +52,10 @@
     <string name="rd_sources_unreadable">Não foi possível ler a resposta da sua fonte. Confira o endereço.</string>
     <string name="rd_sources_none">Nenhum lançamento com link magnet foi encontrado.</string>
     <string name="rd_sources_none_filtered">Nada corresponde a este filtro.</string>
+    <string name="rd_sources_filter_cam">Gravações de cinema (CAM)</string>
+    <string name="rd_sources_cam">Gravado no cinema · baixa qualidade</string>
+    <string name="rd_sources_cam_note">Esta é uma gravação feita dentro de um cinema: imagem e som são fracos. Talvez ainda não exista outra cópia.</string>
+    <string name="rd_sources_none_cam">Nenhuma gravação de cinema foi encontrada. Se a sua fonte deixa CAM de fora nas próprias configurações, é lá que se muda isso.</string>
     <string name="rd_sources_found">Lançamentos encontrados: %1$d</string>
     <string name="rd_sources_seeders">Seeders: %1$d</string>
     <string name="rd_sources_not_configured">Nenhuma fonte configurada ainda.</string>

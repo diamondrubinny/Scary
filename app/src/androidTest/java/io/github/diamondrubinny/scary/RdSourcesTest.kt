@@ -5,6 +5,7 @@
 package io.github.diamondrubinny.scary
 
 import androidx.activity.compose.setContent
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.hasText
@@ -23,11 +24,13 @@ import io.github.diamondrubinny.scary.data.SourcesRepository
 import io.github.diamondrubinny.scary.ui.realdebrid.RD_SOURCES_CHECK_RESULT_TAG
 import io.github.diamondrubinny.scary.ui.realdebrid.RD_SOURCES_CHECK_TAG
 import io.github.diamondrubinny.scary.ui.realdebrid.RD_SOURCES_BEST_TAG
+import io.github.diamondrubinny.scary.ui.realdebrid.RD_SOURCES_CAM_NOTE_TAG
 import io.github.diamondrubinny.scary.ui.realdebrid.RD_SOURCES_CONFIRM_TAG
 import io.github.diamondrubinny.scary.ui.realdebrid.RD_SOURCES_FIELD_TAG
 import io.github.diamondrubinny.scary.ui.realdebrid.RD_SOURCES_INDEXER_TAG
 import io.github.diamondrubinny.scary.ui.realdebrid.RD_SOURCES_PULL_TAG
 import io.github.diamondrubinny.scary.ui.realdebrid.RD_SOURCES_SEARCH_TAG
+import io.github.diamondrubinny.scary.ui.realdebrid.RD_SOURCES_STATUS_TAG
 import io.github.diamondrubinny.scary.ui.realdebrid.RdSourcesActions
 import io.github.diamondrubinny.scary.ui.realdebrid.RdSourcesScreen
 import io.github.diamondrubinny.scary.ui.realdebrid.filterTag
@@ -145,5 +148,33 @@ class RdSourcesTest {
         assertTrue(pulled.isEmpty())
         rule.onNode(hasTestTag(RD_SOURCES_PULL_TAG)).performClick()
         assertEquals(listOf(bluRay), pulled)
+    }
+
+    @Test
+    fun cinemaRecordingsHaveTheirOwnFilterAndSayWhatTheyAre() {
+        val cam = release("Night.of.the.Living.Dead.2026.1080p.HDCAM", "c".repeat(40), 3000)
+        val pulled = mutableListOf<Releases.Candidate>()
+        show("indexer.example", RdSearchState.Ready(listOf(cam)), mutableListOf(), pulled)
+        val label = rule.activity.getString(R.string.rd_sources_cam)
+        // Listed, and named in words, for a screen reader too.
+        rule.onNode(hasTestTag(releaseTag(cam.magnet.infoHash)) and hasContentDescription(label, substring = true)).assertExists()
+        // Its own filter shows it; a quality filter does not.
+        rule.onNode(hasTestTag(filterTag(Releases.Filter.HD))).performScrollTo().performClick()
+        rule.onNode(hasTestTag(releaseTag(cam.magnet.infoHash))).assertDoesNotExist()
+        rule.onNode(hasTestTag(filterTag(Releases.Filter.CAM))).performScrollTo().performClick()
+        rule.onNode(hasTestTag(releaseTag(cam.magnet.infoHash))).assertExists()
+        // A recording is all there is: "Suggest the best" offers it, saying what it is, and adds nothing yet.
+        rule.onNode(hasTestTag(RD_SOURCES_BEST_TAG)).performClick()
+        rule.onNode(hasTestTag(RD_SOURCES_CAM_NOTE_TAG)).assertExists()
+        assertTrue(pulled.isEmpty())
+        rule.onNode(hasTestTag(RD_SOURCES_PULL_TAG)).performClick()
+        assertEquals(listOf(cam), pulled)
+    }
+
+    @Test
+    fun theCinemaFilterSaysWhereToLookWhenNoneCame() {
+        show("indexer.example", RdSearchState.Ready(listOf(small, bluRay)), mutableListOf(), mutableListOf())
+        rule.onNode(hasTestTag(filterTag(Releases.Filter.CAM))).performScrollTo().performClick()
+        rule.onNode(hasTestTag(RD_SOURCES_STATUS_TAG) and hasText(rule.activity.getString(R.string.rd_sources_none_cam))).assertExists()
     }
 }

@@ -2,11 +2,11 @@
 # Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary
 # Copyright 2026 diamondrubinny. See the LICENSE and NOTICE files.
 #
-# Once a week: builds SCARY's film feed (docs/CATALOG_REBUILD_PLAN.md) from Wikidata and Cinemeta and publishes it as
+# Every day: builds SCARY's film feed (docs/CATALOG_REBUILD_PLAN.md) from Wikidata and Cinemeta and publishes it as
 # feed.json on the "film-feed" release, where the TV downloads it. The library then changes without an app update.
 #
 # Nothing is published unless the builder's own checks pass: the file's rules (the same ones the app enforces when it
-# reads it), and that the feed did not shrink against the one published before. A failure here leaves last week's feed
+# reads it), and that the feed did not shrink against the one published before. A failure here leaves the last good feed
 # in place, which is the safe outcome; the job's log lists what was added and removed.
 #
 # No secrets are used: both sources are public and need no key. The job can write releases and nothing else.
@@ -14,7 +14,8 @@ name: Film feed
 
 on:
   schedule:
-    - cron: "41 2 * * 4"
+    # Daily: the TV downloads the feed once a day, so a film that came out reaches it within about a day.
+    - cron: "41 2 * * *"
   workflow_dispatch:
 
 permissions:
@@ -55,6 +56,6 @@ jobs:
         run: |
           if ! gh release view film-feed > /dev/null 2>&1; then
             gh release create film-feed --title "Film feed" --prerelease \
-              --notes "SCARY's films and home rows, rebuilt every week from Wikidata (CC0) and Cinemeta. Data only; the app downloads feed.json from here."
+              --notes "SCARY's films and home rows, rebuilt every day from Wikidata (CC0) and Cinemeta. Data only; the app downloads feed.json from here."
           fi
           gh release upload film-feed dist/feed.json --clobber

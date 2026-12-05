@@ -344,6 +344,8 @@ fun PlayerScreen(
     var introDismissed by remember { mutableStateOf(false) }
 
     val playPauseFocus = remember { FocusRequester() }
+    // "Skip intro" takes the focus when it shows with the controls up: OK then skips, as the button says.
+    val skipIntroFocus = remember { FocusRequester() }
     val bookmarkListFocus = remember { FocusRequester() }
     val tracksFocus = remember { FocusRequester() }
     val nextFocus = remember { FocusRequester() }
@@ -916,6 +918,7 @@ fun PlayerScreen(
                 showBookmarks -> bookmarkListFocus.requestFocus()
                 showEpisodes -> episodeFocus.requestFocus()
                 showTogether -> togetherFocus.requestFocus()
+                showIntro && controlsVisible && !failed -> skipIntroFocus.requestFocus()
                 controlsVisible || failed -> playPauseFocus.requestFocus()
                 else -> rootFocus.requestFocus()
             }
@@ -1170,6 +1173,7 @@ fun PlayerScreen(
                 stringResource(R.string.player_skip_intro),
                 onClick = ::skipIntro,
                 primary = true,
+                focusRequester = skipIntroFocus,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(horizontal = 48.dp, vertical = 140.dp).testTag(PLAYER_SKIP_INTRO_TAG),
             )
         }

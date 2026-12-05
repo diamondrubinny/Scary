@@ -46,7 +46,10 @@ object Releases {
         val score: Int get() = score(this)
     }
 
-    enum class Filter(val resolution: Resolution?) { ALL(null), UHD(Resolution.UHD), FULL_HD(Resolution.FULL_HD), HD(Resolution.HD), SD(Resolution.SD) }
+    /** [CAM]: the cinema recordings alone, for a film that is only in cinemas yet. */
+    enum class Filter(val resolution: Resolution?, val camOnly: Boolean = false) {
+        ALL(null), UHD(Resolution.UHD), FULL_HD(Resolution.FULL_HD), HD(Resolution.HD), SD(Resolution.SD), CAM(null, camOnly = true)
+    }
 
     enum class Sort { SMART, SEEDERS, SIZE }
 
@@ -105,7 +108,9 @@ object Releases {
     /** The releases the viewer asked to see, best first; the same release from two sites is listed once. */
     fun arrange(candidates: List<Candidate>, filter: Filter, sort: Sort): List<Candidate> {
         val unique = candidates.groupBy { it.magnet.infoHash }.map { (_, same) -> same.maxBy { it.seeders } }
-        val shown = unique.filter { filter.resolution == null || it.tags.resolution == filter.resolution }
+        val shown = unique.filter {
+            (filter.resolution == null || it.tags.resolution == filter.resolution) && (!filter.camOnly || it.tags.origin == Origin.CAM)
+        }
         return when (sort) {
             Sort.SMART -> shown.sortedWith(compareByDescending<Candidate> { it.score }.thenByDescending { it.seeders }.thenBy { it.title })
             Sort.SEEDERS -> shown.sortedWith(compareByDescending<Candidate> { it.seeders }.thenBy { it.title })
@@ -113,7 +118,13 @@ object Releases {
         }
     }
 
-    /** The release "Suggest the best" offers: the top of the smart order, never a cinema recording. */
-    fun best(candidates: List<Candidate>): Candidate? =
-        arrange(candidates, Filter.ALL, Sort.SMART).firstOrNull { it.tags.origin != Origin.CAM }
+    /**
+     * The release "Suggest the best" offers: the top of the smart order, never a cinema recording while anything else
+     * was found. When cinema recordings are all there is (a film still in cinemas), the best of them, which the screen
+     * offers saying what it is; the viewer still says yes before anything is added.
+     */
+    fun best(candidates: List<Candidate>): Candidate? {
+        val ordered = arrange(candidates, Filter.ALL, Sort.SMART)
+        return ordered.firstOrNull { it.tags.origin != Origin.CAM } ?: ordered.firstOrNull()
+    }
 }

@@ -103,6 +103,9 @@ fun releaseTag(infoHash: String) = "release:$infoHash"
 /** A filter's button: its name for the test tag. */
 fun filterTag(filter: Releases.Filter) = "filter:${filter.name}"
 
+/** The words a cinema recording's confirmation carries. */
+const val RD_SOURCES_CAM_NOTE_TAG = "rdSourcesCamNote"
+
 class RdSourcesActions(
     val onSearch: (String) -> Unit,
     val onPull: (Releases.Candidate) -> Unit,
@@ -237,13 +240,16 @@ fun RdSourcesScreen(
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Releases.Filter.entries.forEach { option ->
-                val name = option.resolution?.label ?: stringResource(R.string.rd_sources_filter_all)
+                val name = when {
+                    option.camOnly -> stringResource(R.string.rd_sources_filter_cam)
+                    else -> option.resolution?.label ?: stringResource(R.string.rd_sources_filter_all)
+                }
                 // The chosen one carries a tick, not only a colour.
                 ScaryButton(if (option == filter) "$name ✓" else name, onClick = { filter = option }, quiet = option != filter, modifier = Modifier.testTag(filterTag(option)))
             }
         }
         BasicText(
-            text = statusText(search, pull, all.size, shown.size),
+            text = statusText(search, pull, all.size, shown.size, filter.camOnly),
             style = ScaryType.BodyStrong.copy(color = ScaryColors.Candle),
             modifier = Modifier.testTag(RD_SOURCES_STATUS_TAG).semantics { liveRegion = LiveRegionMode.Polite },
         )
@@ -271,7 +277,7 @@ private fun sortName(sort: Releases.Sort): String = stringResource(
 
 /** The pull's news while there is some; otherwise the search's. */
 @Composable
-private fun statusText(search: RdSearchState, pull: RdPullState, found: Int, shown: Int): String = when {
+private fun statusText(search: RdSearchState, pull: RdPullState, found: Int, shown: Int, camOnly: Boolean = false): String = when {
     pull != RdPullState.Idle -> pullText(pull)
     search == RdSearchState.Idle -> stringResource(R.string.rd_sources_idle)
     search == RdSearchState.Loading -> stringResource(R.string.rd_sources_loading)
@@ -281,15 +287,16 @@ private fun statusText(search: RdSearchState, pull: RdPullState, found: Int, sho
     search == RdSearchState.NeedsFilm -> stringResource(R.string.rd_sources_needs_film)
     search == RdSearchState.TorOff -> stringResource(R.string.rd_tor_off)
     found == 0 -> stringResource(R.string.rd_sources_none)
+    shown == 0 && camOnly -> stringResource(R.string.rd_sources_none_cam)
     shown == 0 -> stringResource(R.string.rd_sources_none_filtered)
     else -> stringResource(R.string.rd_sources_found, shown)
 }
 
-/** "1080p · BluRay · HEVC · 8.0 GB · Seeders: 120 · Site". */
+/** "1080p · BluRay · HEVC · 8.0 GB · Seeders: 120 · Site"; a cinema recording says so in words. */
 @Composable
 private fun detail(release: Releases.Candidate): String = listOfNotNull(
     release.tags.resolution.label,
-    release.tags.origin.label.ifEmpty { null },
+    if (release.tags.origin == Releases.Origin.CAM) stringResource(R.string.rd_sources_cam) else release.tags.origin.label.ifEmpty { null },
     release.tags.codec.label.ifEmpty { null },
     size(release.sizeBytes).ifEmpty { null },
     if (release.seeders >= 0) stringResource(R.string.rd_sources_seeders, release.seeders) else null,
@@ -350,6 +357,9 @@ private fun ReleaseDialog(release: Releases.Candidate, choose: Boolean, preferre
                 modifier = Modifier.semantics { heading() },
             )
             BasicText(detail(release), style = ScaryType.Caption.copy(color = ScaryColors.Candle, textDirection = TextDirection.Content))
+            if (release.tags.origin == Releases.Origin.CAM) {
+                BasicText(stringResource(R.string.rd_sources_cam_note), style = ScaryType.BodyStrong, modifier = Modifier.testTag(RD_SOURCES_CAM_NOTE_TAG))
+            }
             BasicText(stringResource(if (choose) R.string.debrid_pull_confirm else R.string.rd_sources_pull_confirm), style = ScaryType.Body)
             if (choose) {
                 // Both accounts are connected: the viewer says where this release goes, each time. The one added to

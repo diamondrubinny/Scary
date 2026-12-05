@@ -52,6 +52,10 @@
     <string name="rd_sources_unreadable">Не удалось прочитать ответ источника. Проверьте адрес.</string>
     <string name="rd_sources_none">Релизы с magnet-ссылкой не найдены.</string>
     <string name="rd_sources_none_filtered">Под этот фильтр ничего не подходит.</string>
+    <string name="rd_sources_filter_cam">Записи из кинотеатра (CAM)</string>
+    <string name="rd_sources_cam">Запись в кинотеатре · низкое качество</string>
+    <string name="rd_sources_cam_note">Это запись, сделанная в кинозале: изображение и звук плохого качества. Другой копии может ещё не быть.</string>
+    <string name="rd_sources_none_cam">Записей из кинотеатра не найдено. Если ваш источник исключает CAM в своих настройках, изменить это можно там.</string>
     <string name="rd_sources_found">Найдено релизов: %1$d</string>
     <string name="rd_sources_seeders">Сиды: %1$d</string>
     <string name="rd_sources_not_configured">Источник ещё не настроен.</string>

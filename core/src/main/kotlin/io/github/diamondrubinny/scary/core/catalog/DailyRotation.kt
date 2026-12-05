@@ -5,7 +5,7 @@
 package io.github.diamondrubinny.scary.core.catalog
 
 /**
- * A home row begins with other films each day. The feed changes once a week and by little, and a row holds up to
+ * A home row begins with other films each day. The feed changes once a day and by little, and a row holds up to
  * eighty films of which a TV shows six without scrolling, so the same six stood at the front day after day. Each day
  * the row is turned by one screenful: the films keep their order, the row only starts further along, and after its
  * last film comes its first. A row comes back to its own beginning once it has gone all the way round.
@@ -22,9 +22,9 @@ object DailyRotation {
 
     /**
      * Rows that say something by their order and are never turned: the newest films stand first in "New nightmares",
-     * and a row turned would put an older one in front.
+     * and in "New in cinemas", and a row turned would put an older one in front.
      */
-    val FIXED_ROWS: Set<String> = setOf("new_nightmares")
+    val FIXED_ROWS: Set<String> = setOf("in_cinemas", "new_nightmares")
 
     /** [ids] as the row [rowId] shows them on [day] (days since 1970, in the viewer's own time). */
     fun <T> turned(ids: List<T>, rowId: String, day: Long): List<T> {

@@ -52,6 +52,10 @@
     <string name="rd_sources_unreadable">تعذّرت قراءة رد مصدرك. تحقق من العنوان.</string>
     <string name="rd_sources_none">لم يُعثر على نتائج برابط مغناطيسي.</string>
     <string name="rd_sources_none_filtered">لا شيء يطابق هذا الفلتر.</string>
+    <string name="rd_sources_filter_cam">تسجيلات السينما (CAM)</string>
+    <string name="rd_sources_cam">مسجّل في السينما · جودة منخفضة</string>
+    <string name="rd_sources_cam_note">هذا تسجيل من داخل قاعة سينما: الصورة والصوت بجودة منخفضة. قد لا توجد نسخة أخرى بعد.</string>
+    <string name="rd_sources_none_cam">لم يُعثر على تسجيلات سينما. إذا كان مصدرك يستبعد CAM في إعداداته، فمن هناك يمكن تغيير ذلك.</string>
     <string name="rd_sources_found">النتائج: %1$d</string>
     <string name="rd_sources_seeders">المشاركون: %1$d</string>
     <string name="rd_sources_not_configured">لم يُعدّ أي مصدر بعد.</string>

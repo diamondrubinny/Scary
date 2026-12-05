@@ -16,7 +16,7 @@ import kotlinx.serialization.json.Json
 import java.time.Year
 
 /**
- * The film feed (docs/CATALOG_REBUILD_PLAN.md): every film and every home row, built each week from public data by
+ * The film feed (docs/CATALOG_REBUILD_PLAN.md): every film and every home row, built each day from public data by
  * tools/catalog/build_feed.py and downloaded by the TV, so the library changes without an app update. Facts only:
  * titles, year, director, subgenres, IMDb's rating and other genres, and which films each row holds, in order. Beside
  * the horror films it holds thrillers and horror series, each marked as what it is. No synopsis and no fear level,
