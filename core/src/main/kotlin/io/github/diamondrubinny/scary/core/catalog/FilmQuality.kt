@@ -33,7 +33,7 @@ object FilmQuality {
     private val NO_FEAR_GENRES = setOf("war", "comedy", "romance", "musical", "music", "biography", "history", "western", "sport")
 
     /** The rows whose point is what is new: this year's films and series, and the category of new films. */
-    private val NEW_ROWS = setOf("horror_new", "series_new", "new_nightmares")
+    private val NEW_ROWS = setOf("horror_new", "series_new", "new_nightmares", "in_cinemas", "series_fresh")
 
     fun isNewRow(rowId: String): Boolean = rowId in NEW_ROWS
 

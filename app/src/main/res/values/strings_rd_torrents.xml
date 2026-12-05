@@ -52,6 +52,10 @@
     <string name="rd_sources_unreadable">Your source\'s answer could not be read. Check the address.</string>
     <string name="rd_sources_none">No releases with a magnet link were found.</string>
     <string name="rd_sources_none_filtered">Nothing matches this filter.</string>
+    <string name="rd_sources_filter_cam">Cinema recordings (CAM)</string>
+    <string name="rd_sources_cam">Recorded in a cinema · low quality</string>
+    <string name="rd_sources_cam_note">This is a recording made in a cinema: the picture and sound are poor. There may be no other copy yet.</string>
+    <string name="rd_sources_none_cam">No cinema recordings were found. If your source leaves CAM out in its own settings, that is where to change it.</string>
     <string name="rd_sources_found">Releases found: %1$d</string>
     <string name="rd_sources_seeders">Seeders: %1$d</string>
     <string name="rd_sources_not_configured">No source is set up yet.</string>

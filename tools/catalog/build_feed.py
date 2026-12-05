@@ -70,6 +70,9 @@ MAX_NAME = 80
 MAX_ABOUT = 900
 MAX_ROW = 80
 MIN_ROW = 12
+# "New in cinemas": horror released (anywhere, to the day, by Wikidata) this many days ago at most. Wikidata does not say
+# when a film leaves cinemas or reaches streaming, so the window stands in for "still showing".
+IN_CINEMAS_DAYS = 60
 MAX_FILMS = 12_000
 # The feed may not shrink by more than this against the one published before: a bad day at a source is not published.
 MAX_DROP = 0.05
@@ -545,6 +548,8 @@ NOT_A_STORY = {"Reality-TV", "Game-Show", "Talk-Show", "Short", "Biography", "Hi
 NOT_A_STORY_WORDS = words("host(?:s|ed by)?\\b", "web series", "youtube", "podcast", "reality", "documentary", "docu", "true stor",
                           "real-life", "real life", "investigat\\w* (?:real|actual)", "re-?enact", "comedians?\\b", "sketch")
 SERIES_ROWS = [
+    # New series first: the series tab opens with them (build_rows).
+    ("series_fresh", lambda f, text, today: f["y"] >= today.year - 2),
     ("series_ghosts", lambda f, text, today: bool(words(*SUPERNATURAL, *HAUNTED).search(text))),
     ("series_monsters", lambda f, text, today: bool(words(*ZOMBIES, *VAMPIRES, *CREATURES).search(text))),
     ("series_killers", lambda f, text, today: bool(words("serial killer", "killer", "slasher", "murder", "masked", "stalk").search(text))
@@ -554,7 +559,6 @@ SERIES_ROWS = [
     ("series_anthology", lambda f, text, today: bool(words("anthology", "each episode", "each season", "every episode", "stand-?alone").search(text))),
     ("series_scifi_horror", lambda f, text, today: "Sci-Fi" in f.get("g", [])),
     ("series_comedy", lambda f, text, today: "Comedy" in f.get("g", [])),
-    ("series_fresh", lambda f, text, today: f["y"] >= today.year - 2),
     ("series_classic", lambda f, text, today: f["y"] <= 2005 and f.get("r", 0) >= 6.5),
 ]
 
@@ -623,6 +627,9 @@ def build_rows(films, fresh, popular, about, today, more=None):
     # The newest first: what is in cinemas now leads, then back through the year. Never one not out yet.
     # A film of this year or the last: an old one re-released somewhere (Beware Boiúna, 2022, out again in Nov 2026) is not new.
     new = [f for f in everyone if year_ago <= f.get("rel", "") <= today.isoformat() and f["y"] >= today.year - 1]
+    # New in cinemas: the last weeks of "New nightmares", newest first, as its own row at the top.
+    lately = (today - datetime.timedelta(days=IN_CINEMAS_DAYS)).isoformat()
+    add("in_cinemas", [f["imdb"] for f in sorted((f for f in new if f["rel"] >= lately), key=lambda f: (f["rel"], f.get("p", 0), f.get("r", 0)), reverse=True)])
     add("new_nightmares", [f["imdb"] for f in sorted(new, key=lambda f: (f["rel"], f.get("p", 0), f.get("r", 0)), reverse=True)])
     # Popular now: Cinemeta's order; without it, the best known films of the last five years.
     recent = sorted((f for f in everyone if f["y"] >= today.year - 5 and f.get("r", 0) >= 5.5), key=by_fame)
@@ -644,8 +651,17 @@ def build_rows(films, fresh, popular, about, today, more=None):
     add("thrillers", (more or {}).get("thriller", []))
     thrillers = sorted((f for f in by_id.values() if f.get("k") == "thriller"), key=by_fame)
     add("crime_thriller", [f["imdb"] for f in thrillers if "Crime" in f.get("g", [])])
+    # The series tab begins with what is new, then the must-see and the dark suspense rows.
+    series_rows = list(series_category_rows(by_id, more, today))
+    add(*series_rows[0])
     add("series_must", (more or {}).get("series", []))
     add("series_suspense", (more or {}).get("series_dark", []))
+    for row in series_rows[1:]:
+        add(*row)
+    return rows, everywhere
+
+
+def series_category_rows(by_id, more, today):
     # The series tab's rows, one subject each, from what each series is about (its description and IMDb's genres),
     # best rated first. A series may be in more than one. A row with fewer than MIN_ROW series is left out.
     # Stories only: a hosted show, a web series or true accounts (BuzzFeed Unsolved, Joe Bob Briggs, A Haunting led
@@ -657,8 +673,7 @@ def build_rows(films, fresh, popular, about, today, more=None):
         key=by_fame,
     )
     for row_id, fits in SERIES_ROWS:
-        add(row_id, [f["imdb"] for f in series if fits(f, f["t"]["en"] + ". " + SERIES_ABOUT.get(f["imdb"], ""), today)])
-    return rows, everywhere
+        yield row_id, [f["imdb"] for f in series if fits(f, f["t"]["en"] + ". " + SERIES_ABOUT.get(f["imdb"], ""), today)]
 
 
 def keep_known(films, previous, base_ids):

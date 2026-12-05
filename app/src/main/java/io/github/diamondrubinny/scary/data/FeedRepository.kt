@@ -22,7 +22,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 /**
- * SCARY's film feed (docs/CATALOG_REBUILD_PLAN.md, core FilmFeed): every film and every home row, built each week from
+ * SCARY's film feed (docs/CATALOG_REBUILD_PLAN.md, core FilmFeed): every film and every home row, built each day from
  * public data and published on the repository's "film-feed" release. The newest good copy is used: the one this TV
  * downloaded, or the one packed in the app when it was built, so there are films at the first start and without a
  * network. A copy downloaded while the app runs becomes the library at the next refresh of the home screen.

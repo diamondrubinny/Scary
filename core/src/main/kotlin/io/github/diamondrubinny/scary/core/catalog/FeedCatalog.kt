@@ -21,6 +21,7 @@ object FeedCatalog {
 
     // In the feed's own order; the ids are the app's categories' (core Categories), so each row goes on from Cinemeta.
     private val names: Map<String, Name> = linkedMapOf(
+        "in_cinemas" to Name("חדש בקולנוע", "New in cinemas", "Novos nos cinemas", "Новинки кино", "جديد السينما"),
         "new_nightmares" to Name("סיוטים חדשים", "New nightmares", "Novos pesadelos", "Новые кошмары", "كوابيس جديدة"),
         "popular" to Name("כולם צופים עכשיו", "Everyone is watching", "Todo mundo está vendo", "Сейчас смотрят все", "الجميع يشاهد الآن"),
         "max_fear" to Name("הכי מדורגים", "The highest rated", "Os mais bem avaliados", "С самым высоким рейтингом", "الأعلى تقييمًا"),
@@ -48,6 +49,7 @@ object FeedCatalog {
         "european_horror" to Name("אימה אירופית", "European horror", "Terror europeu", "Европейский хоррор", "رعب أوروبي"),
         "thrillers" to Name("מותחנים אפלים", "Dark thrillers", "Suspenses sombrios", "Мрачные триллеры", "أفلام إثارة قاتمة"),
         "crime_thriller" to Name("מותחני פשע וחקירה", "Crime and investigation", "Crime e investigação", "Преступления и расследования", "جريمة وتحقيق"),
+        "series_fresh" to Name("סדרות אימה חדשות", "New horror series", "Séries de terror novas", "Новые хоррор-сериалы", "مسلسلات رعب جديدة"),
         "series_must" to Name("סדרות אימה שחובה לראות", "Horror series you can't skip", "Séries de terror imperdíveis", "Хоррор-сериалы, которые нельзя пропустить", "مسلسلات رعب لا تُفوَّت"),
         "series_suspense" to Name("סדרות מתח אפלות", "Dark suspense series", "Séries de suspense sombrio", "Мрачные сериалы-триллеры", "مسلسلات تشويق مظلمة"),
         "series_ghosts" to Name("רוחות, שדים ובתים רדופים", "Ghosts, demons and haunted houses", "Fantasmas, demônios e casas assombradas", "Призраки, демоны и дома с привидениями", "أشباح وشياطين وبيوت مسكونة"),
@@ -58,7 +60,6 @@ object FeedCatalog {
         "series_anthology" to Name("סיפור אחר בכל עונה", "A new story every season", "Uma história nova a cada temporada", "Новая история каждый сезон", "قصة جديدة كل موسم"),
         "series_scifi_horror" to Name("אימה ומדע בדיוני", "Horror and science fiction", "Terror e ficção científica", "Ужасы и фантастика", "رعب وخيال علمي"),
         "series_comedy" to Name("אימה עם חיוך", "Horror with a grin", "Terror com um sorriso", "Ужасы с усмешкой", "رعب مع ابتسامة"),
-        "series_fresh" to Name("סדרות אימה חדשות", "New horror series", "Séries de terror novas", "Новые хоррор-сериалы", "مسلسلات رعب جديدة"),
         "series_classic" to Name("סדרות אימה קלאסיות", "Classic horror series", "Séries de terror clássicas", "Классические хоррор-сериалы", "مسلسلات رعب كلاسيكية"),
     )
 

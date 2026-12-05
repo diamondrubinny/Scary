@@ -52,6 +52,10 @@
     <string name="rd_sources_unreadable">לא הצלחנו לקרוא את תשובת המקור. בדקו את הכתובת.</string>
     <string name="rd_sources_none">לא נמצאו תוצאות עם קישור מגנט.</string>
     <string name="rd_sources_none_filtered">אין תוצאות שמתאימות לסינון הזה.</string>
+    <string name="rd_sources_filter_cam">הקלטות קולנוע (CAM)</string>
+    <string name="rd_sources_cam">הקלטה מהקולנוע · איכות נמוכה</string>
+    <string name="rd_sources_cam_note">זו הקלטה מתוך אולם קולנוע: התמונה והקול באיכות נמוכה. ייתכן שעדיין אין גרסה אחרת.</string>
+    <string name="rd_sources_none_cam">לא נמצאו הקלטות קולנוע. אם המקור שלכם מסנן CAM בהגדרות שלו, שם אפשר לשנות זאת.</string>
     <string name="rd_sources_found">תוצאות שנמצאו: %1$d</string>
     <string name="rd_sources_seeders">משתפים: %1$d</string>
     <string name="rd_sources_not_configured">עדיין לא הוגדר מקור.</string>

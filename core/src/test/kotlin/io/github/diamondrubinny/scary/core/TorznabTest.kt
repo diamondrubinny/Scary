@@ -148,7 +148,21 @@ class TorznabTest {
         assertEquals(listOf(camBusy, hdBusy, bluRay, uhdDead), Releases.arrange(all, Filter.ALL, Sort.SEEDERS))
         assertEquals(listOf(uhdDead, bluRay, camBusy, hdBusy), Releases.arrange(all, Filter.ALL, Sort.SIZE))
         assertEquals(listOf(bluRay, camBusy), Releases.arrange(all, Filter.FULL_HD, Sort.SMART))
-        assertNull(Releases.best(listOf(camBusy)))
+        // The CAM filter shows the cinema recordings alone.
+        assertEquals(listOf(camBusy), Releases.arrange(all, Filter.CAM, Sort.SMART))
+        assertEquals(emptyList<Releases.Candidate>(), Releases.arrange(listOf(bluRay, hdBusy), Filter.CAM, Sort.SMART))
+    }
+
+    @Test
+    fun `a cinema recording is suggested only when nothing else was found`() {
+        val camBusy = candidate("Film.2026.1080p.HDCAM", "d".repeat(40), 9000, 3)
+        val camQuiet = candidate("Film.2026.TS.XviD", "e".repeat(40), 40, 1)
+        val sdDead = candidate("Film.2026.DVDRip", "f".repeat(40), 0, 1)
+        // Anything that is not a recording comes first, even an SD file nobody shares.
+        assertEquals(sdDead, Releases.best(listOf(camBusy, sdDead, camQuiet)))
+        // Recordings alone: the best of them, by the smart order.
+        assertEquals(camBusy, Releases.best(listOf(camQuiet, camBusy)))
+        assertNull(Releases.best(emptyList()))
     }
 
     @Test
