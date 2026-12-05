@@ -1,0 +1,3 @@
+Release cold start, ms (emulator, API 30 TV, 3 runs)
+as installed: 1377 1411 1427
+speed-profile: 1373 1505 1411
