@@ -461,7 +461,8 @@ class ScaryUiTest {
             rule.onNodeWithContentDescription(text(R.string.search_title)).performClick()
             waitFor(hasSetTextAction())
             rule.onNode(hasSetTextAction()).performTextInput("shining")
-            val card = hasContentDescription("The Shining", substring = true)
+            // By title and year: the full index also holds the 1997 series of the same name.
+            val card = hasContentDescription("${film.title}, ${film.year}", substring = true)
             waitFor(card)
             rule.onAllNodes(card)[0].performClick()
             waitFor(hasTestTag(REMIND_TAG))

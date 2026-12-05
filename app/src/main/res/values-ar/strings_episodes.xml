@@ -13,5 +13,6 @@
     <string name="player_next_missing">الحلقة التالية ليست في حسابك بعد.</string>
     <string name="player_next_episode_in">الحلقة التالية بعد %1$d</string>
     <string name="player_skip_intro">تخطّي المقدمة</string>
+    <string name="player_intro_hint">لتخطي المقدمات: اقفز فوق مقدمة هذه الحلقة بالسهم → (10 ثوانٍ لكل ضغطة). من الحلقة التالية، سيعرض SCARY \"تخطّي المقدمة\".</string>
     <string name="player_skip_credits">تخطّي شارة النهاية</string>
 </resources>

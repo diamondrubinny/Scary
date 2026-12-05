@@ -13,5 +13,6 @@
     <string name="player_next_missing">הפרק הבא עוד לא נמצא בחשבון שלכם.</string>
     <string name="player_next_episode_in">הפרק הבא בעוד %1$d</string>
     <string name="player_skip_intro">דילוג על הפתיח</string>
+    <string name="player_intro_hint">כדי לדלג על פתיחים: קפצו מעל הפתיח של הפרק הזה עם → (10 שניות בכל לחיצה). מהפרק הבא, SCARY יציע \"דילוג על הפתיח\".</string>
     <string name="player_skip_credits">דילוג על הקרדיטים</string>
 </resources>
