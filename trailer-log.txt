@@ -1,0 +1,20 @@
+--------- beginning of main
+--------- beginning of system
+12-11 16:37:01.215 10785 10785 I ScaryTrailer: WebView 90.0.4430.91: loading
+12-11 16:37:01.548 10785 10785 D ScaryTrailer: console: Unrecognized feature: 'picture-in-picture'.
+12-11 16:37:01.549 10785 10785 D ScaryTrailer: console: Unrecognized feature: 'web-share'.
+12-11 16:37:01.756 10785 10785 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-bitness'.
+12-11 16:37:01.756 10785 10785 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-full-version-list'.
+12-11 16:37:01.756 10785 10785 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-wow64'.
+12-11 16:37:01.756 10785 10785 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-form-factors'.
+12-11 16:37:02.175 10785 10785 I ScaryTrailer: WebView 90.0.4430.91: trailer 1/2 atjH_jEr1Io nocookie: YouTube player ready
+12-11 16:37:02.367 10785 10785 I ScaryTrailer: WebView 90.0.4430.91: trailer 1/2 atjH_jEr1Io nocookie: YouTube error 150
+12-11 16:37:02.380 10785 10785 I ScaryTrailer: WebView 90.0.4430.91: loading
+12-11 16:37:02.673 10785 10785 D ScaryTrailer: console: Unrecognized feature: 'picture-in-picture'.
+12-11 16:37:02.673 10785 10785 D ScaryTrailer: console: Unrecognized feature: 'web-share'.
+12-11 16:37:02.772 10785 10785 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-bitness'.
+12-11 16:37:02.772 10785 10785 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-full-version-list'.
+12-11 16:37:02.772 10785 10785 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-wow64'.
+12-11 16:37:02.773 10785 10785 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-form-factors'.
+12-11 16:37:03.048 10785 10785 I ScaryTrailer: WebView 90.0.4430.91: trailer 2/2 atjH_jEr1Io youtube: YouTube player ready
+12-11 16:37:03.238 10785 10785 I ScaryTrailer: WebView 90.0.4430.91: trailer 2/2 atjH_jEr1Io youtube: YouTube error 150
