@@ -89,6 +89,20 @@ class PeopleRules(unittest.TestCase):
         self.assertNotIn("Q11", kept)   # one film in the feed
         self.assertNotIn("Q30", kept)   # one film in the feed
 
+    def test_a_person_overrides_leave_out_is_not_listed(self):
+        feed_ids = [f"tt000000{n}" for n in range(1, 5)]
+        credits = {imdb: {"d": ["Q10"], "a": ["Q20"]} for imdb in feed_ids}
+        self.assertEqual(set(PEOPLE.select(credits, feed_ids)), {"Q10", "Q20"})
+        self.assertEqual(set(PEOPLE.select(credits, feed_ids, {"Q20"})), {"Q10"})
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "overrides.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump({"excludePeople": ["Q20", "tt0000001", "Q0", 7, "Q20; rm"]}, handle)
+            self.assertEqual(PEOPLE.left_out(path), {"Q20"})
+            self.assertEqual(PEOPLE.left_out(os.path.join(folder, "none.json")), set())
+        # The file in the repository is one both builders read.
+        self.assertEqual(PEOPLE.left_out(), set())
+
     def test_a_film_is_asked_again_only_when_its_turn_comes(self):
         today = datetime.date(2026, 12, 19)
         self.assertTrue(PEOPLE.due("tt0077651", None, today))

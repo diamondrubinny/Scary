@@ -50,7 +50,7 @@ it was published a minute before. The manifest is uploaded last, so it never nam
 |---|---|
 | A forged or broken file reaches the TV | Fixed address on GitHub, redirects to GitHub's own hosts only, the manifest's SHA-256 and size checked before use, a strict reader, the last good copy kept |
 | A huge file, or a small file that unpacks to a huge one | A limit on the packed bytes while downloading and on the unpacked bytes while unpacking |
-| A malicious Wikidata edit (an offensive "name", a person who was not in the film) | Names cleaned and checked by script, a minimum of films, the "shrank" check, and `overrides.json` to take a person out (to be added with the app's side) |
+| A malicious Wikidata edit (an offensive "name", a person who was not in the film) | Names cleaned and checked by script, a minimum of films, the "shrank" check, and `excludePeople` in `overrides.json` to take a person out |
 | The job gets more rights than it needs | No secret; it writes to the release only |
 
 Nothing about the viewer is sent anywhere new: the TV makes plain GETs of fixed files, as for `feed.json`.
@@ -78,5 +78,8 @@ Signing the manifest (so a taken-over release could not serve a library of its o
   The screens for people wait for their designs.
 - The requests are plain GETs of fixed addresses on GitHub, with no query, cookie or identifier: at most the
   manifest and two files a day, in place of one file.
-- Not done yet: the catalog status and "update now" in settings (needs a design), and people in `overrides`.
+- Taking a person out: add their Wikidata id to `excludePeople` in `tools/catalog/overrides.json`. The next daily
+  build leaves them out, and every TV drops them with its next download. This is also the way to honour a person's
+  request not to be listed.
+- Not done yet: the catalog status and "update now" in settings (needs a design).
 

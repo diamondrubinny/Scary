@@ -32,6 +32,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, ".cache", "wikidata-people.json")
+OVERRIDES = os.path.join(HERE, "overrides.json")
 VERSION = 1
 SOURCE = "Wikidata (CC0 1.0), https://www.wikidata.org"
 LANGS = ["en", "he", "ru", "pt", "ar"]
@@ -133,10 +134,22 @@ def due(imdb, fetched, today):
     return age >= REFRESH_DAYS + int(imdb[2:]) % REFRESH_DAYS - REFRESH_DAYS // 2
 
 
-def select(credits, feed_ids):
+def left_out(path=OVERRIDES):
+    """
+    The people overrides.json keeps out of the index, by Wikidata id ('excludePeople'): a wrong or vandalised entry,
+    or a person who asked not to be listed. Only ids are read; anything that is not an id is ignored.
+    """
+    if not os.path.exists(path):
+        return set()
+    with open(path, encoding="utf-8") as handle:
+        listed = json.load(handle).get("excludePeople", [])
+    return {q for q in listed if isinstance(q, str) and QID.match(q)}
+
+
+def select(credits, feed_ids, excluded=frozenset()):
     """
     The people worth a page: {qid: {"d": [imdb, ...], "a": [imdb, ...]}} for those with enough films among [feed_ids],
-    each list in the feed's own order (best known first) and cut at MAX_PERSON_FILMS.
+    each list in the feed's own order (best known first) and cut at MAX_PERSON_FILMS. Nobody in [excluded] is kept.
     """
     order = {imdb: n for n, imdb in enumerate(feed_ids)}
     people = {}
@@ -150,6 +163,8 @@ def select(credits, feed_ids):
                     films.append(imdb)
     kept = {}
     for person, roles in people.items():
+        if person in excluded:
+            continue
         if len(roles["d"]) >= MIN_DIRECTED or len(roles["a"]) >= MIN_ACTED:
             kept[person] = {role: sorted(roles[role], key=order.get)[:MAX_PERSON_FILMS] for role in ROLES}
     return kept
@@ -211,7 +226,7 @@ def fetch(feed_ids, today):
             print(f"  {done * BATCH}/{len(asked)}", file=sys.stderr)
         time.sleep(1)
     credits = {imdb: films[imdb] for imdb in feed_ids if imdb in films}
-    kept = select(credits, feed_ids)
+    kept = select(credits, feed_ids, left_out())
     names = {q: n for q, n in cache.get("names", {}).items() if q in kept}
     missing = [q for q in kept if q not in names]
     for batch in INDEX.chunks(missing, 200):
