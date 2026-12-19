@@ -59,3 +59,33 @@ jobs:
               --notes "SCARY's films and home rows, rebuilt every day from Wikidata (CC0) and Cinemeta. Data only; the app downloads feed.json from here."
           fi
           gh release upload film-feed dist/feed.json --clobber
+
+      # The second generation (docs/CATALOG_V2_PLAN.md): the people index (directors and actors, from Wikidata) and the
+      # files newer versions of the app read. It runs after feed.json is out and is allowed to fail: whatever happens
+      # here, the feed every installed TV reads was already published above, unchanged.
+      #
+      # Only what Wikidata said about each film's people is kept between runs (a part of the films is asked again each
+      # day, build_people.py). Cinemeta's answers are not kept: they hold ratings, which must stay fresh.
+      - name: What Wikidata said about the films' people before
+        uses: actions/cache@v4
+        with:
+          path: tools/catalog/.cache/wikidata-people.json
+          key: catalog-people-${{ github.run_id }}
+          restore-keys: catalog-people-
+
+      - name: People, and the second generation's files
+        continue-on-error: true
+        run: |
+          set -eo pipefail
+          previous=()
+          if gh release download film-feed --pattern people-v1.json.gz --dir dist/previous; then
+            gunzip -kf dist/previous/people-v1.json.gz
+            previous=(--previous dist/previous/people-v1.json)
+          else
+            echo "No people index was published yet."
+          fi
+          python3 -I tools/catalog/build_people.py --feed dist/feed.json --out dist/people.json "${previous[@]}"
+          python3 -I tools/catalog/publish.py --feed dist/feed.json --people dist/people.json --out dist/v2
+          # The manifest last: it never names a file that is not there yet.
+          gh release upload film-feed dist/v2/catalog-v2.json.gz dist/v2/people-v1.json.gz --clobber
+          gh release upload film-feed dist/v2/manifest.json --clobber

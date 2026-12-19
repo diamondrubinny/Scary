@@ -31,6 +31,11 @@ jobs:
       - name: Phone remote page check
         run: node tools/remote/check-remote-js.cjs
 
+      # The catalog tools' own rules (the people index, the second generation's files), against the feed packed with
+      # the app. No network.
+      - name: Catalog tools check
+        run: python3 -I tools/catalog/test_catalog.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
