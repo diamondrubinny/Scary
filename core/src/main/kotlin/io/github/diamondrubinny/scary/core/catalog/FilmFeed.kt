@@ -37,6 +37,20 @@ object FilmFeed {
     const val MAX_ROWS = 40
     const val MAX_ROW_FILMS = 80
 
+    /**
+     * The second generation's catalog (CatalogFiles, tools/catalog/publish.py): the same films and rows, under limits
+     * of its own. Version 1's limits describe apps already installed and never change; this file is the one that grows.
+     */
+    const val V2_VERSION = 2
+    const val V2_MAX_CHARS = 16_000_000
+    const val V2_MAX_FILMS = 30_000
+    const val V2_MAX_ROWS = 120
+
+    private class Limits(val version: Int, val maxChars: Int, val maxFilms: Int, val maxRows: Int)
+
+    private val firstGeneration = Limits(SUPPORTED_VERSION, MAX_CHARS, MAX_FILMS, MAX_ROWS)
+    private val secondGeneration = Limits(V2_VERSION, V2_MAX_CHARS, V2_MAX_FILMS, V2_MAX_ROWS)
+
     /** A row with fewer films than this after checking is not worth a place on the home screen. */
     const val MIN_ROW_FILMS = 8
     private const val KIND_THRILLER = "thriller"
@@ -86,16 +100,21 @@ object FilmFeed {
     data class Result(val movies: List<Movie>, val rows: List<Row>, val generated: String, val droppedFilms: Int, val droppedRows: Int)
 
     /** Parses [text]. Throws [CatalogException] when the file as a whole is not a feed this version can use. */
-    fun parse(text: String, thisYear: Int = Year.now().value): Result {
-        if (text.length > MAX_CHARS) throw CatalogException(listOf("feed too large: ${text.length} characters"))
+    fun parse(text: String, thisYear: Int = Year.now().value): Result = read(text, thisYear, firstGeneration)
+
+    /** Parses the second generation's catalog; the same rules for each film and row, its own limits for the whole. */
+    fun parseV2(text: String, thisYear: Int = Year.now().value): Result = read(text, thisYear, secondGeneration)
+
+    private fun read(text: String, thisYear: Int, limits: Limits): Result {
+        if (text.length > limits.maxChars) throw CatalogException(listOf("feed too large: ${text.length} characters"))
         val file = try {
             json.decodeFromString(FeedFile.serializer(), text)
         } catch (e: IllegalArgumentException) {
             throw CatalogException(listOf("malformed feed json: ${e.message}"))
         }
-        if (file.version != SUPPORTED_VERSION) throw CatalogException(listOf("unsupported feed version ${file.version}"))
+        if (file.version != limits.version) throw CatalogException(listOf("unsupported feed version ${file.version}"))
         if (!datePattern.matches(file.generated)) throw CatalogException(listOf("feed without a date"))
-        if (file.films.size > MAX_FILMS || file.rows.size > MAX_ROWS) throw CatalogException(listOf("feed with too many films or rows"))
+        if (file.films.size > limits.maxFilms || file.rows.size > limits.maxRows) throw CatalogException(listOf("feed with too many films or rows"))
         val seen = HashSet<String>()
         var droppedFilms = 0
         val movies = file.films.mapNotNull { entry ->

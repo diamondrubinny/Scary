@@ -168,4 +168,36 @@ class FilmFeedTest {
         assertTrue("Most films say how long they are", catalog.movies.count { it.runtimeMin > 0 } > catalog.movies.size * 8 / 10)
         assertTrue(catalog.collections.all { row -> catalog.moviesOf(row).size == row.movieIds.size })
     }
+
+    /** Rows named so that each id is its own: "row_a", "row_b", ... "row_ba". */
+    private fun manyRows(count: Int) = (0 until count).joinToString(",") { n ->
+        row("row_" + ('a' + n / 26) + ('a' + n % 26), (1..10).map(::id))
+    }
+
+    @Test
+    fun `the second generation's catalog is read under its own limits, and each reader refuses the other's file`() {
+        // 41 rows: one more than any SCARY up to 0.6.x accepts, and nothing special for the second generation.
+        val grown = feed(rows = manyRows(41), version = 2)
+        val result = FilmFeed.parseV2(grown, thisYear = 2026)
+        assertEquals(41, result.rows.size)
+        assertEquals(1_100, result.movies.size)
+        assertTrue("version 1's reader refuses version 2", refused(grown))
+        assertTrue("and version 2's reader refuses version 1", runCatching { FilmFeed.parseV2(feed(), thisYear = 2026) }.exceptionOrNull() is CatalogException)
+        // Its own limit still holds.
+        val tooMany = feed(rows = manyRows(FilmFeed.V2_MAX_ROWS + 1), version = 2)
+        assertTrue(runCatching { FilmFeed.parseV2(tooMany, thisYear = 2026) }.exceptionOrNull() is CatalogException)
+        // The same rules for each film: one that breaks them is dropped and counted, as in version 1.
+        val bad = """{"imdb":"nm0000001","t":{"en":"Not a film"},"y":1990,"p":1}"""
+        assertEquals(1, FilmFeed.parseV2(feed(listOf(bad), version = 2), thisYear = 2026).droppedFilms)
+    }
+
+    @Test
+    fun `the bundled feed marked as version 2 reads the same through the second generation's reader`() {
+        val text = File("../app/src/main/assets/feed.json").readText()
+        val first = FilmFeed.parse(text)
+        val second = FilmFeed.parseV2(text.replaceFirst("\"version\":1", "\"version\":2"))
+        assertEquals(first.movies.map { it.id }, second.movies.map { it.id })
+        assertEquals(first.rows, second.rows)
+        assertEquals(first.generated, second.generated)
+    }
 }
