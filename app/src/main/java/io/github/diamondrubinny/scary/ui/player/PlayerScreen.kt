@@ -91,6 +91,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import android.util.Log
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -222,6 +225,12 @@ fun PlayerScreen(
         val renderers = DefaultRenderersFactory(context).setEnableDecoderFallback(true)
         ExoPlayer.Builder(context, renderers)
             .setLoadControl(loadControl())
+            // The film asks Android for the sound and gives it up when another app takes it (the Assistant, a call on a
+            // phone): until 0.6.2 it asked for nothing, and played on top of whatever else was heard.
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                /* handleAudioFocus = */ true,
+            )
             .setSeekBackIncrementMs(SEEK_MS)
             .setSeekForwardIncrementMs(SEEK_MS)
             .build()
@@ -764,6 +773,14 @@ fun PlayerScreen(
             player.removeListener(listener)
             player.release()
         }
+    }
+
+    // The film stops with the screen: Home when SCARY is not the home screen, another input, another app in front,
+    // the TV going to sleep. Until 0.6.2 it went on streaming and sounding with nobody watching. The spot is saved at
+    // once (the process may not live to the next save), and the film waits, paused, for the viewer to come back.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (player.duration > 0) latestActions.onProgress(player.currentPosition, player.duration)
+        player.pause()
     }
 
     // Night sound: on the player's own audio session, while chosen.

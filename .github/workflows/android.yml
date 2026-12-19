@@ -154,7 +154,11 @@ jobs:
     # run for a push whose commit message holds "[skip ci]", and a squash merge copies every commit's title into its
     # message, so one docs-only commit in a pull request once left a merged version unpublished (0.5.22). Starting
     # the workflow by hand on main publishes what main holds, with no empty commit needed.
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    #
+    # Only from main. Until 0.6.2 every push to a work branch (claude/**) published here too, and so replaced the
+    # public download (the "latest-build" release the website and the README point at, and the apk-builds branch) with
+    # a build nobody had merged, signed with the official key. A work branch's APKs stay in its run, as artifacts.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: [build, screenshots, screenshots-mobile]
     runs-on: ubuntu-latest
     permissions:

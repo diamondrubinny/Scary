@@ -11,7 +11,9 @@ import io.github.diamondrubinny.scary.core.profiles.Profiles
 import io.github.diamondrubinny.scary.core.ai.AiProvider
 import android.content.Context
 import android.provider.Settings
+import android.util.Log
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -40,7 +42,16 @@ import kotlinx.coroutines.flow.map
 import java.io.IOException
 import java.time.LocalDate
 
-private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+/**
+ * A settings file that cannot be read (cut short by a power loss, say) is replaced by an empty one: SCARY starts as on
+ * its first day. Left in place it failed every later write, and SCARY is the TV's home screen.
+ */
+private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(
+    name = "settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
+
+private const val SETTINGS_TAG = "SettingsRepository"
 
 data class LauncherPrefs(
     val effectsEnabled: Boolean,
@@ -565,8 +576,16 @@ class SettingsRepository(private val context: Context) {
         p[IDS_MIGRATED] = true
     }
 
+    /**
+     * Writes a change. One that cannot be written (a full disk, a file the system will not open) is lost and logged,
+     * not thrown on: every start writes, so thrown on it ended SCARY at each start, and SCARY is the home screen.
+     */
     private suspend fun edit(block: (MutablePreferences) -> Unit) {
-        context.settingsStore.edit { block(it) }
+        try {
+            context.settingsStore.edit { block(it) }
+        } catch (e: IOException) {
+            Log.w(SETTINGS_TAG, "A setting could not be saved: ${e.javaClass.simpleName}")
+        }
     }
 
     private fun systemAnimationsEnabled(): Boolean = systemAnimationsEnabled(context)

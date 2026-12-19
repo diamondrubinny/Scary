@@ -1198,6 +1198,26 @@ class HomeViewModel(
         backStack.update { if (it.last() == screen) it else it + screen }
     }
 
+    /**
+     * Replaces every screen with [stack] (Home, a profile switch, the lock closing, a search from the phone). A film
+     * that was playing ends with its screen: a session left behind without one kept every later film from opening
+     * until SCARY was started again (0.6.2), and kept the ambient sound off.
+     */
+    private fun resetStack(stack: List<Screen>) {
+        if (Screen.Player !in stack) onPlayerClosed()
+        backStack.value = stack
+    }
+
+    /**
+     * Puts [session] on screen. The player's screen is on top afterwards, once, wherever it stood before: a new file
+     * over the one playing (the next episode) changes the session only, and a session whose screen is gone, or lies
+     * under another screen, is not trusted to be showing.
+     */
+    private fun showPlayer(session: PlayerSession) {
+        _player.value = session
+        backStack.update { stack -> if (stack.last() == Screen.Player) stack else stack.filterNot { it == Screen.Player } + Screen.Player }
+    }
+
     /** Returns false when already on the home screen, so Back does nothing there. */
     fun back(): Boolean {
         // Back during the shiver screen cancels opening the movie, and stays on this screen.
@@ -1895,18 +1915,20 @@ class HomeViewModel(
             // The rest of the season may not be in the account yet: the player offers to look for it.
             val more = Episodes.seasonQuery(file.name, film?.takeIf { it.isSeries }?.title)
             val session = PlayerSession(file.key, playable, movieId, startAtMs, next, file.subtitles, repository::subtitleFile, online, episodes, more)
-            val replacing = _player.value != null
-            _player.value = session
-            if (!replacing) push(Screen.Player)
+            showPlayer(session)
         }
     }
 
-    /** The player's position, saved now and then and when it closes; near the end the film counts as watched. */
-    fun onPlayerProgress(positionMs: Long, durationMs: Long) {
-        val session = _player.value ?: return
-        watchStore?.update { WatchHistory.progress(it, session.key, "", session.movieId, positionMs, durationMs, System.currentTimeMillis()) }
-        val movieId = session.movieId ?: return
-        if (durationMs > 0 && positionMs >= durationMs * WatchHistory.FINISHED_FRACTION && markedWatched.add(session.key)) {
+    /**
+     * The player's position, saved now and then and when it closes; near the end the film counts as watched. The file
+     * is named by the player that reports it ([key], [movieId]), not looked up in the session on screen: a player says
+     * its last word as it closes, and by then the session is gone (the spot of the last seconds was lost) or is
+     * already the next episode's (the old episode's spot was written over the new one's).
+     */
+    fun onPlayerProgress(key: String, movieId: String?, positionMs: Long, durationMs: Long) {
+        watchStore?.update { WatchHistory.progress(it, key, "", movieId, positionMs, durationMs, System.currentTimeMillis()) }
+        if (movieId == null) return
+        if (durationMs > 0 && positionMs >= durationMs * WatchHistory.FINISHED_FRACTION && markedWatched.add(key)) {
             viewModelScope.launch { settings.setWatched(movieId, watched = true) }
         }
     }
@@ -2123,8 +2145,7 @@ class HomeViewModel(
     @androidx.annotation.VisibleForTesting
     internal fun playForTest(session: PlayerSession) {
         watchStore?.update { WatchHistory.progress(it, session.key, session.playable.title, session.movieId, session.startAtMs, 0L, System.currentTimeMillis()) }
-        _player.value = session
-        push(Screen.Player)
+        showPlayer(session)
     }
 
     fun startTmdbSignIn() {
@@ -2212,7 +2233,7 @@ class HomeViewModel(
         _trailerIntro.value = false
         // Home lands on a clean screen. Coming back from SCARY Web with Home, this runs before onResumed asks its question.
         _bucketPrompt.value = null
-        backStack.value = listOf(Screen.Home)
+        resetStack(listOf(Screen.Home))
         heroId.value = null
         lastFocusedKey = null
         picking.value = false
@@ -2246,9 +2267,17 @@ class HomeViewModel(
 
     /** Runs [action] now, or asks for the PIN first when the parental lock covers it. */
     private fun guard(movie: Movie?, action: GatedAction) {
-        val prefs = latestPrefs
-        val needsPin = prefs != null &&
-            ParentalGate.needsPin(prefs.parentalEnabled, isSessionUnlocked(), prefs.lockFromFear, movie)
+        // Until the settings are read (the first moments after a start) nobody knows whether a lock is set. The action
+        // waits for them and is judged then, instead of running as if there were no lock.
+        val prefs = latestPrefs ?: run {
+            viewModelScope.launch {
+                val read = settings.prefs.first()
+                if (latestPrefs == null) latestPrefs = read
+                guard(movie, action)
+            }
+            return
+        }
+        val needsPin = ParentalGate.needsPin(prefs.parentalEnabled, isSessionUnlocked(), prefs.lockFromFear, movie)
         if (needsPin) _pinDialog.value = PinDialogState(PinStep.Verify(action)) else perform(action)
     }
 
@@ -2357,7 +2386,7 @@ class HomeViewModel(
     fun chooseProfile(id: String) {
         val prefs = latestPrefs ?: return
         when {
-            id == prefs.activeProfileId -> backStack.value = listOf(Screen.Home)
+            id == prefs.activeProfileId -> resetStack(listOf(Screen.Home))
             prefs.activeProfile.gentle && prefs.parentalEnabled -> _pinDialog.value = PinDialogState(PinStep.Verify(GatedAction.SwitchProfile(id)))
             else -> switchProfile(id)
         }
@@ -2371,7 +2400,7 @@ class HomeViewModel(
             unlockExpiry = null
             sessionUnlocked.value = false
             _rdMatches.value = null
-            backStack.value = listOf(Screen.Home)
+            resetStack(listOf(Screen.Home))
         }
     }
 
@@ -2507,7 +2536,7 @@ class HomeViewModel(
         unlockExpiry = null
         sessionUnlocked.value = false
         if (latestPrefs?.parentalEnabled == true && Screen.Settings in backStack.value) {
-            backStack.value = listOf(Screen.Home)
+            resetStack(listOf(Screen.Home))
         }
     }
 
@@ -2964,7 +2993,7 @@ class HomeViewModel(
      */
     suspend fun remoteSearch(text: String): List<PhoneRemoteServer.Result> {
         val query = text.trim().take(MAX_QUERY_LENGTH)
-        backStack.value = listOf(Screen.Home, Screen.Search)
+        resetStack(listOf(Screen.Home, Screen.Search))
         // The TV shows what the phone lists: a filter left on from an earlier search would hide some of it.
         _searchFilter.value = SearchFilter.NONE
         setSearchQuery(query)
@@ -3025,7 +3054,7 @@ class HomeViewModel(
     /** Picking mode on the films tab: OK on a poster adds or removes it. Back or "Done" shows the list. */
     fun startPicking() {
         tab.value = MediaKind.MOVIE
-        backStack.value = listOf(Screen.Home)
+        resetStack(listOf(Screen.Home))
         heroId.value = null
         lastFocusedKey = null
         picking.value = true
@@ -3034,7 +3063,7 @@ class HomeViewModel(
 
     fun finishPicking() {
         picking.value = false
-        backStack.value = listOf(Screen.Home, Screen.Bucket)
+        resetStack(listOf(Screen.Home, Screen.Bucket))
     }
 
     /** A film in or out of the bucket list. Not a series (it has no end), and not a locked film. */

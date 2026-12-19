@@ -147,6 +147,30 @@ class PlayerTest {
     }
 
     /**
+     * Home during a film ends the film with its screen, so the next film opens. In 0.6.2 the session stayed behind
+     * without a screen, and no film opened again until SCARY was started anew.
+     */
+    @Test
+    fun homeDuringAFilmEndsItAndTheNextFilmOpens() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val clip = File(rule.activity.cacheDir, "test-clip.mp4")
+        InstrumentationRegistry.getInstrumentation().context.assets.open("test-clip.mp4").use { input -> clip.outputStream().use(input::copyTo) }
+        val vm = viewModel()
+        rule.runOnUiThread { vm.playForTest(session(clip.toURI().toString())) }
+        waitFor(hasTestTag(PLAYER_TAG))
+        rule.runOnUiThread { vm.onHomePressed() }
+        rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+        assertTrue("Home ends the player session with its screen", vm.player.value == null)
+        // The next film: its player is on screen again.
+        rule.runOnUiThread { vm.playForTest(session(clip.toURI().toString())) }
+        waitFor(hasTestTag(PLAYER_TAG))
+        assertTrue("The next film's session is the one on screen", vm.player.value != null)
+        rule.runOnUiThread { vm.onHomePressed() }
+        rule.waitUntil(TIMEOUT_MS) { rule.onAllNodes(hasTestTag(PLAYER_TAG)).fetchSemanticsNodes().isEmpty() }
+        assertTrue(vm.player.value == null)
+    }
+
+    /**
      * The upgraded player: a spot is marked (a message says so), the marked spots open in a list that Back closes
      * without leaving the film, the speed changes, and once the player is closed the file waits on the home screen
      * under "Continue watching".
