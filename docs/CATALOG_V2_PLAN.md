@@ -64,3 +64,19 @@ Signing the manifest (so a taken-over release could not serve a library of its o
 3. Settings: the catalog's day, how many films, "Update now".
 4. The people screens, after their design is approved in Figma: a People screen (directors, actors), a person's page,
    people rows on the home screen, and names that open a person from a film's page and from search.
+
+## App side, as built (not yet run on a TV)
+
+- `data/FeedRepository.kt` asks for `manifest.json` first. With one: the people index is downloaded when its hash
+  differs from the one kept, and the catalog only when the manifest's day is newer than the feed in use. Each file is
+  read up to the size the manifest names, checked against its SHA-256 and unpacked up to its named size
+  (`core/catalog/CatalogFiles.kt`). Without a manifest, or when a file does not match it, the first generation's
+  `feed.json` is used as before, so a release that has no second generation yet changes nothing.
+- The files kept on the TV: `catalog-v2.json` and `people-v1.json` in the app's private files, each written whole or
+  not at all. At start the newest of the three feeds (second generation, first generation, packed) is used.
+- `data/CatalogRepository.people()` gives the people index for the library in use; nothing on screen reads it yet.
+  The screens for people wait for their designs.
+- The requests are plain GETs of fixed addresses on GitHub, with no query, cookie or identifier: at most the
+  manifest and two files a day, in place of one file.
+- Not done yet: the catalog status and "update now" in settings (needs a design), and people in `overrides`.
+
