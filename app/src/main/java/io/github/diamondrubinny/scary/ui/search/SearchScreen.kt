@@ -142,9 +142,13 @@ fun SearchScreen(
         value = SearchIndexCache.cached(movies, locale) ?: withContext(Dispatchers.Default) { SearchIndexCache.build(movies, locale, resources) }
     }
     val latestIsWatched by rememberUpdatedState(isWatched)
-    val local by produceState(
-        index?.let { LocalResults(query, it.answer(query, filter, isWatched), it, filter) } ?: LocalResults("", emptyList()), index, query, filter,
-    ) {
+    // The answer the screen opens with (coming back from a movie: at once, so focus can return to that movie's card).
+    // Worked out once: produceState reads its first value only when it starts, but as a plain argument the whole
+    // library was searched again on the main thread at every recomposition (each letter, each move of the focus).
+    val firstAnswer = remember {
+        index?.let { LocalResults(query, it.answer(query, filter, isWatched), it, filter) } ?: LocalResults("", emptyList())
+    }
+    val local by produceState(firstAnswer, index, query, filter) {
         val ready = index ?: return@produceState
         if (value.query == query && value.index === ready && value.filter == filter) return@produceState
         value = LocalResults(query, withContext(Dispatchers.Default) { ready.answer(query, filter, latestIsWatched) }, ready, filter)

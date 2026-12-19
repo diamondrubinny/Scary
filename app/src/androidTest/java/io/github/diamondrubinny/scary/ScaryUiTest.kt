@@ -970,6 +970,8 @@ class ScaryUiTest {
             // The page is served to anyone, and holds no secret.
             val page = remoteHttp(port, "GET / HTTP/1.1\r\nHost: tv\r\n\r\n")
             assertTrue(page, page.startsWith("HTTP/1.1 200") && "remote.js" in page && "Content-Security-Policy" in page)
+            // It listens on the home network's address alone: the same port on another address of the device is closed.
+            assertTrue("The remote answers on the loopback address too", runCatching { Socket("127.0.0.1", port).close() }.isFailure)
             var counter = System.currentTimeMillis() * 1000
             // A command signed with another key is refused, and does nothing.
             val forged = remotePost(port, RemoteProtocol.seal(ByteArray(RemoteProtocol.SECRET_BYTES), ++counter, Command.HOME))
@@ -1095,9 +1097,14 @@ class ScaryUiTest {
             .use { it.readBytes().toString(Charsets.UTF_8).trim() }
     }
 
-    /** A plain HTTP exchange with the phone remote over the loopback address; the answer, head and body. */
-    private fun remoteHttp(port: Int, request: String): String =
-        Socket("127.0.0.1", port).use { socket ->
+    /**
+     * A plain HTTP exchange with the phone remote at the address of its QR code, the only one it listens on (not the
+     * loopback address, nor any other network the device is on); the answer, head and body.
+     */
+    private fun remoteHttp(port: Int, request: String): String {
+        val on = (rule.activity.application as ScaryApplication).container.phoneRemote.state.value as? PhoneRemoteServer.State.On
+        val host = on?.let { Uri.parse(it.url).host } ?: "127.0.0.1"
+        return Socket(host, port).use { socket ->
             socket.soTimeout = TIMEOUT_MS.toInt()
             socket.getOutputStream().apply {
                 write(request.toByteArray(Charsets.UTF_8))
@@ -1105,6 +1112,7 @@ class ScaryUiTest {
             }
             socket.getInputStream().readBytes().toString(Charsets.UTF_8)
         }
+    }
 
     private fun remotePost(port: Int, json: String, path: String = "/api"): String {
         val body = json.toByteArray(Charsets.UTF_8)

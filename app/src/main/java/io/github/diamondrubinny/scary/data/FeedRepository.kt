@@ -9,6 +9,8 @@ import android.util.Log
 import androidx.core.content.edit
 import io.github.diamondrubinny.scary.core.catalog.CatalogException
 import io.github.diamondrubinny.scary.core.catalog.FilmFeed
+import io.github.diamondrubinny.scary.core.sync.RefreshPolicy
+import io.github.diamondrubinny.scary.core.sync.RefreshState
 import io.github.diamondrubinny.scary.core.update.Updates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -27,7 +29,8 @@ import javax.net.ssl.HttpsURLConnection
  * downloaded, or the one packed in the app when it was built, so there are films at the first start and without a
  * network. A copy downloaded while the app runs becomes the library at the next refresh of the home screen.
  *
- * The download is a plain GET of one fixed address, at most once a day: no query, no cookie, nothing about the viewer;
+ * The download is a plain GET of one fixed address, once a day (a failed try is repeated sooner): no query, no cookie,
+ * nothing about the viewer;
  * GitHub sees the TV's IP address, as when SCARY checks for an update. Every redirect is checked (HTTPS, GitHub's own
  * hosts only), the file is read up to a size limit, and it replaces the copy kept only when the whole of it passes
  * FilmFeed's rules and it is not older than that copy.
@@ -41,6 +44,9 @@ class FeedRepository(private val context: Context) {
      * quiet moment ([takePending]): never in the middle of the pass that downloaded it.
      */
     @Volatile private var pending: FilmFeed.Result? = null
+
+    /** How the last downloads went: a failed one is tried again sooner than the next day ([refresh]). */
+    @Volatile private var retry = RefreshState()
 
     /**
      * Keeps the feed in use as it is, whatever is downloaded: for the UI tests, which compare the screen with the
@@ -91,9 +97,19 @@ class FeedRepository(private val context: Context) {
     suspend fun refresh(force: Boolean = false): FilmFeed.Result? = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         val last = prefs.getLong(KEY_TRIED, 0)
-        if (!force && now - last in 0 until REFRESH_EVERY_MS) return@withContext null
+        if (!force) {
+            // The feed was served within the last day: nothing to ask for yet.
+            if (now - last in 0 until REFRESH_EVERY_MS) return@withContext null
+            // A download that failed (often a TV that starts before its Wi-Fi) is tried again after a minute, then
+            // two, up to half an hour, like the other online sources. Until 0.6.2 a failed try counted as the day's
+            // try, and that day's films waited for the next one.
+            if (!RefreshPolicy.due(true, retry, now)) return@withContext null
+        }
+        val text = download()
+        retry = RefreshPolicy.after(retry, text != null, now)
+        if (text == null) return@withContext null
+        // The day counts from a file that was served, whatever is in it: a broken feed is not fetched over and over.
         prefs.edit { putLong(KEY_TRIED, now) }
-        val text = download() ?: return@withContext null
         val fresh = read("downloaded") { text } ?: return@withContext null
         val current = load()
         val newest = listOfNotNull(current?.generated, pending?.generated).maxOrNull()

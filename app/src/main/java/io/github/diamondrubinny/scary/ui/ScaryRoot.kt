@@ -531,9 +531,11 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                     PlayerScreen(
                         session = playing,
                         bookmarks = watchHistory.firstOrNull { it.key == playing.key }?.bookmarks.orEmpty(),
-                        actions = remember(viewModel) {
+                        actions = remember(viewModel, playing) {
                             PlayerActions(
-                                onProgress = viewModel::onPlayerProgress,
+                                // Each player reports its own file: its last report comes as it closes, when the
+                                // session on screen is gone or is already the next episode's.
+                                onProgress = { positionMs, durationMs -> viewModel.onPlayerProgress(playing.key, playing.movieId, positionMs, durationMs) },
                                 onClose = { viewModel.back() },
                                 onBookmark = viewModel::addBookmark,
                                 onRemoveBookmark = viewModel::removeBookmark,

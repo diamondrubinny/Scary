@@ -35,6 +35,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -144,7 +145,9 @@ class PhoneRemoteServer(private val context: Context) {
         }
         val secret = ByteArray(RemoteProtocol.SECRET_BYTES).also(SecureRandom()::nextBytes)
         val server = try {
-            ServerSocket(0, BACKLOG)
+            // On the home network's address only, the one in the QR code. Left open on every address, the server
+            // could also be reached over a VPN's tunnel, a public IPv6 address or any other network the TV is on.
+            ServerSocket(0, BACKLOG, address)
         } catch (e: IOException) {
             Log.w(TAG, "Could not listen: ${e.javaClass.simpleName}")
             _state.value = State.Stopped(StopReason.NO_NETWORK)
@@ -154,7 +157,7 @@ class PhoneRemoteServer(private val context: Context) {
         session = RemoteProtocol.Session(secret)
         badSignatures.set(0)
         lastCommandAt = SystemClock.elapsedRealtime()
-        val url = "http://$address:${server.localPort}/#s=${RemoteProtocol.encodeSecret(secret)}&l=${language.code}"
+        val url = "http://${address.hostAddress}:${server.localPort}/#s=${RemoteProtocol.encodeSecret(secret)}&l=${language.code}"
         _state.value = State.On(url, connected = false)
         job = scope.launch {
             launch { watchIdle() }
@@ -418,13 +421,12 @@ class PhoneRemoteServer(private val context: Context) {
     }
 
     /** The TV's address on the home network (Wi-Fi or Ethernet): a private IPv4 address; null when there is none. */
-    private fun homeNetworkAddress(): String? = try {
+    private fun homeNetworkAddress(): InetAddress? = try {
         NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
             .filter { it.isUp && !it.isLoopback && !it.isVirtual }
             .sortedBy { if (it.name.startsWith("wlan") || it.name.startsWith("eth")) 0 else 1 }
             .flatMap { it.inetAddresses.toList() }
             .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }
-            ?.hostAddress
     } catch (e: IOException) {
         null
     } catch (e: SecurityException) {

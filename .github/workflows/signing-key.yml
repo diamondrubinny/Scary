@@ -3,7 +3,7 @@
 # Copyright 2026 diamondrubinny. See the LICENSE and NOTICE files.
 #
 # Once a week: the key that signs SCARY is still the official one. With the key in repository secrets (the normal
-# case, see move-signing-key.yml) it checks that one. Before it is moved, it reads the key from the Actions cache,
+# case since 7 Nov 2026, see docs/AUTO_UPDATE_PLAN.md) it checks that one. Before it is moved, it reads the key from the Actions cache,
 # which also keeps the cache alive (GitHub removes a cache nobody used for seven days). A failure here is the warning
 # to act on: without the official key, no TV could install an update over the SCARY it has.
 name: Signing key check
@@ -49,7 +49,7 @@ jobs:
           else
             KEYSTORE="$HOME/.android/debug.keystore"
             PASS=android; ALIAS=androiddebugkey
-            echo "::warning::The signing key is still only in the Actions cache. Move it to secrets (move-signing-key.yml)."
+            echo "::warning::The signing key is still only in the Actions cache. Move it to secrets (docs/AUTO_UPDATE_PLAN.md)."
           fi
           FOUND=$(keytool -list -v -keystore "$KEYSTORE" -storepass "$PASS" -alias "$ALIAS" \
             | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f')
