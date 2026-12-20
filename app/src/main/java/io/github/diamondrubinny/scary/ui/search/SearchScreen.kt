@@ -10,6 +10,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import io.github.diamondrubinny.scary.ui.components.ScaryTextField
+import io.github.diamondrubinny.scary.core.catalog.PeopleBrowse
+import io.github.diamondrubinny.scary.ui.people.PeopleStrip
 import io.github.diamondrubinny.scary.ui.theme.paneWidth
 import io.github.diamondrubinny.scary.ui.theme.scaryLayout
 import io.github.diamondrubinny.scary.ai.AiTask
@@ -98,6 +100,9 @@ import io.github.diamondrubinny.scary.ui.theme.ScaryType
 
 /** Test tag of the "Smart search ✦" button. */
 const val SMART_SEARCH_TAG = "smartSearch"
+
+/** The people found by the words typed, above the films. */
+const val SEARCH_PEOPLE_TAG = "searchPeople"
 const val SMART_HINT_TAG = "smartHint"
 const val SEARCH_FILTER_KIND_TAG = "searchFilterKind"
 const val SEARCH_FILTER_YEARS_TAG = "searchFilterYears"
@@ -131,6 +136,9 @@ fun SearchScreen(
     /** Narrows the results; with no text, a filter alone picks the films. */
     filter: SearchFilter = SearchFilter.NONE,
     onFilterChange: (SearchFilter) -> Unit = {},
+    /** Directors and actors whose name holds the words typed (docs/PEOPLE_PLAN.md); OK opens that person's page. */
+    people: List<PeopleBrowse.Entry> = emptyList(),
+    onOpenPerson: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -323,6 +331,12 @@ fun SearchScreen(
                         )
                     }
                     item(span = { GridItemSpan(maxLineSpan) }, key = "ai-end") { BasicText(stringResource(R.string.search_library_results), style = ScaryType.RowTitle) }
+                }
+            }
+            // People before films: a name typed is most often a way to all of that person's films, not to one of them.
+            if (people.isNotEmpty() && query.isNotBlank()) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "people") {
+                    PeopleStrip(people, onOpenPerson, Modifier.testTag(SEARCH_PEOPLE_TAG))
                 }
             }
             // Nothing in the library, and the web has nothing either (or is off): say so, and offer a way forward.

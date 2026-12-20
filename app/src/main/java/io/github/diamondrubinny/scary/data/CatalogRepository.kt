@@ -125,6 +125,17 @@ class CatalogRepository(
         return everything
     }
 
+    /** What the film catalog on this TV holds, for Settings: the day it was built, its films, and its people. */
+    data class FeedInfo(val generated: String, val films: Int, val people: Int)
+
+    suspend fun feedInfo(): FeedInfo? {
+        val newest = feed.newest() ?: return null
+        return FeedInfo(newest.generated, newest.movies.size, people()?.people?.size ?: 0)
+    }
+
+    /** Settings → "Film catalog": asks for the newest catalog now. A newer one is taken up at the next refresh. */
+    suspend fun updateFeedNow(): FeedRepository.Outcome = feed.refreshNow()
+
     private val peopleMutex = Mutex()
     private var peopleVersion: String? = null
     private var peopleFilms: List<Movie>? = null

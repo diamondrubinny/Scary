@@ -860,4 +860,58 @@
     <string name="diag_none">Nenhum travamento ou congelamento registrado.</string>
     <string name="diag_clear">Limpar diagnóstico</string>
     <string name="debrid_title">Meus arquivos</string>
+    <!-- People: the catalog by its directors and actors, and the film catalog's status (docs/PEOPLE_PLAN.md). -->
+    <string name="nav_people">Pessoas</string>
+    <string name="people_title">Pessoas</string>
+    <string name="people_eyebrow">O catálogo</string>
+    <string name="people_loading">Lendo a lista de pessoas…</string>
+    <string name="people_source">Fonte: Wikidata.</string>
+    <string name="people_empty_title">Ninguém por aqui</string>
+    <string name="people_empty_body">Nenhuma dessas pessoas tem um filme que possa ser aberto agora. A noite em família e os filmes marcados como \"Não é pra mim\" escondem esses filmes.</string>
+    <string name="people_empty_query">Nenhum nome tem essas letras. Tente menos letras, ou o nome em inglês.</string>
+    <string name="people_tab_directors">Diretores</string>
+    <string name="people_tab_actors">Atores</string>
+    <string name="people_sort_films">Mais filmes</string>
+    <string name="people_sort_name">A a Z</string>
+    <string name="people_search_hint">Buscar por nome</string>
+    <string name="people_missing_title">Ainda não há lista de pessoas nesta TV</string>
+    <string name="people_missing_body">Ela chega com o catálogo de filmes, uma vez por dia. Dá para buscar agora.</string>
+    <string name="people_update_catalog">Atualizar o catálogo agora</string>
+    <string name="people_role_director">Direção</string>
+    <string name="people_role_actor">Atuação</string>
+    <string name="settings_catalog">Catálogo de filmes</string>
+    <string name="catalog_update_now">Atualizar agora</string>
+    <string name="catalog_status_updating">Atualizando o catálogo…</string>
+    <string name="catalog_status_updated">O catálogo foi atualizado</string>
+    <string name="catalog_status_current">O catálogo está em dia</string>
+    <string name="catalog_status_failed">O download falhou</string>
+    <string name="catalog_note">Montado em %1$s · %2$s títulos · %3$s diretores e atores</string>
+    <string name="catalog_note_none">Nenhum catálogo foi baixado para esta TV ainda.</string>
+    <string name="person_page_directed">Direção</string>
+    <string name="person_page_acted">Atuação</string>
+    <string name="person_page_watched">%1$d vistos</string>
+    <string name="person_page_sort_year">Por ano</string>
+    <string name="person_page_sort_rating">Por nota</string>
+    <string name="person_page_more_tmdb">Mais do TMDB</string>
+    <string name="person_page_note">Dos filmes que o SCARY tem. Com uma chave do TMDB nas configurações, os filmes de fora do catálogo também abrem daqui.</string>
+    <string name="person_page_note_tmdb">Dos filmes que o SCARY tem. \"Mais do TMDB\" mostra também os filmes de fora do catálogo.</string>
+    <string name="person_page_empty_title">Nada para mostrar</string>
+    <string name="person_page_empty_body">Nenhum filme desta pessoa pode ser aberto agora. A noite em família e os filmes marcados como \"Não é pra mim\" escondem esses filmes.</string>
+    <string name="row_people_directors">Mestres do terror</string>
+    <string name="row_people_actors">Rostos conhecidos</string>
+    <plurals name="people_films">
+        <item quantity="one">%1$d filme</item>
+        <item quantity="many">%1$d filmes</item>
+        <item quantity="other">%1$d filmes</item>
+    </plurals>
+    <plurals name="people_note">
+        <item quantity="one">%1$d diretor ou ator dos filmes do catálogo.</item>
+        <item quantity="many">%1$d diretores e atores dos filmes do catálogo.</item>
+        <item quantity="other">%1$d diretores e atores dos filmes do catálogo.</item>
+    </plurals>
+    <plurals name="person_page_films">
+        <item quantity="one">%1$d filme no catálogo</item>
+        <item quantity="many">%1$d filmes no catálogo</item>
+        <item quantity="other">%1$d filmes no catálogo</item>
+    </plurals>
 </resources>

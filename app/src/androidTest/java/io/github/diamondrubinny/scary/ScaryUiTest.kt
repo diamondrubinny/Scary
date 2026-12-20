@@ -61,6 +61,9 @@ import io.github.diamondrubinny.scary.core.model.Movie
 import io.github.diamondrubinny.scary.core.brand.Credit
 import io.github.diamondrubinny.scary.ui.home.CREDIT_KEY
 import io.github.diamondrubinny.scary.ui.components.NAV_WORD_TAG
+import io.github.diamondrubinny.scary.ui.components.PEOPLE_NAV_TAG
+import io.github.diamondrubinny.scary.ui.people.PEOPLE_SCREEN_TAG
+import io.github.diamondrubinny.scary.ui.people.PEOPLE_STATUS_TAG
 import io.github.diamondrubinny.scary.ui.settings.SETTINGS_JUMP_TAG
 import io.github.diamondrubinny.scary.ui.settings.settingsJumpTag
 import io.github.diamondrubinny.scary.ui.details.BY_DIRECTOR_ROW_TAG
@@ -475,6 +478,20 @@ class ScaryUiTest {
         }) {
             runBlocking { if (settings.prefs.first().reminders.any { it.id == film.id }) settings.toggleReminder(film.id, today - 1, today) }
         }
+    }
+
+    /**
+     * "People" on the top bar opens the catalog's directors and actors (docs/PEOPLE_PLAN.md): the list when this TV
+     * has the people index, the offer to fetch the catalog when it has none yet. Back returns to the home screen.
+     */
+    @Test
+    fun peopleOpensFromTheTopBar() {
+        waitForHome()
+        rule.onNode(hasTestTag(PEOPLE_NAV_TAG)).performClick()
+        waitFor(hasTestTag(PEOPLE_SCREEN_TAG))
+        waitFor(hasTestTag(PEOPLE_STATUS_TAG))
+        pressBack()
+        waitForHome()
     }
 
     /** A film's cast: an actor's name is a button, and OK opens the films SCARY holds with them. */

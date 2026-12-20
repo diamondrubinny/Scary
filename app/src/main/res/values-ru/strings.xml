@@ -868,4 +868,61 @@
     <string name="diag_none">Сбоев и зависаний не записано.</string>
     <string name="diag_clear">Очистить диагностику</string>
     <string name="debrid_title">Мои файлы</string>
+    <!-- People: the catalog by its directors and actors, and the film catalog's status (docs/PEOPLE_PLAN.md). -->
+    <string name="nav_people">Люди</string>
+    <string name="people_title">Люди</string>
+    <string name="people_eyebrow">Каталог</string>
+    <string name="people_loading">Читаем список людей…</string>
+    <string name="people_source">Источник: Wikidata.</string>
+    <string name="people_empty_title">Здесь никого нет</string>
+    <string name="people_empty_body">Ни у кого из этих людей сейчас нет фильма, который можно открыть. Семейный вечер и фильмы с отметкой «Не моё» их скрывают.</string>
+    <string name="people_empty_query">Нет имени с такими буквами. Попробуйте меньше букв или имя по-английски.</string>
+    <string name="people_tab_directors">Режиссёры</string>
+    <string name="people_tab_actors">Актёры</string>
+    <string name="people_sort_films">Больше фильмов</string>
+    <string name="people_sort_name">От А до Я</string>
+    <string name="people_search_hint">Поиск по имени</string>
+    <string name="people_missing_title">На этом телевизоре пока нет списка людей</string>
+    <string name="people_missing_body">Он приходит вместе с каталогом фильмов раз в день. Можно загрузить сейчас.</string>
+    <string name="people_update_catalog">Обновить каталог сейчас</string>
+    <string name="people_role_director">Режиссура</string>
+    <string name="people_role_actor">Роли</string>
+    <string name="settings_catalog">Каталог фильмов</string>
+    <string name="catalog_update_now">Обновить сейчас</string>
+    <string name="catalog_status_updating">Обновляем каталог…</string>
+    <string name="catalog_status_updated">Каталог обновлён</string>
+    <string name="catalog_status_current">Каталог актуален</string>
+    <string name="catalog_status_failed">Не удалось загрузить</string>
+    <string name="catalog_note">Собран %1$s · фильмов: %2$s · режиссёров и актёров: %3$s</string>
+    <string name="catalog_note_none">На этот телевизор каталог ещё не загружен.</string>
+    <string name="person_page_directed">Режиссура</string>
+    <string name="person_page_acted">Роли</string>
+    <string name="person_page_watched">просмотрено: %1$d</string>
+    <string name="person_page_sort_year">По году</string>
+    <string name="person_page_sort_rating">По рейтингу</string>
+    <string name="person_page_more_tmdb">Ещё из TMDB</string>
+    <string name="person_page_note">Из фильмов, которые есть в SCARY. С ключом TMDB в настройках отсюда открываются и фильмы вне каталога.</string>
+    <string name="person_page_note_tmdb">Из фильмов, которые есть в SCARY. «Ещё из TMDB» показывает и фильмы вне каталога.</string>
+    <string name="person_page_empty_title">Нечего показать</string>
+    <string name="person_page_empty_body">Сейчас нельзя открыть ни один фильм этого человека. Семейный вечер и фильмы с отметкой «Не моё» их скрывают.</string>
+    <string name="row_people_directors">Мастера ужаса</string>
+    <string name="row_people_actors">Знакомые лица</string>
+    <plurals name="people_films">
+        <item quantity="one">%1$d фильм</item>
+        <item quantity="few">%1$d фильма</item>
+        <item quantity="many">%1$d фильмов</item>
+        <item quantity="other">%1$d фильма</item>
+    </plurals>
+    <plurals name="people_note">
+        <item quantity="one">%1$d режиссёр или актёр из фильмов каталога.</item>
+        <item quantity="few">%1$d режиссёра и актёра из фильмов каталога.</item>
+        <item quantity="many">%1$d режиссёров и актёров из фильмов каталога.</item>
+        <item quantity="other">%1$d режиссёра и актёра из фильмов каталога.</item>
+    </plurals>
+    <plurals name="person_page_films">
+        <item quantity="one">%1$d фильм в каталоге</item>
+        <item quantity="few">%1$d фильма в каталоге</item>
+        <item quantity="many">%1$d фильмов в каталоге</item>
+        <item quantity="other">%1$d фильма в каталоге</item>
+    </plurals>
 </resources>

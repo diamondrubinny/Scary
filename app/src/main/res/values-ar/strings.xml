@@ -885,4 +885,67 @@
     <string name="diag_none">لم تُسجَّل أعطال أو حالات تجمّد.</string>
     <string name="diag_clear">مسح التشخيص</string>
     <string name="debrid_title">ملفاتي</string>
+    <!-- People: the catalog by its directors and actors, and the film catalog's status (docs/PEOPLE_PLAN.md). -->
+    <string name="nav_people">أشخاص</string>
+    <string name="people_title">أشخاص</string>
+    <string name="people_eyebrow">الكتالوج</string>
+    <string name="people_loading">جارٍ قراءة قائمة الأشخاص…</string>
+    <string name="people_source">المصدر: Wikidata.</string>
+    <string name="people_empty_title">لا أحد هنا</string>
+    <string name="people_empty_body">لا يوجد لأيٍّ من هؤلاء فيلم يمكن فتحه الآن. السهرة العائلية والأفلام المعلَّمة «ليس لي» تخفيها.</string>
+    <string name="people_empty_query">لا يوجد اسم بهذه الحروف. جرّب حروفًا أقل، أو الاسم بالإنجليزية.</string>
+    <string name="people_tab_directors">مخرجون</string>
+    <string name="people_tab_actors">ممثلون</string>
+    <string name="people_sort_films">الأكثر أفلامًا</string>
+    <string name="people_sort_name">أ إلى ي</string>
+    <string name="people_search_hint">بحث بالاسم</string>
+    <string name="people_missing_title">لا توجد قائمة أشخاص على هذا التلفاز بعد</string>
+    <string name="people_missing_body">تصل مع كتالوج الأفلام مرة في اليوم. يمكن جلبها الآن.</string>
+    <string name="people_update_catalog">تحديث الكتالوج الآن</string>
+    <string name="people_role_director">إخراج</string>
+    <string name="people_role_actor">تمثيل</string>
+    <string name="settings_catalog">كتالوج الأفلام</string>
+    <string name="catalog_update_now">تحديث الآن</string>
+    <string name="catalog_status_updating">جارٍ تحديث الكتالوج…</string>
+    <string name="catalog_status_updated">تم تحديث الكتالوج</string>
+    <string name="catalog_status_current">الكتالوج محدَّث</string>
+    <string name="catalog_status_failed">فشل التنزيل</string>
+    <string name="catalog_note">بُني في %1$s · %2$s عنوانًا · %3$s مخرجًا وممثلًا</string>
+    <string name="catalog_note_none">لم يُنزَّل أي كتالوج إلى هذا التلفاز بعد.</string>
+    <string name="person_page_directed">إخراج</string>
+    <string name="person_page_acted">تمثيل</string>
+    <string name="person_page_watched">شوهد منها %1$d</string>
+    <string name="person_page_sort_year">حسب السنة</string>
+    <string name="person_page_sort_rating">حسب التقييم</string>
+    <string name="person_page_more_tmdb">المزيد من TMDB</string>
+    <string name="person_page_note">من الأفلام الموجودة في SCARY. مع مفتاح TMDB في الإعدادات تُفتح من هنا أيضًا أفلام من خارج الكتالوج.</string>
+    <string name="person_page_note_tmdb">من الأفلام الموجودة في SCARY. «المزيد من TMDB» يعرض أيضًا أفلامًا من خارج الكتالوج.</string>
+    <string name="person_page_empty_title">لا شيء للعرض</string>
+    <string name="person_page_empty_body">لا يمكن فتح أي فيلم لهذا الشخص الآن. السهرة العائلية والأفلام المعلَّمة «ليس لي» تخفيها.</string>
+    <string name="row_people_directors">أساتذة الرعب</string>
+    <string name="row_people_actors">وجوه مألوفة</string>
+    <plurals name="people_films">
+        <item quantity="zero">لا أفلام</item>
+        <item quantity="one">فيلم واحد</item>
+        <item quantity="two">فيلمان</item>
+        <item quantity="few">%1$d أفلام</item>
+        <item quantity="many">%1$d فيلمًا</item>
+        <item quantity="other">%1$d فيلم</item>
+    </plurals>
+    <plurals name="people_note">
+        <item quantity="zero">لا مخرجين ولا ممثلين من أفلام الكتالوج.</item>
+        <item quantity="one">مخرج أو ممثل واحد من أفلام الكتالوج.</item>
+        <item quantity="two">مخرجان وممثلان من أفلام الكتالوج.</item>
+        <item quantity="few">%1$d مخرجين وممثلين من أفلام الكتالوج.</item>
+        <item quantity="many">%1$d مخرجًا وممثلًا من أفلام الكتالوج.</item>
+        <item quantity="other">%1$d مخرج وممثل من أفلام الكتالوج.</item>
+    </plurals>
+    <plurals name="person_page_films">
+        <item quantity="zero">لا أفلام في الكتالوج</item>
+        <item quantity="one">فيلم واحد في الكتالوج</item>
+        <item quantity="two">فيلمان في الكتالوج</item>
+        <item quantity="few">%1$d أفلام في الكتالوج</item>
+        <item quantity="many">%1$d فيلمًا في الكتالوج</item>
+        <item quantity="other">%1$d فيلم في الكتالوج</item>
+    </plurals>
 </resources>

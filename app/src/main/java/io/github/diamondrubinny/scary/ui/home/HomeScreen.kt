@@ -87,6 +87,7 @@ import io.github.diamondrubinny.scary.ui.player.ContinueCard
 import io.github.diamondrubinny.scary.core.player.WatchEntry
 import io.github.diamondrubinny.scary.ai.AiChip
 import io.github.diamondrubinny.scary.core.catalog.Mood
+import io.github.diamondrubinny.scary.core.catalog.PeopleBrowse
 import io.github.diamondrubinny.scary.core.catalog.TimeBudget
 import io.github.diamondrubinny.scary.core.model.Language
 import io.github.diamondrubinny.scary.core.model.MediaKind
@@ -105,6 +106,8 @@ import io.github.diamondrubinny.scary.ui.components.ScaryButton
 import io.github.diamondrubinny.scary.ui.components.TopBar
 import io.github.diamondrubinny.scary.ui.components.WideMovieCard
 import io.github.diamondrubinny.scary.ui.components.tryRequestFocus
+import io.github.diamondrubinny.scary.ui.people.PersonCard
+import io.github.diamondrubinny.scary.ui.people.PersonCardWidth
 import io.github.diamondrubinny.scary.ui.fx.chill
 import io.github.diamondrubinny.scary.ui.theme.LocalReduceMotion
 import io.github.diamondrubinny.scary.ui.theme.LocalScaryLayout
@@ -173,6 +176,10 @@ class HomeActions(
     val onOpenProfiles: () -> Unit = {},
     /** The top bar's "Real-Debrid" word. */
     val onOpenRealDebrid: () -> Unit = {},
+    /** The top bar's "People" word. */
+    val onOpenPeople: () -> Unit = {},
+    /** OK on a director or an actor in a row of the home screen: their page, by the people index's id. */
+    val onOpenPersonPage: (String) -> Unit = {},
     /** A "Continue watching" card: plays the file from where the viewer stopped (or the spot last marked). */
     val onContinue: (WatchEntry) -> Unit = {},
     /** Holding OK on that card: it leaves the row. */
@@ -356,6 +363,7 @@ fun HomeScreen(
                 null
             },
             onOpenProfiles = actions.onOpenProfiles,
+            onOpenPeople = actions.onOpenPeople,
         )
         // On a tablet or phone the hero scrolls away with the rows (first item below), so the rows get the room.
         val heroInRows = scaryLayout.narrow
@@ -438,6 +446,54 @@ fun HomeScreen(
                         DataCredit()
                     }
                 }
+            }
+        }
+    }
+}
+
+@androidx.annotation.StringRes
+private fun peopleRowTitle(role: PeopleBrowse.Role): Int =
+    if (role == PeopleBrowse.Role.DIRECTOR) R.string.row_people_directors else R.string.row_people_actors
+
+/**
+ * A row of people (docs/PEOPLE_PLAN.md): the catalog's directors, or its actors, those with the most films here first.
+ * OK on a card opens that person's page. The cards keep the row's place like any other card of the home screen.
+ */
+@Composable
+private fun PeopleRowView(
+    row: HomeRow.People,
+    rowState: LazyListState,
+    restoreKey: String?,
+    restoreFocus: FocusRequester,
+    actions: HomeActions,
+) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = SidePadding).padding(top = 6.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            BasicText(text = stringResource(peopleRowTitle(row.role)), style = ScaryType.RowTitle, modifier = Modifier.semantics { heading() })
+            BasicText(
+                stringResource(if (row.role == PeopleBrowse.Role.DIRECTOR) R.string.people_tab_directors else R.string.people_tab_actors),
+                style = ScaryType.Caption,
+            )
+        }
+        LazyRow(
+            state = rowState,
+            modifier = Modifier.testTag(rowTag(row.key)),
+            contentPadding = PaddingValues(horizontal = SidePadding, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(row.people, key = { it.id }) { person ->
+                val key = "${row.key}:${person.id}"
+                PersonCard(
+                    entry = person,
+                    onClick = { actions.onOpenPersonPage(person.id) },
+                    modifier = Modifier.width(PersonCardWidth),
+                    focusRequester = restoreFocus.takeIf { key == restoreKey },
+                    onFocused = { actions.onCardFocused(key, null) },
+                )
             }
         }
     }
@@ -703,6 +759,10 @@ private fun HomeRowView(
         AskAiRowView(row, rowState, restoreKey, restoreFocus, actions)
         return
     }
+    if (row is HomeRow.People) {
+        PeopleRowView(row, rowState, restoreKey, restoreFocus, actions)
+        return
+    }
     if (row is HomeRow.Collection) {
         // Endless online rows: ask for the next page while there are still plenty of cards to go, and again each time a
         // page arrives while the viewer is still near the end, so the row keeps ahead of the remote without a pause.
@@ -728,6 +788,7 @@ private fun HomeRowView(
         is HomeRow.NowOut -> stringResource(R.string.row_now_out)
         is HomeRow.TasteInvite -> stringResource(R.string.taste_title)
         is HomeRow.AskAi -> stringResource(R.string.ai_title)
+        is HomeRow.People -> stringResource(peopleRowTitle(row.role))
     }
     Column {
         // Noir: while the focus is in a row of films, its far end says where in the row it is ("03 / 150").
@@ -834,7 +895,7 @@ private fun HomeRowView(
                         focusRequester = restoreFocus.takeIf { key == restoreKey },
                     )
                 }
-                is HomeRow.Moods, is HomeRow.TimePlan, is HomeRow.TasteInvite, is HomeRow.AskAi -> Unit
+                is HomeRow.Moods, is HomeRow.TimePlan, is HomeRow.TasteInvite, is HomeRow.AskAi, is HomeRow.People -> Unit
                 is HomeRow.Collection, is HomeRow.Seasonal, is HomeRow.BecauseYouLoved, is HomeRow.BecauseYouWatched,
                 is HomeRow.Watched, is HomeRow.NowOut -> itemsIndexed(
                     when (row) {

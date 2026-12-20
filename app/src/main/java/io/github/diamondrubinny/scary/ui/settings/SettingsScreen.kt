@@ -45,7 +45,9 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.diamondrubinny.scary.R
@@ -59,6 +61,7 @@ import io.github.diamondrubinny.scary.ui.components.FearMeter
 import io.github.diamondrubinny.scary.ui.components.FocusSurface
 import io.github.diamondrubinny.scary.ui.components.SupportScary
 import io.github.diamondrubinny.scary.ui.components.minutesShown
+import io.github.diamondrubinny.scary.ui.home.CatalogStatusUi
 import io.github.diamondrubinny.scary.ui.home.DocumentKind
 import io.github.diamondrubinny.scary.ui.home.SidePadding
 import io.github.diamondrubinny.scary.ui.theme.ScaryColors
@@ -94,6 +97,8 @@ class SettingsActions(
     val onToggleOnline: () -> Unit,
     /** Reads the online rows again now. */
     val onRefreshFilms: () -> Unit = {},
+    /** "Film catalog": asks for the newest catalog now. */
+    val onUpdateCatalog: () -> Unit = {},
     val onRequestDefaultHome: () -> Unit,
     val onOpenAccessibility: () -> Unit,
     val onOpenTmdb: () -> Unit,
@@ -185,6 +190,8 @@ fun SettingsScreen(
     ai: AiSettingsState = AiSettingsState(),
     /** When the online rows were last read (wall clock); null when never. */
     filmsReadAt: Long? = null,
+    /** The film catalog on this TV, and how asking for a newer one went. */
+    catalogStatus: CatalogStatusUi = CatalogStatusUi(),
 ) {
     val firstFocus = remember { FocusRequester() }
     val privacyFocus = remember { FocusRequester() }
@@ -294,6 +301,34 @@ fun SettingsScreen(
                 value = readAt?.let { stringResource(R.string.settings_refresh_films_last, it) } ?: stringResource(R.string.settings_refresh_films_never),
                 onClick = actions.onRefreshFilms,
                 modifier = Modifier.testTag(REFRESH_FILMS_ROW_TAG),
+            )
+            // The film catalog itself (docs/CATALOG_V2_PLAN.md): it comes by itself once a day; OK asks for it now. The
+            // line under it says the day it was built and what it holds, so "is it up to date?" has an answer.
+            SettingRow(
+                label = stringResource(R.string.settings_catalog),
+                value = stringResource(
+                    when (catalogStatus.phase) {
+                        CatalogStatusUi.Phase.IDLE -> R.string.catalog_update_now
+                        CatalogStatusUi.Phase.UPDATING -> R.string.catalog_status_updating
+                        CatalogStatusUi.Phase.UPDATED -> R.string.catalog_status_updated
+                        CatalogStatusUi.Phase.UP_TO_DATE -> R.string.catalog_status_current
+                        CatalogStatusUi.Phase.FAILED -> R.string.catalog_status_failed
+                    },
+                ),
+                onClick = actions.onUpdateCatalog,
+                modifier = Modifier.testTag(CATALOG_ROW_TAG),
+            )
+            val built = catalogStatus.generated
+            BasicText(
+                text = if (built == null) {
+                    stringResource(R.string.catalog_note_none)
+                } else {
+                    // The feed's day is ISO (2026-12-20): shown day first, as the other dates of this screen are.
+                    val day = built.split('-').asReversed().joinToString(".")
+                    stringResource(R.string.catalog_note, day, catalogStatus.films.toString(), catalogStatus.people.toString())
+                },
+                style = ScaryType.Caption.mixedLanguage(),
+                modifier = Modifier.padding(horizontal = 18.dp).testTag(CATALOG_NOTE_TAG).semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         SettingRow(
@@ -839,5 +874,9 @@ private fun Diagnostics() {
 
 const val DIAG_CRASH_TAG = "diagCrash"
 const val REFRESH_FILMS_ROW_TAG = "refreshFilmsRow"
+
+/** The "Film catalog" row and the line under it. */
+const val CATALOG_ROW_TAG = "catalogRow"
+const val CATALOG_NOTE_TAG = "catalogNote"
 const val EFFECTS_ROW_TAG = "effectsRow"
 const val DIAG_FREEZE_TAG = "diagFreeze"

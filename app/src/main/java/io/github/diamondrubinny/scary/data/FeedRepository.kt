@@ -54,6 +54,25 @@ class FeedRepository(private val context: Context) {
     /** How the last downloads went: a failed one is tried again sooner than the next day ([refresh]). */
     @Volatile private var retry = RefreshState()
 
+    /** Whether the release answered the last time it was asked ([refreshNow] tells a failure from "nothing new" by it). */
+    @Volatile private var lastServed = false
+
+    /** How an update asked for by the viewer went. */
+    enum class Outcome { NEW, SAME, FAILED }
+
+    /** Asks the release now, whatever the day's own try did: Settings → "Film catalog". */
+    suspend fun refreshNow(): Outcome {
+        val fresh = refresh(force = true)
+        return when {
+            fresh != null -> Outcome.NEW
+            lastServed -> Outcome.SAME
+            else -> Outcome.FAILED
+        }
+    }
+
+    /** The newest good feed this TV has, in use or waiting to be taken up; for telling the viewer what it holds. */
+    suspend fun newest(): FilmFeed.Result? = pending ?: load()
+
     /**
      * Keeps the feed in use as it is, whatever is downloaded: for the UI tests, which compare the screen with the
      * library they read at their start, on an emulator that is online.
@@ -136,6 +155,7 @@ class FeedRepository(private val context: Context) {
         val newest = listOfNotNull(current?.generated, pending?.generated).maxOrNull()
         val fetched = fetch(newest)
         retry = RefreshPolicy.after(retry, fetched.served, now)
+        lastServed = fetched.served
         if (!fetched.served) return@withContext null
         // The day counts from a file that was served, whatever is in it: a broken feed is not fetched over and over.
         prefs.edit { putLong(KEY_TRIED, now) }
