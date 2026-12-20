@@ -2,19 +2,16 @@
 # Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary
 # Copyright 2026 diamondrubinny. See the LICENSE and NOTICE files.
 #
-# Every day: builds SCARY's film feed (docs/CATALOG_REBUILD_PLAN.md) from Wikidata and Cinemeta and publishes it as
-# feed.json on the "film-feed" release, where the TV downloads it. The library then changes without an app update.
+# Every day: builds SCARY's film feed from Wikidata and Cinemeta and publishes it.
+# feed.json (v1) stays frozen for older apps.
+# catalog-v2.json.gz + people-v1.json.gz + manifest.json are the new generation.
 #
-# Nothing is published unless the builder's own checks pass: the file's rules (the same ones the app enforces when it
-# reads it), and that the feed did not shrink against the one published before. A failure here leaves the last good feed
-# in place, which is the safe outcome; the job's log lists what was added and removed.
-#
-# No secrets are used: both sources are public and need no key. The job can write releases and nothing else.
+# Nothing is published unless the builder's own checks pass.
+# No secrets are used.
 name: Film feed
 
 on:
   schedule:
-    # Daily: the TV downloads the feed once a day, so a film that came out reaches it within about a day.
     - cron: "41 2 * * *"
   workflow_dispatch:
 
@@ -45,17 +42,20 @@ jobs:
       - name: Every well-known horror film (Wikidata, checked against IMDb through Cinemeta)
         run: python3 -I tools/catalog/build_index.py --with-curated --out dist/base.json
 
-      - name: Build the feed and its rows
+      - name: Build the v1 feed and its rows
         run: |
           previous=()
           if [ -f dist/previous/feed.json ]; then previous=(--previous dist/previous/feed.json); fi
           python3 -I tools/catalog/build_feed.py --base dist/base.json --out dist/feed.json "${previous[@]}"
           python3 -I tools/catalog/build_feed.py --check --out dist/feed.json
 
-      - name: Publish
+      - name: Build catalog v2 + people index + manifest
+        run: python3 -I tools/catalog/publish.py --feed dist/feed.json --out dist/
+
+      - name: Publish v1 + v2
         run: |
           if ! gh release view film-feed > /dev/null 2>&1; then
             gh release create film-feed --title "Film feed" --prerelease \
-              --notes "SCARY's films and home rows, rebuilt every day from Wikidata (CC0) and Cinemeta. Data only; the app downloads feed.json from here."
+              --notes "SCARY's films and home rows. feed.json is v1 (frozen). catalog-v2.json.gz + people-v1.json.gz + manifest.json are the new generation."
           fi
-          gh release upload film-feed dist/feed.json --clobber
+          gh release upload film-feed dist/feed.json dist/manifest.json dist/catalog-v2.json.gz dist/people-v1.json.gz --clobber
