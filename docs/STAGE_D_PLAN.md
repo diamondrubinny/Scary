@@ -32,11 +32,18 @@ the words "On" / "Off" inside the row's name before.
 
 Already in place, so not changed: the seek bar and its times are drawn left to right in every language.
 
+## Step D3 (the owner's choice: the plural; not built or run yet)
+The Hebrew texts speak to the viewers in the plural everywhere ("מה בא לכם הלילה?", "כי אהבתם את …", "צפיתם",
+"השנה שלכם בפחד"). 22 texts in `values-iw/strings.xml` were still in the singular, some of them in the same
+sentence as a plural verb; the same names are brought in line in `docs/PRIVACY.md`.
+
+Left as they are: what the viewer says to SCARY ("הפתע אותי", "הדבר הכי מפחיד שיש לך"), and the Real-Debrid texts
+(`rd_*`, `settings_realdebrid`, `player_fresh_link`, `player_error_link`), which are not touched in this stage.
+
 ## Still open in stage D
 1. Contrast of words over bright art (the hero, the bar): measure on a TV, then a scrim where it falls under 4.5:1.
 2. Window insets on Android 15 phones (edge to edge): needs a look on a phone.
-3. Hebrew wording: one form of address (plural or singular) for about 90 sentences. **The owner's choice.**
-4. Performance: the backdrop is decoded at full 1080p although it is dimmed; every move of the remote redraws the
+3. Performance: the backdrop is decoded at full 1080p although it is dimmed; every move of the remote redraws the
    root. Both need measuring on a real TV before and after.
-5. Breaking up `HomeViewModel.kt` and `ScaryRoot.kt`, one part at a time.
-6. `docs/ACCESSIBILITY.md` brought in line with the code (stage E).
+4. Breaking up `HomeViewModel.kt` and `ScaryRoot.kt`, one part at a time.
+5. `docs/ACCESSIBILITY.md` brought in line with the code (stage E).
