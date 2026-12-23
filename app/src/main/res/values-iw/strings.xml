@@ -67,7 +67,7 @@
     <string name="settings_home_rows">שורות מסך הבית</string>
     <string name="home_rows_all">הכול מוצג</string>
     <string name="home_rows_hidden_count">מוסתרות: %1$d</string>
-    <string name="home_rows_note">אפשר לכבות כל שורה במסך הבית. שורה כבויה לא נבנית, והסרטים שלה עוברים לשורות האחרות. "האפליקציות שלי" מוצגת תמיד.</string>
+    <string name="home_rows_note">אפשר לכבות כל שורה במסך הבית. שורה כבויה לא נבנית, והסרטים שלה עוברים לשורות האחרות. \"האפליקציות שלי\" מוצגת תמיד.</string>
     <string name="home_rows_show_all">להציג את כל השורות</string>
     <string name="value_row_shown">מוצגת</string>
     <string name="value_row_hidden">מוסתרת</string>
@@ -453,7 +453,7 @@
     <string name="row_now_out">יצא עכשיו</string>
     <string name="action_remind">הזכירו לי</string>
     <string name="action_reminded">תזכורת פעילה</string>
-    <string name="msg_remind_set">\u2068%1$s\u2069 יופיע בשורת "יצא עכשיו" במסך הבית כשייצא.</string>
+    <string name="msg_remind_set">\u2068%1$s\u2069 יופיע בשורת \"יצא עכשיו\" במסך הבית כשייצא.</string>
     <string name="msg_remind_off">התזכורת ל־\u2068%1$s\u2069 הוסרה.</string>
     <string name="msg_remind_full">עד %1$s תזכורות. הסירו אחת קודם.</string>
     <string name="settings_hide_watched">הסתרת סרטים שצפיתי</string>
@@ -818,7 +818,7 @@
     </plurals>
     <string name="settings_stremio_account">חשבון Stremio</string>
     <string name="stremio_title">חשבון Stremio</string>
-    <string name="stremio_what">חברו את חשבון ה־Stremio שלכם כדי לראות כאן מה התחלתם לראות שם, לסמן את הסרטים שצפיתם בהם, ולסנכרן את "הרשימה שלי" עם הספרייה ב־Stremio. ‏SCARY לא קורא את התוספים שלכם ולא מביא מקורות לצפייה: הצפייה נשארת ב־Stremio.</string>
+    <string name="stremio_what">חברו את חשבון ה־Stremio שלכם כדי לראות כאן מה התחלתם לראות שם, לסמן את הסרטים שצפיתם בהם, ולסנכרן את \"הרשימה שלי\" עם הספרייה ב־Stremio. ‏SCARY לא קורא את התוספים שלכם ולא מביא מקורות לצפייה: הצפייה נשארת ב־Stremio.</string>
     <string name="stremio_sign_in">חיבור</string>
     <string name="stremio_cancel">ביטול</string>
     <string name="stremio_sign_out">ניתוק</string>
@@ -832,7 +832,7 @@
     <string name="stremio_syncing">מסנכרן…</string>
     <string name="stremio_sync_partial">חלק מהשינויים לא נשלחו ל־Stremio. ננסה שוב.</string>
     <string name="stremio_unreachable">אין חיבור ל־Stremio. בדקו את האינטרנט ונסו שוב.</string>
-    <string name="stremio_expired">הקוד פג. לחצו "חיבור" כדי לקבל קוד חדש.</string>
+    <string name="stremio_expired">הקוד פג. לחצו \"חיבור\" כדי לקבל קוד חדש.</string>
     <string name="stremio_storage">לא הצלחנו לשמור את המפתח בצורה בטוחה בטלוויזיה.</string>
     <string name="stremio_session_ended">החשבון ב־Stremio נותק (התנתקתם שם). חברו שוב כדי להמשיך לסנכרן.</string>
     <string name="stremio_privacy">נשלח ל־Stremio: מפתח החשבון, כתובת ה־IP של הטלוויזיה והשינויים בספרייה (הרשימה שלי וסימוני צפייה). שום דבר לא נשלח ל־SCARY. המפתח נשמר מוצפן בטלוויזיה בלבד.</string>

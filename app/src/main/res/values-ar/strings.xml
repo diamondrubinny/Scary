@@ -843,7 +843,7 @@
     </plurals>
     <string name="settings_stremio_account">حساب Stremio</string>
     <string name="stremio_title">حساب Stremio</string>
-    <string name="stremio_what">اربط حسابك على Stremio لترى هنا ما بدأت مشاهدته هناك، وتضع علامة على الأفلام التي شاهدتها، وتُبقي "قائمتي" متزامنة مع مكتبتك في Stremio. لا يقرأ SCARY إضافاتك ولا يجلب مصادر للمشاهدة أبدًا: المشاهدة تبقى في Stremio.</string>
+    <string name="stremio_what">اربط حسابك على Stremio لترى هنا ما بدأت مشاهدته هناك، وتضع علامة على الأفلام التي شاهدتها، وتُبقي \"قائمتي\" متزامنة مع مكتبتك في Stremio. لا يقرأ SCARY إضافاتك ولا يجلب مصادر للمشاهدة أبدًا: المشاهدة تبقى في Stremio.</string>
     <string name="stremio_sign_in">ربط</string>
     <string name="stremio_cancel">إلغاء</string>
     <string name="stremio_sign_out">فصل</string>
@@ -857,7 +857,7 @@
     <string name="stremio_syncing">جارٍ المزامنة…</string>
     <string name="stremio_sync_partial">تعذّر إرسال بعض التغييرات إلى Stremio. ستُعاد المحاولة.</string>
     <string name="stremio_unreachable">تعذّر الوصول إلى Stremio. تحقّق من الاتصال بالإنترنت وحاول مجددًا.</string>
-    <string name="stremio_expired">انتهت صلاحية الرمز. اضغط "ربط" للحصول على رمز جديد.</string>
+    <string name="stremio_expired">انتهت صلاحية الرمز. اضغط \"ربط\" للحصول على رمز جديد.</string>
     <string name="stremio_storage">تعذّر حفظ المفتاح بأمان على هذا التلفاز.</string>
     <string name="stremio_session_ended">فُصل حسابك على Stremio (سجّلت الخروج هناك). اربطه مجددًا لمتابعة المزامنة.</string>
     <string name="stremio_privacy">يُرسل إلى Stremio: مفتاح الحساب، وعنوان IP للتلفاز، والتغييرات على مكتبتك (قائمتي وعلامات المشاهدة). لا يُرسل شيء إلى SCARY. يُحفظ المفتاح مشفّرًا على هذا التلفاز فقط.</string>
