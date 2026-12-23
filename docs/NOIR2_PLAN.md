@@ -69,14 +69,22 @@ a panel one step off the black, and uses it to group what belongs together.
 - On a phone every new control is at least 48dp tall.
 - New words are in the five languages. Arabic and Russian plural forms were written by rule, not checked by a speaker.
 
-## 5. Tests
+## 5. Read before the first build
+A second reader went over the whole change before CI saw it and found one line that would not compile (a leftover in
+an emulator test), an order line that did not fit beside the title outside Hebrew, a grid that would lose its place on
+the way back from a film, and places that could be pushed off the bar at a large text size. All were fixed. Known and
+left: on People, Browse and My list, "More" holds Surprise only; "More" does not say "open" or "closed" to a screen
+reader.
+
+## 6. Tests
 - `core`: `CatalogBrowseTest` (eight cases: each filter, the three orders, the limit, stepping through values).
 - Emulator: `browseNarrowsTheCatalogAndClearsAgain` and `myListIsAPlaceOnTheTopBar` (TV), `browseFitsWithItsFiltersInALine` (phone); the home test
   opens "More" to find Surprise; the bucket list test opens "More" first; the rows test now says the donation code is
   not on the home screen.
 
-## 6. To look at on a real TV
-1. The bar in Hebrew, Russian and Portuguese at 130% text: the tools must wrap to a second line, never off the screen.
+## 7. To look at on a real TV
+1. The bar in Hebrew, Russian and Portuguese at 130% text: the places and the tools must wrap to a second line, never
+   off the screen. In Russian the tools are expected on a second line even at 100%.
 2. "More": OK opens the line and the focus lands on Surprise; Down from it reaches the hero.
 3. Browse with the full catalog (about 10,000 titles): a filter answers within a moment, and Back from a film returns
    to its card.

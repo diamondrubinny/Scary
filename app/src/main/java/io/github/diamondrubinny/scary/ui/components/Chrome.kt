@@ -265,7 +265,13 @@ fun TopBar(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) { places() }
+                // The places wrap too: with long words (Russian, Portuguese) at a large text size, "More" would
+                // otherwise be the first word pushed off the bar, and what it opens with it.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) { places() }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     tools()
                     if (sleepAtMillis != null) SleepCountdown(sleepAtMillis)

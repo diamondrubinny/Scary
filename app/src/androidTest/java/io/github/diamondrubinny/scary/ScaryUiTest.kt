@@ -1640,7 +1640,6 @@ class ScaryUiTest {
             }
         }
         waitFor(heroButton and isFocused())
-        waitFor(donate)
     }
 
     @Test

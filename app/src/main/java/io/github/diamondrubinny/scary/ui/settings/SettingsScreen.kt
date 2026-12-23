@@ -22,6 +22,7 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
@@ -72,6 +73,7 @@ import io.github.diamondrubinny.scary.ui.components.DataCredit
 import io.github.diamondrubinny.scary.ui.components.FearMeter
 import io.github.diamondrubinny.scary.ui.components.FocusSurface
 import io.github.diamondrubinny.scary.ui.components.SupportScary
+import io.github.diamondrubinny.scary.ui.components.TOUCH_TARGET
 import io.github.diamondrubinny.scary.ui.components.minutesShown
 import io.github.diamondrubinny.scary.ui.home.CatalogStatusUi
 import io.github.diamondrubinny.scary.ui.home.DocumentKind
@@ -255,7 +257,7 @@ fun SettingsScreen(
     val tracker = remember(scroll) { SectionTracker(scroll) }
     CompositionLocalProvider(LocalBringIntoViewSpec provides SettingsScroll, LocalSectionTracker provides tracker) {
     Row(Modifier.fillMaxSize()) {
-    if (twoPanes) SettingsSidePane(targets, tracker.current(targets))
+    if (twoPanes) SettingsSidePane(targets, tracker)
     Column(
         modifier = Modifier
             .weight(1f)
@@ -358,7 +360,10 @@ fun SettingsScreen(
         // SCARY's own tunnel with the viewer's settings file, and the way to the TV's VPN apps (VpnDialog).
         var vpnOpen by remember { mutableStateOf<List<io.github.diamondrubinny.scary.data.VpnWatcher.VpnApp>?>(null) }
         vpnOpen?.let { apps ->
-            VpnDialog(state = tunnelState, killSwitch = vpnKillSwitch, apps = apps, actions = actions.vpn, onDismiss = { vpnOpen = null })
+            // The dialog borrows SettingRow: its rows are not rows of this list, and must not move the pane's mark.
+            CompositionLocalProvider(LocalSectionTracker provides null) {
+                VpnDialog(state = tunnelState, killSwitch = vpnKillSwitch, apps = apps, actions = actions.vpn, onDismiss = { vpnOpen = null })
+            }
         }
         SettingRow(
             label = stringResource(R.string.settings_vpn),
@@ -828,7 +833,7 @@ private class SectionTracker(val scroll: ScrollState) {
     }
 }
 
-/** Null outside the settings' own list (a dialog or another screen that borrows [SettingRow]): nothing is tracked there. */
+/** Null outside the settings' own list (another screen that borrows [SettingRow], or a dialog opened from the list): nothing is tracked there. */
 private val LocalSectionTracker = compositionLocalOf<SectionTracker?> { null }
 
 /** How far down the whole list this is, whatever the list is scrolled to. */
@@ -853,7 +858,9 @@ private val SidePaneWidth = 232.dp
  * row, as the jump buttons do on a phone; the section the remote is in carries the red mark and says "selected".
  */
 @Composable
-private fun SettingsSidePane(targets: List<JumpTarget>, current: JumpTarget?) {
+private fun SettingsSidePane(targets: List<JumpTarget>, tracker: SectionTracker) {
+    // Read here, not in the list: a move of the remote then redraws this pane only.
+    val current = tracker.current(targets)
     Column(
         modifier = Modifier
             .width(SidePaneWidth)
@@ -876,6 +883,8 @@ private fun SettingsSidePane(targets: List<JumpTarget>, current: JumpTarget?) {
                 onClick = { runCatching { target.firstRow.requestFocus() } },
                 modifier = Modifier
                     .fillMaxWidth()
+                    // A tablet on its side has this pane too, and a finger needs the height.
+                    .heightIn(min = if (scaryLayout.tv) 0.dp else TOUCH_TARGET)
                     .testTag(settingsJumpTag(target.key))
                     .semantics { selected = here },
                 shape = RoundedCornerShape(4.dp),

@@ -177,15 +177,20 @@ fun BrowseScreen(
         SubgenreChips(subgenres, query.subgenre) { onQueryChange(query.copy(subgenre = it)) }
     }
     val grid: @Composable (Modifier) -> Unit = { modifier ->
-        LazyVerticalGrid(
+        // Not laid out until the first answer is in: an empty first layout would put the grid back at its top, and
+        // coming back from a film would then land on the first card instead of the one that was opened.
+        if (results == null) {
+            Spacer(modifier)
+        } else LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = CardWidth),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
+            // Room at the sides for a focused card's zoom and outline, which a grid would otherwise cut.
+            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 12.dp, bottom = 28.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = modifier.onFocusChanged { gridFocused = it.hasFocus }.testTag(BROWSE_GRID_TAG),
             state = gridState,
         ) {
-            if (results != null && current && results.movies.isEmpty()) {
+            if (current && results.movies.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
                     if (movies.isEmpty() && emptyTitle != null && emptyBody != null) {
                         // Nothing to narrow: the list itself holds no film yet.
@@ -200,7 +205,7 @@ fun BrowseScreen(
                     }
                 }
             }
-            val list = results?.movies.orEmpty()
+            val list = results.movies
             items(list, key = { it.id }) { movie ->
                 PosterCard(
                     movie = movie,
@@ -309,15 +314,15 @@ private fun Header(
         if (scaryLayout.narrow) {
             BasicText(title, style = ScaryType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
             count()
-            Row(Modifier.horizontalScroll(rememberScrollState())) { orders() }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 BasicText(title, style = ScaryType.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
                 count()
-                Spacer(Modifier.weight(1f))
-                orders()
             }
         }
+        // The orders have a line of their own on a TV too: beside the title they did not fit in English, Portuguese
+        // or Russian. Should a language still be too long for the line, it scrolls sideways and nothing is cut.
+        Row(Modifier.horizontalScroll(rememberScrollState())) { orders() }
         // Always there, so the films below never move when the remote steps onto one or off them.
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = FocusedLineHeight).testTag(BROWSE_FOCUSED_TAG),
@@ -522,4 +527,4 @@ private fun ltr(text: String): String = "\u2066$text\u2069"
 /** A poster here is wider than in a row of the home screen: the screen is all films, and there is no hero above them. */
 private val CardWidth = 116.dp
 private val RailWidth = 196.dp
-private val FocusedLineHeight = 24.dp
+private val FocusedLineHeight = 28.dp
