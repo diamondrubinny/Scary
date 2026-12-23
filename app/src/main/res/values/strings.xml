@@ -68,7 +68,7 @@
     <string name="settings_home_rows">Home screen rows</string>
     <string name="home_rows_all">All shown</string>
     <string name="home_rows_hidden_count">Hidden: %1$d</string>
-    <string name="home_rows_note">Each row of the home screen can be turned off. A row turned off is not built, and its films go to the other rows. "My apps" always shows.</string>
+    <string name="home_rows_note">Each row of the home screen can be turned off. A row turned off is not built, and its films go to the other rows. \"My apps\" always shows.</string>
     <string name="home_rows_show_all">Show all the rows</string>
     <string name="value_row_shown">Shown</string>
     <string name="value_row_hidden">Hidden</string>

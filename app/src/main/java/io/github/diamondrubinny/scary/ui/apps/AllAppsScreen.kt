@@ -5,6 +5,8 @@
 package io.github.diamondrubinny.scary.ui.apps
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -155,6 +157,8 @@ private fun AppOptionsDialog(
                 .dialogWidth(360.dp)
                 .background(ScaryColors.Crypt, RoundedCornerShape(4.dp))
                 .border(1.dp, ScaryColors.Bone.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
+                // On a phone on its side the dialog is taller than the screen: it scrolls, so no key is cut off.
+                .verticalScroll(rememberScrollState())
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {

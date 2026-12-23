@@ -94,6 +94,7 @@ fun HomeRowsScreen(
             SettingRow(
                 label = choice.title?.let { stringResource(it) } ?: choice.collection?.title(language).orEmpty(),
                 value = stringResource(if (choice.shown) R.string.value_row_shown else R.string.value_row_hidden),
+                checked = choice.shown,
                 onClick = { onToggle(choice.key) },
                 modifier = (if (choice.key == choices.firstOrNull()?.key) Modifier.focusRequester(first) else Modifier).testTag(homeRowChoiceTag(choice.key)),
             )

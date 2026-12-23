@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -81,6 +82,11 @@ fun FocusSurface(
     contentDescription: String? = null,
     onFocusChanged: (Boolean) -> Unit = {},
     onLongClick: (() -> Unit)? = null,
+    /**
+     * What a screen reader calls this: a button unless the caller says otherwise. A caller that sets a role of its
+     * own on [modifier] (a tab, a radio button) keeps it: the outer one is the one that is read.
+     */
+    role: Role? = Role.Button,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -151,6 +157,7 @@ fun FocusSurface(
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
+                role = role,
                 onLongClick = onLongClick,
                 onClick = onClick,
             )

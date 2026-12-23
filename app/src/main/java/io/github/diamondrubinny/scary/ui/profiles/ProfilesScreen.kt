@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -220,6 +221,8 @@ private fun ProfileDialog(
             modifier = Modifier
                 .widthIn(max = 640.dp)
                 .background(ScaryColors.Crypt, RoundedCornerShape(4.dp))
+                // On a phone on its side the dialog is taller than the screen: it scrolls, so no key is cut off.
+                .verticalScroll(rememberScrollState())
                 .padding(22.dp)
                 .testTag(PROFILE_DIALOG_TAG),
             verticalArrangement = Arrangement.spacedBy(10.dp),

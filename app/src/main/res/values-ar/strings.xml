@@ -8,8 +8,8 @@
     <string name="row_recent">فُتحت مؤخرًا</string>
     <string name="row_apps">تطبيقاتي</string>
     <string name="row_more_like">أفلام مشابهة</string>
-    <string name="row_more_from_director">المزيد من المخرج %1$s</string>
-    <string name="row_franchise">السلسلة كاملة: %1$s</string>
+    <string name="row_more_from_director">المزيد من المخرج \u2068%1$s\u2069</string>
+    <string name="row_franchise">السلسلة كاملة: \u2068%1$s\u2069</string>
     <string name="action_franchise_bucket">أضفها كلها إلى قائمة الأمنيات</string>
     <string name="msg_franchise_bucket">أُضيف إلى قائمة الأمنيات: %1$s أفلام، بالترتيب.</string>
     <string name="msg_franchise_bucket_none">كلها موجودة في قائمة الأمنيات.</string>
@@ -97,7 +97,7 @@
     <string name="settings_content_notice">لا يستضيف SCARY أي أفلام، ولا يبحث عن ملفات فيديو أو يحفظها أو يربط إليها، قانونية كانت أم لا. يعرض معلومات عامة عن الأفلام ويفتح الفيلم في تطبيق مشاهدة مثبّت بالفعل على هذا الجهاز، مثل SCARY Web أو Netflix أو YouTube. ما تعرضه هذه التطبيقات مسؤوليتها ومسؤوليتك. إذا ربطت حسابك على Real-Debrid، يشغّل SCARY الملفات الموجودة فيه أصلًا، وهي فقط: لا يبحث عن مصادر ولا يضيف شيئًا إلى الحساب. ما تحتفظ به هناك مسؤوليتك.</string>
     <string name="search_title">بحث</string>
     <string name="search_hint">العنوان أو المخرج أو السنة أو نوع الرعب</string>
-    <string name="search_no_results">لم يُعثر على أفلام لـ %1$s.</string>
+    <string name="search_no_results">لم يُعثر على أفلام لـ \u2068%1$s\u2069.</string>
     <string name="search_count">النتائج: %1$d</string>
     <string name="filter_kind_all">أفلام ومسلسلات</string>
     <string name="filter_kind_films">أفلام فقط</string>
@@ -137,10 +137,10 @@
     <string name="settings_online_note">تأتي الملصقات والخلفيات وتقييمات IMDb وطاقم التمثيل والصفوف الرائجة من Cinemeta، قاعدة بيانات الأفلام العامة الخاصة بـ Stremio. لا يُرسل سوى معرّفات الأفلام، ونص البحث عندما تبحث، ولا تُرسل أي بيانات شخصية. وكأي موقع ويب، يرى الخادم عنوان IP الخاص بالتلفزيون. أوقف هذا الخيار للبقاء دون اتصال تمامًا.</string>
     <string name="imdb_rating">IMDb %1$s</string>
     <string name="cast_label">بطولة:</string>
-    <string name="person_title">أفلام %1$s</string>
+    <string name="person_title">أفلام \u2068%1$s\u2069</string>
     <string name="person_loading">نسأل TMDB عن أفلام أخرى…</string>
-    <string name="person_note_local">%1$s مما لدى SCARY. مع مفتاح TMDB تظهر القائمة الكاملة للرعب والإثارة.</string>
-    <string name="person_note_tmdb">%1$s: من SCARY ومن TMDB. رعب وإثارة وغموض فقط.</string>
+    <string name="person_note_local">\u2068%1$s\u2069 مما لدى SCARY. مع مفتاح TMDB تظهر القائمة الكاملة للرعب والإثارة.</string>
+    <string name="person_note_tmdb">\u2068%1$s\u2069: من SCARY ومن TMDB. رعب وإثارة وغموض فقط.</string>
     <string name="person_empty_title">لا شيء على الرفوف</string>
     <string name="person_empty_body">ليس لدى SCARY فيلم رعب أو إثارة آخر لهذا الممثل.</string>
     <string name="settings_home_section">الشاشة الرئيسية</string>
@@ -176,14 +176,14 @@
     <string name="msg_tmdb_saved">تم حفظ المفتاح وتشفيره على هذا التلفزيون. جارٍ التحديث من TMDB.</string>
     <string name="msg_tmdb_deleted">تم حذف مفتاح TMDB.</string>
     <string name="tmdb_note">يُشفَّر المفتاح باستخدام Android Keystore ولا يُرسل إلا إلى api.themoviedb.org. يتلقى TMDB معرّفات الأفلام والمفتاح فقط، ولا شيء شخصي.</string>
-    <string name="original_title">العنوان الأصلي: %1$s</string>
+    <string name="original_title">العنوان الأصلي: \u2068%1$s\u2069</string>
 
     <!-- My list, voice search and screensaver -->
     <string name="row_my_list">قائمتي</string>
     <string name="action_add_my_list">+ قائمتي</string>
     <string name="action_in_my_list">✓ في قائمتي</string>
-    <string name="msg_my_list_added">تمت إضافة %1$s إلى قائمتي</string>
-    <string name="msg_my_list_removed">تمت إزالة %1$s من قائمتي</string>
+    <string name="msg_my_list_added">تمت إضافة \u2068%1$s\u2069 إلى قائمتي</string>
+    <string name="msg_my_list_removed">تمت إزالة \u2068%1$s\u2069 من قائمتي</string>
     <string name="voice_search">البحث الصوتي</string>
     <string name="voice_prompt">أي فيلم رعب؟</string>
     <string name="dream_label">SCARY – خلفيات رعب</string>
@@ -198,7 +198,7 @@
     <string name="search_web_title">من الإنترنت</string>
     <string name="search_web_loading">جارٍ البحث في الإنترنت أيضًا…</string>
     <string name="search_web_failed">البحث في الإنترنت غير متاح حاليًا.</string>
-    <string name="search_web_none">لا توجد أفلام رعب على الإنترنت لـ «%1$s».</string>
+    <string name="search_web_none">لا توجد أفلام رعب على الإنترنت لـ «\u2068%1$s\u2069».</string>
     <!-- Privacy and accessibility statements (drafts, see docs/PRIVACY.md and docs/ACCESSIBILITY.md) -->
     <string name="settings_privacy">الخصوصية</string>
     <string name="settings_accessibility_statement">بيان إمكانية الوصول</string>
@@ -288,9 +288,9 @@
     <string name="action_mark_watched">وضع علامة «شوهد»</string>
     <string name="action_watched">✓ شوهد</string>
     <string name="watched_badge">شوهد</string>
-    <string name="msg_marked_watched">وُضعت علامة «شوهد» على %1$s</string>
-    <string name="msg_unmarked_watched">أُزيلت علامة «شوهد» عن %1$s</string>
-    <string name="msg_auto_watched">أهلًا بعودتك. وُضعت علامة «شوهد» على %1$s، ويمكنك تغييرها من صفحة الفيلم.</string>
+    <string name="msg_marked_watched">وُضعت علامة «شوهد» على \u2068%1$s\u2069</string>
+    <string name="msg_unmarked_watched">أُزيلت علامة «شوهد» عن \u2068%1$s\u2069</string>
+    <string name="msg_auto_watched">أهلًا بعودتك. وُضعت علامة «شوهد» على \u2068%1$s\u2069، ويمكنك تغييرها من صفحة الفيلم.</string>
     <string name="settings_auto_watched">وضع علامة «شوهد» بعد المشاهدة</string>
     <string name="settings_auto_watched_note">عندما تعود إلى SCARY، أو تطفئ التلفزيون، بعد معظم مدة الفيلم، توضع عليه علامة «شوهد». لا يرى SCARY ما يحدث داخل التطبيقات الأخرى، لذا يحكم بالوقت فقط؛ ويمكنك دائمًا تغيير ذلك من صفحة الفيلم.</string>
     <string name="my_list_hint">اضغط مطولًا على OK فوق الملصق لإزالته</string>
@@ -356,7 +356,7 @@
     <string name="time_empty">لا يوجد في المكتبة الآن فيلم يناسب هذا الوقت. جرّب وقتًا آخر.</string>
     <string name="time_lineup">شاهدها بهذا الترتيب. المجموع: %1$s</string>
     <string name="time_order">الفيلم %1$d</string>
-    <string name="row_because_loved">لأنك أحببت %1$s</string>
+    <string name="row_because_loved">لأنك أحببت \u2068%1$s\u2069</string>
     <string name="action_love">أحببته</string>
     <string name="action_loved">أحببته ✓</string>
     <string name="action_not_for_me">ليس لي</string>
@@ -368,7 +368,7 @@
     <string name="coming_on_long">في السينما في %1$s</string>
     <string name="tv_input_description">مدخل التلفاز: %1$s</string>
     <string name="share_scan">امسح لمشاركة الفيلم</string>
-    <string name="share_scan_description">رمز QR لصفحة IMDb لفيلم %1$s: امسحه بكاميرا الهاتف لفتحه ومشاركته.</string>
+    <string name="share_scan_description">رمز QR لصفحة IMDb لفيلم \u2068%1$s\u2069: امسحه بكاميرا الهاتف لفتحه ومشاركته.</string>
     <string name="settings_sleep_timer">مؤقت النوم</string>
     <string name="sleep_left">متبقٍّ %1$d دقيقة</string>
     <string name="sleep_off">متوقف</string>
@@ -407,16 +407,16 @@
     <string name="bucket_clear_confirm">اضغط مرة أخرى للمسح</string>
     <string name="bucket_total">الأفلام في القائمة: %1$d · المدة الكلية: %2$s</string>
     <string name="bucket_unavailable">غير متاح الآن</string>
-    <string name="bucket_move_up">تحريك %1$s لأعلى</string>
-    <string name="bucket_move_down">تحريك %1$s لأسفل</string>
-    <string name="bucket_remove">إزالة %1$s</string>
-    <string name="bucket_prompt_finished">هل أنهيت %1$s؟</string>
-    <string name="bucket_prompt_early">عدت مبكرًا من %1$s</string>
-    <string name="bucket_prompt_next">التالي: %1$s (%2$s)</string>
+    <string name="bucket_move_up">تحريك \u2068%1$s\u2069 لأعلى</string>
+    <string name="bucket_move_down">تحريك \u2068%1$s\u2069 لأسفل</string>
+    <string name="bucket_remove">إزالة \u2068%1$s\u2069</string>
+    <string name="bucket_prompt_finished">هل أنهيت \u2068%1$s\u2069؟</string>
+    <string name="bucket_prompt_early">عدت مبكرًا من \u2068%1$s\u2069</string>
+    <string name="bucket_prompt_next">التالي: \u2068%1$s\u2069 (%2$s)</string>
     <string name="bucket_prompt_last">كان ذلك آخر فيلم في Bucket list.</string>
     <string name="bucket_prompt_note">تبقى Bucket list كما هي حتى تغيّرها.</string>
-    <string name="bucket_prompt_back">العودة إلى %1$s</string>
-    <string name="bucket_prompt_play">تشغيل %1$s</string>
+    <string name="bucket_prompt_back">العودة إلى \u2068%1$s\u2069</string>
+    <string name="bucket_prompt_play">تشغيل \u2068%1$s\u2069</string>
     <string name="bucket_prompt_later">ليس الآن</string>
     <string name="bucket_prompt_stop">توقف الآن</string>
     <string name="action_add_bucket">إضافة إلى Bucket list</string>
@@ -426,10 +426,10 @@
     <string name="picking_count">الأفلام المختارة: %1$d</string>
     <string name="picking_done">تم</string>
     <string name="msg_bucket_films_only">الأفلام فقط يمكن أن تدخل Bucket list.</string>
-    <string name="msg_bucket_locked">%1$s مقفل: لا يمكن إضافته إلى Bucket list.</string>
+    <string name="msg_bucket_locked">\u2068%1$s\u2069 مقفل: لا يمكن إضافته إلى Bucket list.</string>
     <string name="msg_bucket_full">Bucket list ممتلئة (%1$s فيلمًا).</string>
-    <string name="msg_bucket_added">%1$s هو رقم %2$s في Bucket list.</string>
-    <string name="msg_bucket_removed">خرج %1$s من Bucket list.</string>
+    <string name="msg_bucket_added">\u2068%1$s\u2069 هو رقم %2$s في Bucket list.</string>
+    <string name="msg_bucket_removed">خرج \u2068%1$s\u2069 من Bucket list.</string>
     <string name="msg_bucket_cleared">أصبحت Bucket list فارغة.</string>
     <string name="msg_bucket_empty">اختر بعض الأفلام أولًا.</string>
     <string name="msg_bucket_done">كانت هذه Bucket list كلها. نجوت!</string>
@@ -458,13 +458,13 @@
     <string name="remote_other_apps_off">داخل SCARY يقوم الهاتف بكل شيء. للتحكم في التطبيقات الأخرى أيضًا (Stremio وNetflix…)، فعّل “زر الشاشة الرئيسية لـ SCARY” في إعدادات إمكانية الوصول في التلفزيون. التشغيل والإيقاف المؤقت والصوت تعمل في كل مكان أصلًا.</string>
     <string name="remote_other_apps_enable">السماح بالتحكم في التطبيقات الأخرى</string>
     <!-- Sorting by what you watch -->
-    <string name="row_because_watched">لأنك شاهدت %1$s</string>
+    <string name="row_because_watched">لأنك شاهدت \u2068%1$s\u2069</string>
     <string name="row_watched">شوهد</string>
     <string name="row_now_out">صدر الآن</string>
     <string name="action_remind">ذكّرني</string>
     <string name="action_reminded">التذكير مفعّل</string>
-    <string name="msg_remind_set">سيظهر %1$s في صف «صدر الآن» على الشاشة الرئيسية عند صدوره.</string>
-    <string name="msg_remind_off">أُزيل التذكير بـ %1$s.</string>
+    <string name="msg_remind_set">سيظهر \u2068%1$s\u2069 في صف «صدر الآن» على الشاشة الرئيسية عند صدوره.</string>
+    <string name="msg_remind_off">أُزيل التذكير بـ \u2068%1$s\u2069.</string>
     <string name="msg_remind_full">حتى %1$s تذكيرًا. أزل واحدًا أولًا.</string>
     <string name="settings_hide_watched">إخفاء الأفلام التي شاهدتها</string>
     <string name="settings_hide_watched_note">عند الإيقاف: تنتقل الأفلام التي شاهدتها إلى نهاية كل صف. عند التشغيل: تخرج من الصفوف وتنتظر في صف «شوهد». وفي الحالتين تصعد الصفوف التي تشاهد منها أكثر، ويجري الحساب على هذا التلفزيون.</string>
@@ -843,7 +843,7 @@
     </plurals>
     <string name="settings_stremio_account">حساب Stremio</string>
     <string name="stremio_title">حساب Stremio</string>
-    <string name="stremio_what">اربط حسابك على Stremio لترى هنا ما بدأت مشاهدته هناك، وتضع علامة على الأفلام التي شاهدتها، وتُبقي "قائمتي" متزامنة مع مكتبتك في Stremio. لا يقرأ SCARY إضافاتك ولا يجلب مصادر للمشاهدة أبدًا: المشاهدة تبقى في Stremio.</string>
+    <string name="stremio_what">اربط حسابك على Stremio لترى هنا ما بدأت مشاهدته هناك، وتضع علامة على الأفلام التي شاهدتها، وتُبقي \"قائمتي\" متزامنة مع مكتبتك في Stremio. لا يقرأ SCARY إضافاتك ولا يجلب مصادر للمشاهدة أبدًا: المشاهدة تبقى في Stremio.</string>
     <string name="stremio_sign_in">ربط</string>
     <string name="stremio_cancel">إلغاء</string>
     <string name="stremio_sign_out">فصل</string>
@@ -857,7 +857,7 @@
     <string name="stremio_syncing">جارٍ المزامنة…</string>
     <string name="stremio_sync_partial">تعذّر إرسال بعض التغييرات إلى Stremio. ستُعاد المحاولة.</string>
     <string name="stremio_unreachable">تعذّر الوصول إلى Stremio. تحقّق من الاتصال بالإنترنت وحاول مجددًا.</string>
-    <string name="stremio_expired">انتهت صلاحية الرمز. اضغط "ربط" للحصول على رمز جديد.</string>
+    <string name="stremio_expired">انتهت صلاحية الرمز. اضغط \"ربط\" للحصول على رمز جديد.</string>
     <string name="stremio_storage">تعذّر حفظ المفتاح بأمان على هذا التلفاز.</string>
     <string name="stremio_session_ended">فُصل حسابك على Stremio (سجّلت الخروج هناك). اربطه مجددًا لمتابعة المزامنة.</string>
     <string name="stremio_privacy">يُرسل إلى Stremio: مفتاح الحساب، وعنوان IP للتلفاز، والتغييرات على مكتبتك (قائمتي وعلامات المشاهدة). لا يُرسل شيء إلى SCARY. يُحفظ المفتاح مشفّرًا على هذا التلفاز فقط.</string>

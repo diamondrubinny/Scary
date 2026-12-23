@@ -62,6 +62,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import io.github.diamondrubinny.scary.R
 import io.github.diamondrubinny.scary.data.SettingsRepository
@@ -295,6 +299,7 @@ fun SettingsScreen(
         SettingRow(
             label = stringResource(R.string.settings_online),
             value = stringResource(if (onlineEnabled) R.string.value_on else R.string.value_off),
+            checked = onlineEnabled,
             onClick = actions.onToggleOnline,
             modifier = (if (tv) Modifier else Modifier.focusRequester(firstFocus)).focusRequester(filmsFocus),
         )
@@ -396,6 +401,7 @@ fun SettingsScreen(
             SettingRow(
                 label = stringResource(R.string.settings_phone_remote),
                 value = stringResource(if (phoneRemoteOn) R.string.value_on else R.string.value_off),
+                // Not a switch: OK opens the remote's own screen, it does not turn it on or off.
                 onClick = actions.onOpenPhoneRemote,
                 modifier = Modifier.focusRequester(remoteFocus).testTag(PHONE_REMOTE_ROW_TAG),
             )
@@ -443,17 +449,20 @@ fun SettingsScreen(
         SettingRow(
             label = stringResource(R.string.settings_seasonal),
             value = stringResource(if (seasonalRows) R.string.value_on else R.string.value_off),
+            checked = seasonalRows,
             onClick = actions.onToggleSeasonalRows,
         )
         SettingRow(
             label = stringResource(R.string.settings_auto_watched),
             value = stringResource(if (autoWatched) R.string.value_on else R.string.value_off),
+            checked = autoWatched,
             onClick = actions.onToggleAutoWatched,
         )
         BasicText(stringResource(R.string.settings_auto_watched_note), style = ScaryType.Caption)
         SettingRow(
             label = stringResource(R.string.settings_hide_watched),
             value = stringResource(if (hideWatched) R.string.value_on else R.string.value_off),
+            checked = hideWatched,
             onClick = actions.onToggleHideWatched,
             modifier = Modifier.testTag(HIDE_WATCHED_ROW_TAG),
         )
@@ -461,6 +470,7 @@ fun SettingsScreen(
         SettingRow(
             label = stringResource(R.string.settings_compact_home),
             value = stringResource(if (compactHome) R.string.value_on else R.string.value_off),
+            checked = compactHome,
             onClick = actions.onToggleCompactHome,
             modifier = Modifier.testTag(COMPACT_HOME_ROW_TAG),
         )
@@ -507,12 +517,14 @@ fun SettingsScreen(
         SettingRow(
             label = stringResource(R.string.settings_sounds),
             value = stringResource(if (soundsEnabled) R.string.value_on else R.string.value_off),
+            checked = soundsEnabled,
             onClick = actions.onToggleSounds,
             modifier = Modifier.focusRequester(soundFocus),
         )
         SettingRow(
             label = stringResource(R.string.settings_trailer_autoplay),
             value = stringResource(if (trailerAutoplay) R.string.value_on else R.string.value_off),
+            checked = trailerAutoplay,
             onClick = actions.onToggleTrailerAutoplay,
             modifier = Modifier.testTag(TRAILER_AUTOPLAY_ROW_TAG),
         )
@@ -520,6 +532,7 @@ fun SettingsScreen(
             SettingRow(
                 label = stringResource(R.string.settings_trailer_sound),
                 value = stringResource(if (trailerSound) R.string.value_on else R.string.value_off),
+                checked = trailerSound,
                 onClick = actions.onToggleTrailerSound,
             )
         }
@@ -573,6 +586,7 @@ fun SettingsScreen(
         SettingRow(
             label = stringResource(R.string.settings_family_night),
             value = stringResource(if (familyNight) R.string.value_on else R.string.value_off),
+            checked = familyNight,
             onClick = actions.onToggleFamilyNight,
         )
         BasicText(
@@ -609,6 +623,7 @@ fun SettingsScreen(
             SettingRow(
                 label = stringResource(R.string.settings_update_auto),
                 value = stringResource(if (autoUpdateCheck) R.string.value_on else R.string.value_off),
+                checked = autoUpdateCheck,
                 onClick = actions.onToggleAutoUpdate,
             )
             BasicText(stringResource(R.string.settings_update_note), style = ScaryType.Caption)
@@ -686,6 +701,7 @@ private fun AiSection(ai: AiSettingsState, actions: SettingsActions, firstRow: F
     SettingRow(
         label = stringResource(R.string.settings_ai_enabled),
         value = stringResource(if (ai.enabled) R.string.value_on else R.string.value_off),
+        checked = ai.enabled,
         onClick = actions.onToggleAi,
         modifier = Modifier.testTag(AI_ENABLED_ROW_TAG).focusRequester(firstRow),
     )
@@ -730,12 +746,14 @@ private fun AiSection(ai: AiSettingsState, actions: SettingsActions, firstRow: F
     SettingRow(
         label = stringResource(R.string.settings_ai_share_taste),
         value = stringResource(if (ai.shareTaste) R.string.value_on else R.string.value_off),
+        checked = ai.shareTaste,
         onClick = actions.onToggleAiTaste,
     )
     BasicText(stringResource(R.string.settings_ai_share_taste_note), style = ScaryType.Caption)
     SettingRow(
         label = stringResource(R.string.settings_ai_home_row),
         value = stringResource(if (ai.homeRow) R.string.value_on else R.string.value_off),
+        checked = ai.homeRow,
         onClick = actions.onToggleAiHomeRow,
     )
     var confirmDelete by remember { mutableStateOf(false) }
@@ -916,6 +934,11 @@ internal fun SettingRow(
     value: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * For a setting that is on or off: a screen reader then calls the row a switch and reads its state ("Sounds, On,
+     * switch") in place of a button named "Sounds: On". Null for every other row.
+     */
+    checked: Boolean? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     // In the settings' own list, the side pane marks the section this row is in while it has the focus.
@@ -927,14 +950,26 @@ internal fun SettingRow(
         modifier = modifier
             .fillMaxWidth()
             .then(if (tracker == null) Modifier else Modifier.onGloballyPositioned { at[0] = it.inList(tracker) })
+            .then(
+                if (checked == null) {
+                    Modifier
+                } else {
+                    Modifier.semantics {
+                        toggleableState = ToggleableState(checked)
+                        // The app's own word for the state, in the app's language (the system's may be another).
+                        if (value != null) stateDescription = value
+                    }
+                },
+            )
             .drawBehind {
                 drawLine(ScaryColors.Line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
             },
         shape = RoundedCornerShape(3.dp),
         focusedScale = 1.01f,
         containerColor = Color.Transparent,
-        contentDescription = if (value != null) "$label: $value" else label,
+        contentDescription = if (value != null && checked == null) "$label: $value" else label,
         onFocusChanged = { focused -> if (focused && tracker != null) tracker.focusedAt = at[0] },
+        role = if (checked == null) Role.Button else Role.Switch,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),

@@ -149,6 +149,7 @@ fun VpnDialog(
                 SettingRow(
                     label = stringResource(R.string.vpn_kill_switch),
                     value = stringResource(if (killSwitch) R.string.vpn_on else R.string.vpn_off),
+                    checked = killSwitch,
                     onClick = { actions.onSetKillSwitch(!killSwitch) },
                     modifier = Modifier.testTag(VPN_KILL_SWITCH_TAG),
                 )

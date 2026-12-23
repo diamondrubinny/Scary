@@ -67,7 +67,7 @@
     <string name="settings_home_rows">Fileiras da tela inicial</string>
     <string name="home_rows_all">Todas visíveis</string>
     <string name="home_rows_hidden_count">Ocultas: %1$d</string>
-    <string name="home_rows_note">Cada fileira da tela inicial pode ser desligada. Uma fileira desligada não é montada, e os filmes dela vão para as outras. "Meus apps" aparece sempre.</string>
+    <string name="home_rows_note">Cada fileira da tela inicial pode ser desligada. Uma fileira desligada não é montada, e os filmes dela vão para as outras. \"Meus apps\" aparece sempre.</string>
     <string name="home_rows_show_all">Mostrar todas as fileiras</string>
     <string name="value_row_shown">Visível</string>
     <string name="value_row_hidden">Oculta</string>
