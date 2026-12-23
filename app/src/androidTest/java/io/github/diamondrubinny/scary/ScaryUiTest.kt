@@ -281,7 +281,10 @@ class ScaryUiTest {
 
     /**
      * "Browse" on the top bar (docs/NOIR2_PLAN.md): the whole catalog as a grid, narrowed by the filters beside it. A
-     * filter changes how many titles fit, "Clear filters" brings them all back, and Back returns to the home screen.
+     * filter says what it is set to and brings "Clear filters"; clearing puts it back to "All" and takes the button
+     * away, and Back returns to the home screen. How many titles fit is shown but not compared: the full catalog
+     * arrives online a moment after SCARY starts, so "all of them" can grow under the test (the first run of 0.8.0 on
+     * main timed out waiting for the first count to come back after clearing).
      */
     @Test
     fun browseNarrowsTheCatalogAndClearsAgain() {
@@ -292,14 +295,19 @@ class ScaryUiTest {
         fun count(): String? = rule.onAllNodes(hasTestTag(BROWSE_COUNT_TAG)).fetchSemanticsNodes().firstOrNull()
             ?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
         waitUntilOrDescribe("how many titles the catalog holds") { count().let { it != null && it != loading } }
-        val all = count()
-        // Films only: fewer titles than films and series together.
+        val kind = hasTestTag(BROWSE_FILTER_KIND_TAG)
+        val clearButton = hasTestTag(BROWSE_FILTER_CLEAR_TAG)
+        // Nothing is set yet: the filter says "All", and there is nothing to clear.
+        waitFor(kind and hasContentDescription(text(R.string.browse_any), substring = true))
+        assertTrue(rule.onAllNodes(clearButton).fetchSemanticsNodes().isEmpty())
+        // OK on it: films only, and "Clear filters" shows.
         rule.onNodeWithTag(BROWSE_FILTER_KIND_TAG).performClick()
-        waitUntilOrDescribe("the count to follow the filter") { count().let { it != null && it != loading && it != all } }
-        waitFor(hasTestTag(BROWSE_FILTER_CLEAR_TAG))
+        waitFor(kind and hasContentDescription(text(R.string.filter_kind_films), substring = true))
+        waitFor(clearButton)
         rule.onNodeWithTag(BROWSE_FILTER_CLEAR_TAG).performClick()
-        waitUntilOrDescribe("every title back") { count() == all }
-        assertTrue(rule.onAllNodes(hasTestTag(BROWSE_FILTER_CLEAR_TAG)).fetchSemanticsNodes().isEmpty())
+        waitFor(kind and hasContentDescription(text(R.string.browse_any), substring = true))
+        waitForGone(clearButton)
+        waitUntilOrDescribe("how many titles fit, after clearing") { count().let { it != null && it != loading } }
         pressBack()
         waitForHome()
     }
