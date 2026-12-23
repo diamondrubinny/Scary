@@ -1946,7 +1946,7 @@ private fun describeTracks(tracks: Tracks, subtitles: List<RealDebrid.RdSubtitle
             external = true,
         )
     }
-    return DescribedTracks(infos, handles, selectedAudio, selectedText)
+    return DescribedTracks(TrackInfo.numbered(infos), handles, selectedAudio, selectedText)
 }
 
 /**

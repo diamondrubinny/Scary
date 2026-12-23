@@ -19,6 +19,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
@@ -537,7 +542,10 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
     }
 
     ScaryTheme(reduceMotion = !state.effectsEnabled || !systemAnimations || io.github.diamondrubinny.scary.ui.fx.SlowDrawing.detected) {
-        Box(Modifier.fillMaxSize().background(ScaryColors.Void).remoteKeysPastHiddenKeyboard()) {
+        // A phone or a tablet draws edge to edge from Android 15: the screens stay clear of the camera cutout and of
+        // the navigation bar, and the black behind them goes all the way. A TV has neither, and is left as it was.
+        val clearOfBars = if (scaryLayout.tv) Modifier else Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+        Box(Modifier.fillMaxSize().background(ScaryColors.Void).then(clearOfBars).remoteKeysPastHiddenKeyboard()) {
             val current = screen
             // Settings says what the film catalog on this TV holds: read when the screen opens.
             LaunchedEffect(current == Screen.Settings) {

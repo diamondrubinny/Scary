@@ -14,6 +14,8 @@
 | תפקיד ומצב (4.1.2) | **0.8.1:** כל `FocusSurface` מכריז תפקיד: כפתור כברירת מחדל, ולשוניות וכפתורי בחירה שומרים על שלהם. הגדרה של פועל או כבוי היא מתג (`Role.Switch`) עם `toggleableState` ועם המילה של האפליקציה למצב (13 שורות בהגדרות, שורות מסך הבית ו־kill switch של ה־VPN). שורות עם יותר משני ערכים, והשלט בטלפון שפותח מסך, נשארות כפתורים | `FocusSurface.kt`, `SettingsScreen.kt`, `HomeRowsScreen.kt`, `VpnDialog.kt` |
 | פס ההתקדמות בנגן (4.1.2, 2.1.1) | מוקרא כמיקום מתוך האורך. **0.8.1:** קורא מסך מזיז אותו בעצמו (`setProgress`), כחצי דקה בכל צעד; בלי קורא מסך החצים ו־OK עובדים כמו קודם | `PlayerScreen.kt` |
 | חלונות גבוהים מהמסך (1.4.10) | כל חלון נגלל. **0.8.1:** גם קוד ההורים, עריכת פרופיל ואפשרויות אפליקציה, שנחתכו בטלפון שוכב | `PinDialog.kt`, `ProfilesScreen.kt`, `AllAppsScreen.kt` |
+| שיחה עם "שאלו את SCARY" (1.4.1, 2.4.7) | **0.8.2:** הבועה שבפוקוס מסומנת במסגרת, והדובר נמסר לקורא מסך במילים ("שאלתם: …", "SCARY: …") ולא רק בצד ובצבע | `ui/ai/AskScreen.kt` |
+| טלפון וטאבלט, Android 15 ומעלה (1.4.10) | **0.8.2:** המסכים נשארים מחוץ למגרעת המצלמה ולסרגל הניווט. לא נבדק על מכשיר: האמולטור ב־CI רץ על Android 11 | `ui/ScaryRoot.kt` |
 | כותרות (1.3.1, 2.4.6) | `heading()` לכותרות מסך, שורות, חלונות ומסמכים | כל המסכים |
 | הודעות סטטוס (4.1.3) | `liveRegion` Polite להודעות ולתוצאות חיפוש, Assertive לשגיאות PIN ו־TMDB | `Chrome.kt`, `SearchScreen.kt`, `PinDialog.kt`, `TmdbKeyDialog.kt` |
 | כיווניות | RTL מלא בעברית ובערבית. טקסט באנגלית בתוך ממשק עברי מקבל `TextDirection.Content`. **0.8.1:** שם של סרט או של אדם בתוך משפט בעברית או בערבית עטוף ב־isolates ‏(U+2068, U+2069), ב־29 משפטים בכל שפה, כך ש־"28 Days Later" לא מתהפך | `Theme.kt` (`mixedLanguage`), `values-iw/strings.xml`, `values-ar/strings.xml` |
@@ -65,29 +67,29 @@
 6. ~~אין חיפוש קולי~~: תוקן. יש כפתור מיקרופון בחיפוש (כשבטלוויזיה יש שירות דיבור).
 7. אין "כפתור נגישות" בתוך האפליקציה. בטלוויזיה ההתאמות (גודל טקסט, ניגודיות גבוהה, TalkBack, הסרת אנימציות) נעשות בהגדרות הנגישות של המערכת, ו־SCARY מכבדת אותן. מתג האפקטים הוא ההתאמה הפנימית.
 8. מה שנוסף ב־0.8.1 (תפקידים, מתגים, הזזת פס ההתקדמות, זמן הפקדים בנגן) נבדק בקריאת קוד ובבדיקות האמולטור בלבד. הוא לא נשמע עם TalkBack, לא באמולטור ולא על מכשיר.
-9. ההצהרה שבתוך האפליקציה (`accessibility_paragraphs`) וסעיף 4 כאן עוד לא מזכירים את השינויים של 0.8.1 ונושאים את התאריך הקודם. הם יעודכנו יחד, בגרסה הבאה.
+9. ההצהרה שבתוך האפליקציה (`accessibility_paragraphs`) וסעיף 4 כאן עודכנו ב־0.8.2 לשינויים של 0.8.1, בחמש שפות. התרגומים לערבית, לפורטוגזית ולרוסית לא נבדקו על ידי דוברי השפה.
 10. ניגודיות הטקסט מעל תמונות בהירות (ה־Hero והסרגל העליון) וביצועים על טלוויזיה חלשה לא נמדדו על מכשיר אמיתי (ראו `docs/STAGE_D_PLAN.md`).
 
 ## 4. טיוטת הצהרת נגישות
 
 ### עברית
 
-**הצהרת נגישות – SCARY** (טיוטה, עודכן באוקטובר 2026)
+**הצהרת נגישות – SCARY** (טיוטה, עודכן בדצמבר 2026)
 
 - **מחויבות:** אנחנו רוצים ש־SCARY תהיה שימושית לכל אחד, כולל אנשים עם מוגבלות.
 - **יעד:** WCAG 2.1 ברמה AA ות״י 5568. האפליקציה עדיין לא נבדקה על ידי יועץ נגישות, ולכן איננו טוענים להתאמה מלאה.
-- **מה בוצע:** ניווט מלא בשלט עם פוקוס בולט; תוויות מוקראות ל־TalkBack; כותרות למסכים ולשורות; הכרזה על הודעות ושגיאות; ממשק מימין לשמאל בעברית; ניגודיות גבוהה; ללא הבהובים; עצירת תנועה במתג "אפקטים" או ב"הסרת אנימציות" של המערכת; צלילים כבויים כברירת מחדל.
+- **מה בוצע:** ניווט מלא בשלט עם פוקוס בולט; תוויות מוקראות ל־TalkBack; כל פקד מכריז מה הוא (כפתור, מתג, לשונית), והגדרות של פועל או כבוי נקראות עם המצב שלהן; פס ההתקדמות בנגן זז גם עם קורא מסך; כותרות למסכים ולשורות; הכרזה על הודעות ושגיאות; ממשק מימין לשמאל בעברית; ניגודיות גבוהה; ללא הבהובים; עצירת תנועה במתג "אפקטים" או ב"הסרת אנימציות" של המערכת; צלילים כבויים כברירת מחדל.
 - **מגבלות ידועות:** ראו סעיף 3.
 - **פנייה:** github.com/diamondrubinny/Scary/issues. תארו את המסך ומה קרה. אנחנו שואפים להשיב בתוך 14 יום.
 - **רכז נגישות:** טרם מונה. **דורש החלטה אם נדרש לפי היקף ההפצה. דורש בדיקה משפטית.**
 
 ### English
 
-**Accessibility Statement – SCARY** (draft, updated October 2026)
+**Accessibility Statement – SCARY** (draft, updated December 2026)
 
 - **Commitment:** we want SCARY to be usable by everyone, including people with disabilities.
 - **Target:** WCAG 2.1 level AA and IS 5568. It has not yet been audited by an accessibility consultant, so we do not claim full conformance.
-- **Done:** full remote navigation with a clear focus; spoken labels for TalkBack; headings; announced messages and errors; right-to-left Hebrew; high contrast; no flashing; motion stops with the Effects switch or the system's Remove animations; sounds off by default.
+- **Done:** full remote navigation with a clear focus; spoken labels for TalkBack; controls say what they are (button, switch, tab) and on/off settings are read with their state; the film's progress bar can be moved with a screen reader; headings; announced messages and errors; right-to-left Hebrew; high contrast; no flashing; motion stops with the Effects switch or the system's Remove animations; sounds off by default.
 - **Known limitations:** see section 3.
 - **Contact:** github.com/diamondrubinny/Scary/issues. Describe the screen and what happened. We aim to reply within 14 days.
 

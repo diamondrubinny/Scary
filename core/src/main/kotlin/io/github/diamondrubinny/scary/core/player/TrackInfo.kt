@@ -38,6 +38,11 @@ data class TrackInfo(
     val external: Boolean = false,
     /** A subtitle found online by the film's name (core OnlineSubtitles), fetched and added by the player. */
     val online: Boolean = false,
+    /**
+     * Which one this is among the file's own tracks that are described alike (the same language, title, format and
+     * channels): 0 for the first, 1 for the second. Set by [numbered]; it keeps their keys apart.
+     */
+    val twin: Int = 0,
 ) {
     /**
      * The same track again (after the file reloads, or when it is played another day): what a choice is remembered by.
@@ -48,8 +53,13 @@ data class TrackInfo(
             // An online subtitle is known by its language and release; its place in the player changes with every fetch.
             online -> "${kind.name}|$ONLINE_MARK|${language.orEmpty()}|${label.orEmpty()}"
             external -> "${kind.name}|x|$id"
-            else -> listOf(kind.name, language.orEmpty(), label.orEmpty(), mimeType.orEmpty(), channels).joinToString("|")
+            // The first of several alike keeps the key it always had, so what was remembered before still fits.
+            else -> described + if (twin > 0) "|#$twin" else ""
         }
+
+    /** What the file says of one of its own tracks: the same for two tracks it describes alike. */
+    private val described: String
+        get() = listOf(kind.name, language.orEmpty(), label.orEmpty(), mimeType.orEmpty(), channels).joinToString("|")
 
     val isBitmapSubtitle: Boolean get() = kind == TrackKind.TEXT && TrackNames.isBitmapSubtitle(mimeType)
 
@@ -90,6 +100,21 @@ data class TrackInfo(
         )
 
         private const val ONLINE_MARK = "o"
+
+        /**
+         * The same tracks, with the file's own tracks that are described alike told apart ([twin]): without it two
+         * English 5.1 tracks had one key, and choosing the second chose the first. Subtitle files and online
+         * subtitles are known by other things and stay as they are.
+         */
+        fun numbered(tracks: List<TrackInfo>): List<TrackInfo> {
+            val seen = HashMap<String, Int>()
+            return tracks.map { track ->
+                if (track.external || track.online) return@map track
+                val before = seen[track.described] ?: 0
+                seen[track.described] = before + 1
+                if (before == track.twin) track else track.copy(twin = before)
+            }
+        }
 
         /** The language of a remembered online subtitle ([key] of a track found online), else null. */
         fun onlineLanguageOf(key: String?): String? {

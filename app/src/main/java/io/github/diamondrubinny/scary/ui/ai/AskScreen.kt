@@ -6,6 +6,10 @@ package io.github.diamondrubinny.scary.ui.ai
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.border
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -306,20 +310,32 @@ private fun ChatPane(state: AiState, language: Language, inputFocus: FocusReques
     }
 }
 
-/** One turn: the viewer's on one side, SCARY's on the other; each read out as it arrives. */
+/**
+ * One turn: the viewer's on one side, SCARY's on the other; each read out as it arrives. Who said it is told in
+ * words to a screen reader (not by the side and the colour alone), and the turn the remote is on is outlined.
+ */
 @Composable
 private fun Bubble(turn: AiMessage) {
     val mine = turn.role == AiMessage.Role.USER
+    var focused by remember { mutableStateOf(false) }
+    val spoken = if (mine) stringResource(R.string.ai_you_asked, turn.text) else stringResource(R.string.app_name) + ": " + turn.text
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.Start else Arrangement.End) {
         BasicText(
             text = turn.text,
             style = ScaryType.Body.copy(color = if (mine) ScaryColors.Bone else ScaryColors.Void).mixedLanguage(),
             modifier = Modifier
                 .widthIn(max = 720.dp)
+                // The outline is always there, so the words do not move when the focus comes and goes.
+                .border(2.dp, if (focused) ScaryColors.Candle else Color.Transparent, RoundedCornerShape(4.dp))
+                .padding(2.dp)
                 .background(if (mine) ScaryColors.Crypt else ScaryColors.Bone, RoundedCornerShape(4.dp))
                 .padding(horizontal = 16.dp, vertical = 10.dp)
-                .semantics { if (!mine) liveRegion = LiveRegionMode.Polite }
+                .semantics {
+                    contentDescription = spoken
+                    if (!mine) liveRegion = LiveRegionMode.Polite
+                }
                 // Focusable, so the remote can walk up a long conversation and the list scrolls with it.
+                .onFocusChanged { focused = it.isFocused }
                 .focusable(),
         )
     }

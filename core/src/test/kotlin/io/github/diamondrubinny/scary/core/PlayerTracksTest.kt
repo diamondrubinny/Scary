@@ -245,4 +245,38 @@ class PlayerTracksTest {
         // What older versions wrote still reads.
         assertEquals(TrackMemory(audio = "x"), TrackChoice.decode("""{"a":"x"}"""))
     }
+
+    @Test
+    fun `two tracks the file describes alike have keys of their own`() {
+        val tracks = TrackInfo.numbered(
+            listOf(
+                audio("g0:0", "en", channels = 6, mime = "audio/eac3"),
+                audio("g0:1", "en", channels = 6, mime = "audio/eac3"),
+                audio("g0:2", "he", channels = 2),
+                text("g1:0", "en"),
+                text("g1:1", "en"),
+                text("g1:2", "en"),
+            ),
+        )
+        assertEquals(tracks.size, tracks.map { it.key }.toSet().size)
+        assertEquals(listOf(0, 1, 0, 0, 1, 2), tracks.map { it.twin })
+        // Choosing the second by its key finds the second, not the first.
+        assertEquals("g0:1", tracks.first { it.key == tracks[1].key }.id)
+        // The first keeps the key it had before tracks were told apart, so a remembered choice still fits it.
+        assertEquals(audio("g0:0", "en", channels = 6, mime = "audio/eac3").key, tracks[0].key)
+    }
+
+    @Test
+    fun `telling tracks apart leaves subtitle files and tracks that differ as they are`() {
+        val files = listOf(
+            text("x0", "en", label = "Film.en.srt", external = true),
+            text("x1", "en", label = "Film.en.srt", external = true),
+            audio("g0:0", "en", channels = 6),
+            audio("g0:1", "en", channels = 2),
+        )
+        val numbered = TrackInfo.numbered(files)
+        assertEquals(files, numbered)
+        assertEquals(numbered, TrackInfo.numbered(numbered))
+        assertTrue(numbered.all { it.twin == 0 })
+    }
 }

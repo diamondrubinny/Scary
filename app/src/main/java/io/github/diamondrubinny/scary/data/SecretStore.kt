@@ -6,12 +6,15 @@ package io.github.diamondrubinny.scary.data
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.util.Log
 import androidx.core.content.edit
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -20,6 +23,10 @@ import javax.crypto.spec.GCMParameterSpec
 /**
  * Small secrets (the user's TMDB key) encrypted with AES-256-GCM. The AES key lives in the Android Keystore
  * and never leaves it; only the ciphertext is stored. Values are never logged.
+ *
+ * A stored secret is removed only when it can never be read again: its key is gone or was invalidated for good, or
+ * the ciphertext does not belong to the key. A Keystore that fails for a moment (busy, not ready after a restart)
+ * leaves the secret where it is, to be read the next time.
  */
 class SecretStore(context: Context) {
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -28,12 +35,31 @@ class SecretStore(context: Context) {
         val stored = prefs.getString(name, null) ?: return null
         return try {
             val (ivText, dataText) = stored.split(':', limit = 2).takeIf { it.size == 2 } ?: return null
+            val key = existingKey()
+            if (key == null) {
+                // The key is not in the Keystore any more (the app's data was restored to another device): nothing
+                // can decrypt what is stored.
+                Log.w(TAG, "The key of a stored secret is gone; removing the secret")
+                remove(name)
+                return null
+            }
             val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, Base64.decode(ivText, Base64.NO_WRAP)))
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, Base64.decode(ivText, Base64.NO_WRAP)))
             String(cipher.doFinal(Base64.decode(dataText, Base64.NO_WRAP)), Charsets.UTF_8)
-        } catch (e: GeneralSecurityException) {
-            Log.w(TAG, "Stored secret could not be decrypted; removing it")
+        } catch (e: AEADBadTagException) {
+            Log.w(TAG, "Stored secret does not belong to this key; removing it")
             remove(name)
+            null
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            Log.w(TAG, "The key of a stored secret was invalidated for good; removing the secret")
+            remove(name)
+            null
+        } catch (e: GeneralSecurityException) {
+            // The Keystore could not do it now. The secret stays; the caller goes without it until the next read.
+            Log.w(TAG, "Stored secret could not be read now: ${e.javaClass.simpleName}")
+            null
+        } catch (e: ProviderException) {
+            Log.w(TAG, "The Keystore did not answer: ${e.javaClass.simpleName}")
             null
         } catch (e: IllegalArgumentException) {
             remove(name)
@@ -52,25 +78,35 @@ class SecretStore(context: Context) {
     } catch (e: GeneralSecurityException) {
         Log.w(TAG, "Could not encrypt secret: ${e.javaClass.simpleName}")
         false
+    } catch (e: ProviderException) {
+        Log.w(TAG, "The Keystore did not answer: ${e.javaClass.simpleName}")
+        false
     }
 
     fun remove(name: String) = prefs.edit { remove(name) }
 
-    private fun key(): SecretKey {
+    /** The key when the Keystore has one; null when it has none. */
+    private fun existingKey(): SecretKey? {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
-        (keyStore.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
-        generator.init(
-            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build(),
-        )
-        return generator.generateKey()
+        return (keyStore.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.secretKey
+    }
+
+    /** The key, made on first use. One at a time: two writers at once would each make a key, and one would win. */
+    private fun key(): SecretKey = synchronized(LOCK) {
+        existingKey() ?: KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).run {
+            init(
+                KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build(),
+            )
+            generateKey()
+        }
     }
 
     private companion object {
+        val LOCK = Any()
         const val TAG = "SecretStore"
         const val FILE = "secrets"
         const val KEYSTORE = "AndroidKeyStore"

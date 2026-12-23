@@ -221,11 +221,11 @@
     </string-array>
     <string-array name="accessibility_paragraphs">
         <item>O SCARY busca atender às WCAG 2.1 nível AA e à norma israelense IS 5568. Ainda não passou por auditoria de um consultor de acessibilidade, por isso não declara conformidade total.</item>
-        <item>Já incluído: todas as telas funcionam com as setas e o botão OK do controle, com um brilho de foco claro. Cartões, botões e configurações têm rótulos falados para o TalkBack, telas e fileiras têm títulos, e mensagens e erros de PIN são anunciados. Segurar OK em um pôster o adiciona à Minha lista, e o TalkBack oferece isso como ação. O hebraico e o árabe usam layout da direita para a esquerda.</item>
+        <item>Já incluído: todas as telas funcionam com as setas e o botão OK do controle, com um brilho de foco claro. Cartões, botões e configurações têm rótulos falados para o TalkBack, telas e fileiras têm títulos, e mensagens e erros de PIN são anunciados. Segurar OK em um pôster o adiciona à Minha lista, e o TalkBack oferece isso como ação. O hebraico e o árabe usam layout da direita para a esquerda. Os controles dizem o que são (botão, interruptor, aba), as configurações de ligar e desligar são lidas com o estado, a barra de progresso do filme pode ser movida com um leitor de tela, e os controles do player ficam mais tempo na tela quando a acessibilidade da TV pede.</item>
         <item>Movimento e som: não há piscadas. A névoa e o granulado são suaves e param quando você desliga os efeitos ou ativa Remover animações nas configurações de acessibilidade da TV. Os sons ambientes vêm desligados.</item>
-        <item>Limitações conhecidas: pôsteres on-line são descritos só por título e ano; as traduções para português, russo e árabe não foram revisadas por falantes nativos; fontes do sistema muito grandes podem encurtar textos em algumas fileiras; o TalkBack só foi testado em emulador até agora.</item>
+        <item>Limitações conhecidas: pôsteres on-line são descritos só por título e ano; as traduções para português, russo e árabe não foram revisadas por falantes nativos; fontes do sistema muito grandes podem encurtar textos em algumas fileiras; o TalkBack só foi testado em emulador até agora. As novidades mais recentes para leitores de tela (interruptores, barra de progresso) foram verificadas até agora só por testes automáticos.</item>
         <item>Encontrou uma barreira? Informe em github.com/diamondrubinny/Scary/issues, descrevendo a tela e o que aconteceu. Procuramos responder em até 14 dias.</item>
-        <item>Atualizado em outubro de 2026. Este é um rascunho ainda não revisado por um consultor de acessibilidade.</item>
+        <item>Atualizado em dezembro de 2026. Este é um rascunho ainda não revisado por um consultor de acessibilidade.</item>
     </string-array>
     <string name="row_moods">O que você quer ver hoje à noite?</string>
     <string name="mood_gentle">Medo, mas não demais</string>
