@@ -23,7 +23,7 @@ Not touched in this step: the Real-Debrid and sources strings and screens.
 ## Step D2 (written after step D1's build; not built or run yet)
 | What | Where | Why |
 |---|---|---|
-| A setting that is on or off is a switch to a screen reader, with its state apart from its name ("Sounds, On, switch") | `ui/settings/SettingsScreen.kt`: `SettingRow(checked = …)` on 14 rows; the home rows (`HomeRowsScreen.kt`) and the VPN kill switch (`VpnDialog.kt`) | The row was a button named "Sounds: On", so the state was part of the name and nothing said it can be switched. Rows with more than two values (fog and grain, the parental lock) stay buttons. |
+| A setting that is on or off is a switch to a screen reader, with its state apart from its name ("Sounds, On, switch") | `ui/settings/SettingsScreen.kt`: `SettingRow(checked = …)` on 13 rows; the home rows (`HomeRowsScreen.kt`) and the VPN kill switch (`VpnDialog.kt`) | The row was a button named "Sounds: On", so the state was part of the name and nothing said it can be switched. Rows with more than two values (fog and grain, the parental lock) and the phone remote, which opens its own screen, stay buttons. |
 | A screen reader can move along the film from the progress bar, about half a minute a step | `ui/player/PlayerScreen.kt`: `setProgress` and `seekSteps` on the seek bar | The bar was read out ("1:12:40 of 2:05:00") but could only be moved with the arrow keys, which a screen reader takes for itself. |
 | The PIN pad, the profile dialog and an app's options scroll when they are taller than the screen | `ui/pin/PinDialog.kt`, `ui/profiles/ProfilesScreen.kt`, `ui/apps/AllAppsScreen.kt`: `verticalScroll` | On a phone on its side the lower keys were cut off with no way to reach them. The other dialogs already scrolled. |
 
@@ -34,7 +34,7 @@ Already in place, so not changed: the seek bar and its times are drawn left to r
 
 ## Step D3 (the owner's choice: the plural; not built or run yet)
 The Hebrew texts speak to the viewers in the plural everywhere ("מה בא לכם הלילה?", "כי אהבתם את …", "צפיתם",
-"השנה שלכם בפחד"). 22 texts in `values-iw/strings.xml` were still in the singular, some of them in the same
+"השנה שלכם בפחד"). 23 texts in `values-iw/strings.xml` were still in the singular, some of them in the same
 sentence as a plural verb; the same names are brought in line in `docs/PRIVACY.md`.
 
 Left as they are: what the viewer says to SCARY ("הפתע אותי", "הדבר הכי מפחיד שיש לך"), and the Real-Debrid texts

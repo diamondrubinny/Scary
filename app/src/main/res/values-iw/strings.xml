@@ -401,7 +401,7 @@
     <string name="bucket_move_down">הזזת \u2068%1$s\u2069 למטה</string>
     <string name="bucket_remove">הסרת \u2068%1$s\u2069</string>
     <string name="bucket_prompt_finished">סיימתם את \u2068%1$s\u2069?</string>
-    <string name="bucket_prompt_early">חזרת מוקדם מ־\u2068%1$s\u2069</string>
+    <string name="bucket_prompt_early">חזרתם מוקדם מ־\u2068%1$s\u2069</string>
     <string name="bucket_prompt_next">הבא: \u2068%1$s\u2069 (%2$s)</string>
     <string name="bucket_prompt_last">זה היה הסרט האחרון ב־Bucket list.</string>
     <string name="bucket_prompt_note">ה־Bucket list נשאר כמו שהוא עד שתשנו אותו.</string>
@@ -457,7 +457,7 @@
     <string name="msg_remind_off">התזכורת ל־\u2068%1$s\u2069 הוסרה.</string>
     <string name="msg_remind_full">עד %1$s תזכורות. הסירו אחת קודם.</string>
     <string name="settings_hide_watched">הסתרת סרטים שצפיתי</string>
-    <string name="settings_hide_watched_note">כבוי: סרטים שצפיתם עוברים לסוף כל שורה. פעיל: הם יוצאים מהשורות ומחכים בשורת "צפיתם". בכל מקרה, השורות שאתם צופים מהן הכי הרבה עולות למעלה, והחישוב נעשה בטלוויזיה.</string>
+    <string name="settings_hide_watched_note">כבוי: סרטים שצפיתם עוברים לסוף כל שורה. פעיל: הם יוצאים מהשורות ומחכים בשורת \"צפיתם\". בכל מקרה, השורות שאתם צופים מהן הכי הרבה עולות למעלה, והחישוב נעשה בטלוויזיה.</string>
     <!-- TMDB account -->
     <string name="settings_tmdb_account">חשבון TMDB</string>
     <string name="value_tmdb_account_none">לא מחובר</string>
@@ -761,7 +761,7 @@
     <string name="resume_from_start">מההתחלה</string>
     <string name="rd_continue_signed_out">כדי להמשיך לצפות, חברו שוב את החשבון בהגדרות.</string>
     <string name="rd_file_gone">הקובץ כבר לא נמצא בחשבון שלכם, ולכן הוסר מ"המשך צפייה".</string>
-    <string name="continue_removed">הוסר מ"המשך צפייה"</string>
+    <string name="continue_removed">הוסר מ\"המשך צפייה\"</string>
     <string name="continue_menu_watched">צפיתי: סימון כנצפה והסרה מהשורה</string>
     <string name="continue_menu_remove">רק הסרה מהשורה</string>
     <string name="continue_menu_my_list">הרשימה שלי: הוספה או הסרה</string>

@@ -401,7 +401,7 @@ fun SettingsScreen(
             SettingRow(
                 label = stringResource(R.string.settings_phone_remote),
                 value = stringResource(if (phoneRemoteOn) R.string.value_on else R.string.value_off),
-                checked = phoneRemoteOn,
+                // Not a switch: OK opens the remote's own screen, it does not turn it on or off.
                 onClick = actions.onOpenPhoneRemote,
                 modifier = Modifier.focusRequester(remoteFocus).testTag(PHONE_REMOTE_ROW_TAG),
             )
@@ -934,12 +934,12 @@ internal fun SettingRow(
     value: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null,
     /**
      * For a setting that is on or off: a screen reader then calls the row a switch and reads its state ("Sounds, On,
      * switch") in place of a button named "Sounds: On". Null for every other row.
      */
     checked: Boolean? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     // In the settings' own list, the side pane marks the section this row is in while it has the focus.
     val tracker = LocalSectionTracker.current
