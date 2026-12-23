@@ -337,6 +337,10 @@ sealed interface Screen {
     data class Person(val name: String) : Screen
     /** "People": the catalog's directors and actors, from the people index (docs/PEOPLE_PLAN.md). */
     data object People : Screen
+    /** "Browse": the whole catalog, narrowed and ordered by what the viewer picks (docs/NOIR2_PLAN.md). */
+    data object Browse : Screen
+    /** "My list" as a place of its own: the films the viewer kept, on the Browse screen's grid with its filters. */
+    data object MyList : Screen
     /**
      * One director's or actor's page, by the id the people index gives them. [knownAs] is the name a film's page
      * called them by, when the viewer came from one: films whose cast list says that name are on the page too.

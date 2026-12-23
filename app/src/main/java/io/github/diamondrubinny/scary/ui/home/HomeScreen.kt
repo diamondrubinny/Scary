@@ -178,6 +178,10 @@ class HomeActions(
     val onOpenRealDebrid: () -> Unit = {},
     /** The top bar's "People" word. */
     val onOpenPeople: () -> Unit = {},
+    /** The top bar's "Browse" word. */
+    val onOpenBrowse: () -> Unit = {},
+    /** The top bar's "My list" word. */
+    val onOpenMyList: () -> Unit = {},
     /** OK on a director or an actor in a row of the home screen: their page, by the people index's id. */
     val onOpenPersonPage: (String) -> Unit = {},
     /** A "Continue watching" card: plays the file from where the viewer stopped (or the spot last marked). */
@@ -347,7 +351,6 @@ fun HomeScreen(
                 .padding(horizontal = SidePadding, vertical = if (rowsFocused) 12.dp else 18.dp),
             familyNight = state.familyNight,
             sleepAtMillis = state.sleepAtMillis,
-            compact = rowsFocused,
             tab = state.tab,
             onSelectTab = actions.onSelectTab,
             onOpenBucket = actions.onOpenBucket,
@@ -364,6 +367,8 @@ fun HomeScreen(
             },
             onOpenProfiles = actions.onOpenProfiles,
             onOpenPeople = actions.onOpenPeople,
+            onOpenBrowse = actions.onOpenBrowse,
+            onOpenMyList = actions.onOpenMyList,
         )
         // On a tablet or phone the hero scrolls away with the rows (first item below), so the rows get the room.
         val heroInRows = scaryLayout.narrow
@@ -656,10 +661,13 @@ private fun HeroText(
                 modifier = Modifier.semantics { heading() }.chill(movie.id).testTag(HERO_TITLE_TAG),
             )
             MovieMeta(movie)
-            // The film page always has it; here it gives way to the rows while they have the focus.
-            if (showSynopsis) {
+            // The film page always has it; here it gives way to the rows while they have the focus. Only in the
+            // viewer's own language (Noir 2): two English lines in a Hebrew screen read worse than the kind of horror
+            // and the fear level already above, and the film's page still shows whatever text there is.
+            val synopsis = if (showSynopsis) movie.synopsisIn(language) else null
+            if (synopsis != null) {
                 BasicText(
-                    text = movie.synopsis(language),
+                    text = synopsis,
                     style = ScaryType.Body.mixedLanguage(),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

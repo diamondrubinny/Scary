@@ -35,6 +35,7 @@ import io.github.diamondrubinny.scary.core.catalog.NightPick
 import io.github.diamondrubinny.scary.core.catalog.PendingWatch
 import io.github.diamondrubinny.scary.core.catalog.HomeRowChoices
 import io.github.diamondrubinny.scary.core.catalog.OriginFilter
+import io.github.diamondrubinny.scary.core.catalog.CatalogBrowse
 import io.github.diamondrubinny.scary.core.catalog.PeopleBrowse
 import io.github.diamondrubinny.scary.core.catalog.Personalize
 import io.github.diamondrubinny.scary.core.catalog.Recommender
@@ -680,7 +681,22 @@ class HomeViewModel(
     val people: StateFlow<PeopleUi> = _people.asStateFlow()
 
     /** "People" on the top bar. */
-    fun openPeople() = push(Screen.People)
+    fun openPeople() = pushPlace(Screen.People)
+
+    private val _browseQuery = MutableStateFlow(CatalogBrowse.Query())
+
+    /** What the Browse screen is narrowed to and ordered by; kept while SCARY runs, like the search's filter. */
+    val browseQuery: StateFlow<CatalogBrowse.Query> = _browseQuery.asStateFlow()
+
+    fun setBrowseQuery(query: CatalogBrowse.Query) {
+        _browseQuery.value = query
+    }
+
+    /** "Browse" on the top bar. */
+    fun openBrowse() = pushPlace(Screen.Browse)
+
+    /** "My list" on the top bar. */
+    fun openMyList() = pushPlace(Screen.MyList)
 
     /**
      * Finds a film the people index names among the films on screen: by its id, or by its IMDb number where the
@@ -1405,6 +1421,17 @@ class HomeViewModel(
 
     private fun push(screen: Screen) {
         backStack.update { if (it.last() == screen) it else it + screen }
+    }
+
+    /**
+     * Opens a place of the top bar (People, Browse, My list). Going from one of them straight to another replaces it,
+     * so Back from a place is the screen the viewer was on before the places, not a walk back through each of them.
+     */
+    private fun pushPlace(place: Screen) {
+        backStack.update { stack ->
+            val under = if (stack.size > 1 && stack.last() in BAR_PLACES) stack.dropLast(1) else stack
+            if (under.last() == place) under else under + place
+        }
     }
 
     /**
@@ -3511,6 +3538,9 @@ class HomeViewModel(
 
     companion object {
         private const val TAG = "HomeViewModel"
+
+        /** The top bar's places that are screens of their own: see [pushPlace]. */
+        private val BAR_PLACES: Set<Screen> = setOf(Screen.People, Screen.Browse, Screen.MyList)
         /** Off unless "setprop log.tag.ScaryKeys DEBUG", as in FocusSurface: lets a failed UI test show what happened. */
         private const val KEY_LOG_TAG = "ScaryKeys"
         private const val STOP_TIMEOUT_MS = 5_000L

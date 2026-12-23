@@ -7,7 +7,14 @@ package io.github.diamondrubinny.scary
 import io.github.diamondrubinny.scary.core.model.Catalog
 import io.github.diamondrubinny.scary.core.model.MediaKind
 import io.github.diamondrubinny.scary.core.model.Language
+import io.github.diamondrubinny.scary.ui.browse.BROWSE_COUNT_TAG
+import io.github.diamondrubinny.scary.ui.browse.BROWSE_FILTER_CLEAR_TAG
+import io.github.diamondrubinny.scary.ui.browse.BROWSE_FILTER_KIND_TAG
+import io.github.diamondrubinny.scary.ui.browse.BROWSE_SCREEN_TAG
+import io.github.diamondrubinny.scary.ui.components.BROWSE_NAV_TAG
 import io.github.diamondrubinny.scary.ui.components.BUCKET_BUTTON_TAG
+import io.github.diamondrubinny.scary.ui.components.MORE_NAV_TAG
+import io.github.diamondrubinny.scary.ui.components.MY_LIST_NAV_TAG
 import io.github.diamondrubinny.scary.ui.components.tabTag
 import io.github.diamondrubinny.scary.ui.home.PICKING_BANNER_TAG
 import io.github.diamondrubinny.scary.ui.bucket.BUCKET_SCREEN_TAG
@@ -248,10 +255,53 @@ class ScaryUiTest {
 
     @Test
     fun homeShowsTonightsPickAndTheAppsRow() {
-        waitForHome()
+        // The hero takes the first focus a frame after home shows: "More" is pressed once that has landed, or the
+        // focus leaving the bar would close its line again.
+        waitForHomeFocus()
         waitFor(hasText(text(R.string.night_pick)))
         rule.onNodeWithContentDescription(text(R.string.search_title)).assertExists()
-        rule.onNodeWithContentDescription(text(R.string.surprise_me)).assertExists()
+        // "Surprise" is one press away, on the line "More" opens (Noir 2).
+        rule.onNodeWithTag(MORE_NAV_TAG).performClick()
+        waitFor(hasContentDescription(text(R.string.surprise_me)))
+    }
+
+    /** "My list" on the top bar is a place of its own (docs/NOIR2_PLAN.md): the viewer's films on the Browse grid. */
+    @Test
+    fun myListIsAPlaceOnTheTopBar() {
+        waitForHomeFocus()
+        rule.onNodeWithTag(MY_LIST_NAV_TAG).performClick()
+        waitFor(hasTestTag(BROWSE_SCREEN_TAG))
+        // Its own heading, on the Browse screen's grid; and from one place straight to another, Back is home.
+        waitFor(hasText(text(R.string.row_my_list)) and hasAnyAncestor(hasTestTag(BROWSE_SCREEN_TAG)))
+        rule.onNodeWithTag(BROWSE_NAV_TAG).performClick()
+        waitFor(hasText(text(R.string.browse_title)))
+        pressBack()
+        waitForHome()
+    }
+
+    /**
+     * "Browse" on the top bar (docs/NOIR2_PLAN.md): the whole catalog as a grid, narrowed by the filters beside it. A
+     * filter changes how many titles fit, "Clear filters" brings them all back, and Back returns to the home screen.
+     */
+    @Test
+    fun browseNarrowsTheCatalogAndClearsAgain() {
+        waitForHomeFocus()
+        rule.onNodeWithTag(BROWSE_NAV_TAG).performClick()
+        waitFor(hasTestTag(BROWSE_SCREEN_TAG))
+        val loading = text(R.string.loading)
+        fun count(): String? = rule.onAllNodes(hasTestTag(BROWSE_COUNT_TAG)).fetchSemanticsNodes().firstOrNull()
+            ?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }
+        waitUntilOrDescribe("how many titles the catalog holds") { count().let { it != null && it != loading } }
+        val all = count()
+        // Films only: fewer titles than films and series together.
+        rule.onNodeWithTag(BROWSE_FILTER_KIND_TAG).performClick()
+        waitUntilOrDescribe("the count to follow the filter") { count().let { it != null && it != loading && it != all } }
+        waitFor(hasTestTag(BROWSE_FILTER_CLEAR_TAG))
+        rule.onNodeWithTag(BROWSE_FILTER_CLEAR_TAG).performClick()
+        waitUntilOrDescribe("every title back") { count() == all }
+        assertTrue(rule.onAllNodes(hasTestTag(BROWSE_FILTER_CLEAR_TAG)).fetchSemanticsNodes().isEmpty())
+        pressBack()
+        waitForHome()
     }
 
     @Test
@@ -313,7 +363,8 @@ class ScaryUiTest {
         // A key press, so SCARY knows a remote is in use (a touch hides the focus marks, and the names with them).
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
         rule.waitForIdle()
-        // The top bar is words: each item's name is on screen all the time, with or without the focus.
+        // The top bar's places are words, on screen all the time; its tools are round buttons that carry their name
+        // for a screen reader and show it under them while the remote is on them.
         rule.onNodeWithContentDescription(text(R.string.search_title)).assertExists()
         assertTrue(rule.onAllNodes(hasTestTag(NAV_WORD_TAG), useUnmergedTree = true).fetchSemanticsNodes().size >= 4)
 
@@ -1565,13 +1616,12 @@ class ScaryUiTest {
     fun goingDownTheRowsShowsEachWholeRowWithItsTitleAndGoingUpBringsTheHeroBack() {
         waitForHomeFocus()
         val watch = hasText(text(R.string.action_watch_app)) and isFocused()
-        val donate = hasContentDescription(text(R.string.donate_qr_description))
         waitFor(watch)
-        rule.onNode(donate).assertExists()
+        // The donation code is no longer on the bar (Noir 2): it is in Settings, under About, and the bar is one line.
+        assertTrue(rule.onAllNodes(hasContentDescription(text(R.string.donate_qr_description))).fetchSemanticsNodes().isEmpty())
         // Down from the hero into the rows: the top gives them room, and every focused row shows whole, title and all.
-        repeat(ROWS_TO_WALK) { step ->
+        repeat(ROWS_TO_WALK) {
             pressKey(KeyEvent.KEYCODE_DPAD_DOWN)
-            if (step == 0) waitForGone(donate)
             assertFocusedRowFullyShown()
         }
         // And back up to the hero (Up lands on its nearest button), which comes back whole.
@@ -1681,7 +1731,8 @@ class ScaryUiTest {
 
     @Test
     fun pickingFilmsNumbersThemAndTheBucketListKeepsAndChangesTheirOrder() {
-        waitForHome()
+        // Once the hero has taken the first focus: "More" is pressed below, and its line closes when the focus leaves the bar.
+        waitForHomeFocus()
         val catalog = bundledCatalog()
         val collection = stableRow(catalog)
         val (first, second) = catalog.moviesOf(collection).take(2)
@@ -1690,7 +1741,9 @@ class ScaryUiTest {
             hasAnyAncestor(hasTestTag(rowTag(rowKey)))
         val clear = hasText(text(R.string.bucket_clear))
         withCleanup({
-            // Empty, the bucket list's button goes straight to picking.
+            // Empty, the bucket list's button goes straight to picking. It is on the line "More" opens (Noir 2).
+            rule.onNodeWithTag(MORE_NAV_TAG).performClick()
+            waitFor(hasTestTag(BUCKET_BUTTON_TAG))
             rule.onNodeWithTag(BUCKET_BUTTON_TAG).performClick()
             waitFor(hasTestTag(PICKING_BANNER_TAG))
             rule.onNodeWithTag(HOME_ROWS_TAG).performScrollToKey(rowKey)

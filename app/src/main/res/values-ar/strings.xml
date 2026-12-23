@@ -389,10 +389,7 @@
     <string name="stats_loved">أفلام محبوبة</string>
     <string name="tab_movies">أفلام</string>
     <string name="tab_series">مسلسلات</string>
-    <string name="nav_search">بحث</string>
     <string name="nav_surprise">مفاجأة</string>
-    <string name="nav_ask">اسأل ✦</string>
-    <string name="nav_settings">الإعدادات</string>
     <string name="nav_bucket_count">Bucket list (%1$d)</string>
     <string name="series_tag">مسلسل</string>
     <string name="minutes_episode">%1$d دقيقة للحلقة</string>
@@ -947,5 +944,35 @@
         <item quantity="few">%1$d أفلام في الكتالوج</item>
         <item quantity="many">%1$d فيلمًا في الكتالوج</item>
         <item quantity="other">%1$d فيلم في الكتالوج</item>
+    </plurals>
+
+    <!-- Noir 2 (docs/NOIR2_PLAN.md): the Browse screen and the top bar's new words. -->
+    <string name="nav_browse">تصفّح</string>
+    <string name="nav_more">المزيد</string>
+    <string name="nav_more_description">خيارات أخرى</string>
+    <string name="browse_title">تصفّح الكتالوج</string>
+    <string name="browse_filters">التصفية</string>
+    <string name="browse_shown">المعروض أول %1$d.</string>
+    <string name="browse_length_max">حتى %1$d دقيقة</string>
+    <string name="browse_sort_rating">الأعلى تقييمًا</string>
+    <string name="browse_sort_newest">الأحدث</string>
+    <string name="browse_subgenre_any">كل الأنواع</string>
+    <string name="browse_any">الكل</string>
+    <string name="browse_value_min">%1$s فأكثر</string>
+    <string name="browse_label_kind">النوع</string>
+    <string name="browse_label_years">السنوات</string>
+    <string name="browse_label_rating">تقييم IMDb</string>
+    <string name="browse_label_length">المدة</string>
+    <string name="browse_label_fear">مستوى الرعب</string>
+    <string name="browse_label_watched">المشاهَدة</string>
+    <string name="my_list_empty_title">قائمتك فارغة حتى الآن</string>
+    <string name="my_list_empty_body">«+ قائمتي» في صفحة الفيلم يحفظه هنا.</string>
+    <plurals name="browse_count">
+        <item quantity="zero">لا عناوين</item>
+        <item quantity="one">عنوان واحد</item>
+        <item quantity="two">عنوانان</item>
+        <item quantity="few">%1$d عناوين</item>
+        <item quantity="many">%1$d عنوانًا</item>
+        <item quantity="other">%1$d عنوان</item>
     </plurals>
 </resources>

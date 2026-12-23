@@ -379,10 +379,7 @@
     <string name="stats_loved">סרטים אהובים</string>
     <string name="tab_movies">סרטים</string>
     <string name="tab_series">סדרות</string>
-    <string name="nav_search">חיפוש</string>
     <string name="nav_surprise">הפתעה</string>
-    <string name="nav_ask">שאלו ✦</string>
-    <string name="nav_settings">הגדרות</string>
     <string name="nav_bucket_count">Bucket list (%1$d)</string>
     <string name="series_tag">סדרה</string>
     <string name="minutes_episode">%1$d דק׳ לפרק</string>
@@ -913,5 +910,32 @@
         <item quantity="one">סרט אחד במאגר</item>
         <item quantity="two">שני סרטים במאגר</item>
         <item quantity="other">%1$d סרטים במאגר</item>
+    </plurals>
+
+    <!-- Noir 2 (docs/NOIR2_PLAN.md): the Browse screen and the top bar's new words. -->
+    <string name="nav_browse">עיון</string>
+    <string name="nav_more">עוד</string>
+    <string name="nav_more_description">אפשרויות נוספות</string>
+    <string name="browse_title">עיון בקטלוג</string>
+    <string name="browse_filters">סינון</string>
+    <string name="browse_shown">מוצגים %1$d הראשונים.</string>
+    <string name="browse_length_max">עד %1$d דק׳</string>
+    <string name="browse_sort_rating">הכי מדורגים</string>
+    <string name="browse_sort_newest">הכי חדשים</string>
+    <string name="browse_subgenre_any">כל הסוגים</string>
+    <string name="browse_any">הכול</string>
+    <string name="browse_value_min">%1$s ומעלה</string>
+    <string name="browse_label_kind">סוג</string>
+    <string name="browse_label_years">שנים</string>
+    <string name="browse_label_rating">דירוג IMDb</string>
+    <string name="browse_label_length">אורך</string>
+    <string name="browse_label_fear">רמת פחד</string>
+    <string name="browse_label_watched">נצפו</string>
+    <string name="my_list_empty_title">הרשימה שלך עוד ריקה</string>
+    <string name="my_list_empty_body">״+ לרשימה שלי״ בעמוד של סרט שומר אותו כאן.</string>
+    <plurals name="browse_count">
+        <item quantity="one">כותר אחד</item>
+        <item quantity="two">שני כותרים</item>
+        <item quantity="other">%1$d כותרים</item>
     </plurals>
 </resources>

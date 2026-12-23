@@ -9,13 +9,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.Color
 import android.text.format.DateFormat
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,8 +29,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -57,7 +53,6 @@ import io.github.diamondrubinny.scary.R
 import io.github.diamondrubinny.scary.core.brand.Credit
 import io.github.diamondrubinny.scary.core.model.MediaKind
 import io.github.diamondrubinny.scary.ui.home.UserMessage
-import io.github.diamondrubinny.scary.ui.theme.LocalReduceMotion
 import io.github.diamondrubinny.scary.ui.theme.ScaryColors
 import io.github.diamondrubinny.scary.ui.theme.ScaryType
 import io.github.diamondrubinny.scary.ui.theme.mixedLanguage
@@ -78,6 +73,18 @@ const val REAL_DEBRID_NAV_TAG = "realDebridNav"
 /** Test tag of the top bar's "People" word. */
 const val PEOPLE_NAV_TAG = "peopleNav"
 
+/** Test tags of the top bar's "Browse", "My list" and "More" words, and of the line "More" opens. */
+const val BROWSE_NAV_TAG = "browseNav"
+const val MY_LIST_NAV_TAG = "myListNav"
+const val MORE_NAV_TAG = "moreNav"
+const val MORE_ROW_TAG = "moreRow"
+
+/**
+ * The top bar (Noir 2, docs/NOIR2_PLAN.md): one line. Beside the logo, the places as words (films, series, people,
+ * browse, my list, the viewer's own files); at the far end, the tools as round buttons that say their name under them while
+ * the remote is on them (search, Ask SCARY, who is watching, settings) and the clock. What is asked for less often
+ * (surprise, the bucket list, brother night) is one press away, on a line "More" opens under the places.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TopBar(
@@ -87,8 +94,6 @@ fun TopBar(
     modifier: Modifier = Modifier,
     familyNight: Boolean = false,
     sleepAtMillis: Long? = null,
-    /** While the rows have the focus: the donation code steps aside so the rows get the room (it shows again above). */
-    compact: Boolean = false,
     /** The home screen's tabs (films, series); none on other screens. */
     tab: MediaKind? = null,
     onSelectTab: (MediaKind) -> Unit = {},
@@ -99,7 +104,7 @@ fun TopBar(
     onAsk: (() -> Unit)? = null,
     /** The viewer's Real-Debrid account and its videos, one press from the home screen; none when null. */
     onOpenRealDebrid: (() -> Unit)? = null,
-    /** "Who is watching?", shown as the name of the viewer on screen; none on a TV with one viewer. */
+    /** "Who is watching?", shown as the first letter of the viewer on screen; none on a TV with one viewer. */
     profileName: String? = null,
     onOpenProfiles: () -> Unit = {},
     /** "Brother night": joining a friend's film by its code; none when null. */
@@ -108,162 +113,175 @@ fun TopBar(
     onOpenPeople: (() -> Unit)? = null,
     /** The people screens are the place on screen: their word carries the red line. */
     peopleCurrent: Boolean = false,
+    /** "Browse": the whole catalog, narrowed by what the viewer picks (docs/NOIR2_PLAN.md); none when null. */
+    onOpenBrowse: (() -> Unit)? = null,
+    browseCurrent: Boolean = false,
+    /** "My list": the films the viewer kept, as a place of its own; none when null. */
+    onOpenMyList: (() -> Unit)? = null,
+    myListCurrent: Boolean = false,
 ) {
-    if (scaryLayout.narrow) {
-        NarrowTopBar(
-            onOpenSettings, onOpenSearch, onSurprise, modifier, familyNight, sleepAtMillis,
-            tab, onSelectTab, onOpenBucket, bucketCount, onAsk, onOpenRealDebrid, profileName, onOpenProfiles, onTogether,
-            onOpenPeople, peopleCurrent,
-        )
-        return
+    // "More" is open: its line shows, and the remote goes to its first word.
+    var more by remember { mutableStateOf(false) }
+    val moreFocus = remember { FocusRequester() }
+    LaunchedEffect(more) {
+        if (!more) return@LaunchedEffect
+        withFrameNanos { }
+        moreFocus.tryRequestFocus()
     }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Column {
-            BasicText(stringResource(R.string.app_name), style = ScaryType.Logo)
-            CreditLine(short = true)
-            AnimatedVisibility(
-                visible = !compact,
-                enter = if (LocalReduceMotion.current) EnterTransition.None else fadeIn() + expandVertically(),
-                exit = if (LocalReduceMotion.current) ExitTransition.None else fadeOut() + shrinkVertically(),
-            ) {
-                DonateMini(Modifier.padding(top = 8.dp))
+    // Once the remote has been on the bar with the line open and then leaves it (down to the films), the line closes:
+    // it must not keep taking room from the rows. A finger never holds the focus, so its line stays until "More" is
+    // tapped again.
+    var barFocused by remember { mutableStateOf(false) }
+    var seenFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(more, barFocused) {
+        if (!more) {
+            seenFocused = false
+            return@LaunchedEffect
+        }
+        if (barFocused) {
+            seenFocused = true
+            return@LaunchedEffect
+        }
+        if (!seenFocused) return@LaunchedEffect
+        delay(MORE_CLOSE_MS)
+        more = false
+    }
+    val bar = modifier.onFocusChanged { barFocused = it.hasFocus }
+    val places: @Composable () -> Unit = {
+        if (tab != null) HomeTabs(tab, onSelectTab)
+        // The catalog by its directors and actors, and all of it by what the viewer picks: beside the films and the series.
+        if (onOpenPeople != null) {
+            NavWord(stringResource(R.string.nav_people), stringResource(R.string.people_title), onOpenPeople, Modifier.testTag(PEOPLE_NAV_TAG), current = peopleCurrent)
+        }
+        if (onOpenBrowse != null) {
+            NavWord(stringResource(R.string.nav_browse), stringResource(R.string.browse_title), onOpenBrowse, Modifier.testTag(BROWSE_NAV_TAG), current = browseCurrent)
+        }
+        if (onOpenMyList != null) {
+            val myList = stringResource(R.string.row_my_list)
+            NavWord(myList, myList, onOpenMyList, Modifier.testTag(MY_LIST_NAV_TAG), current = myListCurrent)
+        }
+        // The viewer's own files, one press away instead of a row far down Settings (asked for by the owner, 0.6.2).
+        if (onOpenRealDebrid != null) {
+            NavWord(stringResource(R.string.debrid_title), stringResource(R.string.debrid_title), onOpenRealDebrid, Modifier.testTag(REAL_DEBRID_NAV_TAG))
+        }
+        NavWord(
+            text = stringResource(R.string.nav_more),
+            description = stringResource(R.string.nav_more_description),
+            onClick = { more = !more },
+            modifier = Modifier.testTag(MORE_NAV_TAG),
+            current = more,
+        )
+    }
+    val tools: @Composable () -> Unit = {
+        // Round buttons: a picture, and its name under it while the remote is on it. A screen reader hears the name.
+        IconCircleButton(contentDescription = stringResource(R.string.search_title), onClick = onOpenSearch) { color -> SearchIcon(color) }
+        if (onAsk != null) {
+            IconCircleButton(contentDescription = stringResource(R.string.ai_title), onClick = onAsk, modifier = Modifier.testTag(ASK_BUTTON_TAG)) { color -> SparkIcon(color) }
+        }
+        // Whose lists these are, and the way to someone else's.
+        if (profileName != null) {
+            IconCircleButton(
+                contentDescription = stringResource(R.string.profiles_switch, profileName),
+                onClick = onOpenProfiles,
+                modifier = Modifier.testTag(PROFILE_NAV_TAG),
+            ) { color ->
+                BasicText(profileInitial(profileName), style = ScaryType.Label.copy(color = color), maxLines = 1)
             }
         }
-        if (familyNight) {
-            // Not just a color: the badge says it in words.
-            BasicText(
-                stringResource(R.string.family_night_badge),
-                style = ScaryType.Label.copy(color = ScaryColors.Void),
-                modifier = Modifier
-                    .padding(start = 16.dp)
-                    .background(ScaryColors.Candle, RoundedCornerShape(50))
-                    .padding(horizontal = 14.dp, vertical = 5.dp),
-            )
-        }
-        if (tab != null) HomeTabs(tab, onSelectTab, Modifier.padding(start = 20.dp))
-        // The words take the room that is left and wrap to a second line when a language's words are long (Russian,
-        // Portuguese) or the text is enlarged: none is ever pushed off the bar, and the clock is never squeezed. The
-        // logo's side is three lines tall anyway, so a second line costs no height.
+        IconCircleButton(contentDescription = stringResource(R.string.settings_title), onClick = onOpenSettings) { color -> GearIcon(color) }
+    }
+    val moreLine: @Composable () -> Unit = {
         FlowRow(
-            modifier = Modifier.weight(1f).padding(start = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End),
+            modifier = Modifier.padding(top = 2.dp).testTag(MORE_ROW_TAG),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            TopBarButtons(onOpenSettings, onOpenSearch, onSurprise, onOpenBucket, bucketCount, onAsk, onOpenRealDebrid, profileName, onOpenProfiles, onTogether, onOpenPeople, peopleCurrent)
-            Row(Modifier.padding(start = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (sleepAtMillis != null) SleepCountdown(sleepAtMillis)
-                Clock()
-            }
-        }
-    }
-}
-
-/**
- * The top bar on a tablet or phone: the logo and the clock, then the tabs and the buttons in a row of their own that
- * scrolls sideways when it does not fit. The donation code stays on the TV: a phone cannot scan its own screen.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun NarrowTopBar(
-    onOpenSettings: () -> Unit,
-    onOpenSearch: () -> Unit,
-    onSurprise: () -> Unit,
-    modifier: Modifier,
-    familyNight: Boolean,
-    sleepAtMillis: Long?,
-    tab: MediaKind?,
-    onSelectTab: (MediaKind) -> Unit,
-    onOpenBucket: (() -> Unit)?,
-    bucketCount: Int,
-    onAsk: (() -> Unit)?,
-    onOpenRealDebrid: (() -> Unit)?,
-    profileName: String?,
-    onOpenProfiles: () -> Unit,
-    onTogether: (() -> Unit)?,
-    onOpenPeople: (() -> Unit)?,
-    peopleCurrent: Boolean,
-) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                BasicText(stringResource(R.string.app_name), style = ScaryType.Logo)
-                CreditLine(short = true)
-            }
-            if (sleepAtMillis != null) SleepCountdown(sleepAtMillis, Modifier.padding(end = 12.dp))
-            Clock()
-        }
-        // Wraps to another line rather than scrolling sideways: a button past the edge would be one nobody finds.
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (familyNight) {
-                BasicText(
-                    stringResource(R.string.family_night_badge),
-                    style = ScaryType.Label.copy(color = ScaryColors.Void),
-                    modifier = Modifier
-                        .background(ScaryColors.Candle, RoundedCornerShape(50))
-                        .padding(horizontal = 14.dp, vertical = 5.dp),
+            NavWord(stringResource(R.string.nav_surprise), stringResource(R.string.surprise_me), onSurprise, Modifier.focusRequester(moreFocus))
+            // The longer names stay as what a screen reader says (and what the tests look for).
+            if (onOpenBucket != null) {
+                NavWord(
+                    text = if (bucketCount > 0) stringResource(R.string.nav_bucket_count, bucketCount) else stringResource(R.string.bucket_title),
+                    description = if (bucketCount > 0) stringResource(R.string.bucket_button_count, bucketCount) else stringResource(R.string.bucket_title),
+                    onClick = onOpenBucket,
+                    modifier = Modifier.testTag(BUCKET_BUTTON_TAG),
                 )
             }
-            if (tab != null) HomeTabs(tab, onSelectTab)
-            TopBarButtons(onOpenSettings, onOpenSearch, onSurprise, onOpenBucket, bucketCount, onAsk, onOpenRealDebrid, profileName, onOpenProfiles, onTogether, onOpenPeople, peopleCurrent)
+            // Brother night: a friend's code, to watch their film together (docs/BROTHER_NIGHT_PLAN.md).
+            if (onTogether != null) {
+                NavWord(stringResource(R.string.together_button), stringResource(R.string.together_join_title), onTogether, Modifier.testTag(TOGETHER_NAV_TAG))
+            }
+        }
+    }
+    val badge: @Composable (Modifier) -> Unit = { badgeModifier ->
+        // Not just a color: the badge says it in words.
+        BasicText(
+            stringResource(R.string.family_night_badge),
+            style = ScaryType.Label.copy(color = ScaryColors.Void),
+            modifier = badgeModifier
+                .background(ScaryColors.Candle, RoundedCornerShape(50))
+                .padding(horizontal = 14.dp, vertical = 5.dp),
+        )
+    }
+    if (scaryLayout.narrow) {
+        // A tablet or a phone: the logo and the clock, then the places and the tools on lines of their own that wrap
+        // rather than scroll sideways: a button past the edge would be one nobody finds.
+        Column(bar, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    BasicText(stringResource(R.string.app_name), style = ScaryType.Logo)
+                    CreditLine(short = true)
+                }
+                if (sleepAtMillis != null) SleepCountdown(sleepAtMillis, Modifier.padding(end = 12.dp))
+                Clock()
+            }
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (familyNight) badge(Modifier)
+                places()
+                tools()
+            }
+            if (more) moreLine()
+        }
+        return
+    }
+    Row(bar, verticalAlignment = Alignment.CenterVertically) {
+        Column {
+            BasicText(stringResource(R.string.app_name), style = ScaryType.Logo)
+            CreditLine(short = true)
+        }
+        if (familyNight) badge(Modifier.padding(start = 16.dp))
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            // The places start beside the logo and the tools end at the far side. When a language's words are long
+            // (Russian, Portuguese) or the text is enlarged, the tools go to a line of their own: nothing is ever
+            // pushed off the bar, and the clock is never squeezed.
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) { places() }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    tools()
+                    if (sleepAtMillis != null) SleepCountdown(sleepAtMillis)
+                    Clock(Modifier.padding(start = 4.dp))
+                }
+            }
+            if (more) moreLine()
         }
     }
 }
 
-@Composable
-private fun TopBarButtons(
-    onOpenSettings: () -> Unit,
-    onOpenSearch: () -> Unit,
-    onSurprise: () -> Unit,
-    onOpenBucket: (() -> Unit)?,
-    bucketCount: Int,
-    onAsk: (() -> Unit)?,
-    onOpenRealDebrid: (() -> Unit)?,
-    profileName: String?,
-    onOpenProfiles: () -> Unit,
-    onTogether: (() -> Unit)?,
-    onOpenPeople: (() -> Unit)?,
-    peopleCurrent: Boolean,
-) {
-    // Whose lists these are, and the way to someone else's: first, where the eye starts.
-    if (profileName != null) {
-        NavWord(profileName, stringResource(R.string.profiles_switch, profileName), onOpenProfiles, Modifier.testTag(PROFILE_NAV_TAG))
-    }
-    // Noir: the top bar is words. Each says where it goes; nothing has to be remembered by its picture. The longer
-    // names stay as what a screen reader says (and what the tests look for).
-    if (onOpenBucket != null) {
-        NavWord(
-            text = if (bucketCount > 0) stringResource(R.string.nav_bucket_count, bucketCount) else stringResource(R.string.bucket_title),
-            description = if (bucketCount > 0) stringResource(R.string.bucket_button_count, bucketCount) else stringResource(R.string.bucket_title),
-            onClick = onOpenBucket,
-            modifier = Modifier.testTag(BUCKET_BUTTON_TAG),
-        )
-    }
-    if (onAsk != null) {
-        NavWord(stringResource(R.string.nav_ask), stringResource(R.string.ai_title), onAsk, Modifier.testTag(ASK_BUTTON_TAG))
-    }
-    // The catalog by its directors and actors: beside the films and the series, before the ways of finding one film.
-    if (onOpenPeople != null) {
-        NavWord(stringResource(R.string.nav_people), stringResource(R.string.people_title), onOpenPeople, Modifier.testTag(PEOPLE_NAV_TAG), current = peopleCurrent)
-    }
-    NavWord(stringResource(R.string.nav_search), stringResource(R.string.search_title), onOpenSearch)
-    NavWord(stringResource(R.string.nav_surprise), stringResource(R.string.surprise_me), onSurprise)
-    // Brother night: a friend's code, to watch their film together (docs/BROTHER_NIGHT_PLAN.md).
-    if (onTogether != null) {
-        NavWord(stringResource(R.string.together_button), stringResource(R.string.together_join_title), onTogether, Modifier.testTag(TOGETHER_NAV_TAG))
-    }
-    // The viewer's own files, one press away instead of a row far down Settings (asked for by the owner, 0.6.2).
-    if (onOpenRealDebrid != null) {
-        NavWord(stringResource(R.string.debrid_title), stringResource(R.string.debrid_title), onOpenRealDebrid, Modifier.testTag(REAL_DEBRID_NAV_TAG))
-    }
-    // The effects switch is in Settings: one word fewer here, and the bar fits in every language.
-    NavWord(stringResource(R.string.nav_settings), stringResource(R.string.settings_title), onOpenSettings)
-}
+/** How long after the remote left the bar the "More" line closes: longer than the focus takes to move inside the bar. */
+private const val MORE_CLOSE_MS = 400L
+
+/** The letter in the "Who is watching?" button: the viewer's first, as they wrote their name. */
+private fun profileInitial(name: String): String = name.trim().firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "?"
 
 /**
  * One word of the top bar: ash, bone when it is the current place or has the focus, with a short red line under the
