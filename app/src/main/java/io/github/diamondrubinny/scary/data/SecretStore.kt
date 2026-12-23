@@ -24,9 +24,9 @@ import javax.crypto.spec.GCMParameterSpec
  * Small secrets (the user's TMDB key) encrypted with AES-256-GCM. The AES key lives in the Android Keystore
  * and never leaves it; only the ciphertext is stored. Values are never logged.
  *
- * A stored secret is removed only when it can never be read again: its key is gone or was invalidated for good, or
- * the ciphertext does not belong to the key. A Keystore that fails for a moment (busy, not ready after a restart)
- * leaves the secret where it is, to be read the next time.
+ * A stored secret is removed only when it can never be read again: its key was invalidated for good, or the
+ * ciphertext does not belong to the key. A Keystore that fails for a moment (busy, not ready after a restart), or
+ * that finds no key just now, leaves the secret where it is, to be read the next time.
  */
 class SecretStore(context: Context) {
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -37,10 +37,9 @@ class SecretStore(context: Context) {
             val (ivText, dataText) = stored.split(':', limit = 2).takeIf { it.size == 2 } ?: return null
             val key = existingKey()
             if (key == null) {
-                // The key is not in the Keystore any more (the app's data was restored to another device): nothing
-                // can decrypt what is stored.
-                Log.w(TAG, "The key of a stored secret is gone; removing the secret")
-                remove(name)
+                // No key just now. A Keystore that fails for a moment can look like this, so the secret stays: if
+                // the key is gone for good, the next write makes a new one and replaces what is stored.
+                Log.w(TAG, "No key for a stored secret just now; keeping the secret")
                 return null
             }
             val cipher = Cipher.getInstance(TRANSFORMATION)

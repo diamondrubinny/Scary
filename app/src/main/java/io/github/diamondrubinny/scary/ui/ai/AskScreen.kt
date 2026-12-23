@@ -325,9 +325,10 @@ private fun Bubble(turn: AiMessage) {
             style = ScaryType.Body.copy(color = if (mine) ScaryColors.Bone else ScaryColors.Void).mixedLanguage(),
             modifier = Modifier
                 .widthIn(max = 720.dp)
-                // The outline is always there, so the words do not move when the focus comes and goes.
+                // The outline is always there, so the words do not move when the focus comes and goes; the gap keeps
+                // it apart from SCARY's own turns, which are as light as it is.
                 .border(2.dp, if (focused) ScaryColors.Candle else Color.Transparent, RoundedCornerShape(4.dp))
-                .padding(2.dp)
+                .padding(4.dp)
                 .background(if (mine) ScaryColors.Crypt else ScaryColors.Bone, RoundedCornerShape(4.dp))
                 .padding(horizontal = 16.dp, vertical = 10.dp)
                 .semantics {
