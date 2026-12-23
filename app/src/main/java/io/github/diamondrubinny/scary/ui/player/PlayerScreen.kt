@@ -84,6 +84,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -1610,7 +1611,18 @@ private fun SeekBar(position: Long, duration: Long, bookmarks: List<Bookmark>, o
                 .testTag(PLAYER_SEEKBAR_TAG)
                 .semantics {
                     contentDescription = of
-                    progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                    // Steps of about half a minute for a screen reader's own "more" and "less" (twentieths of the
+                    // film otherwise, five minutes or more a step).
+                    progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f, steps = seekSteps(duration))
+                    // A screen reader moves along the film by itself (TalkBack: the volume keys, or swipe up and
+                    // down); without this the bar was read out but could not be moved with one on.
+                    if (duration > 0) {
+                        setProgress { share ->
+                            onSeek((share.coerceIn(0f, 1f) * duration).toLong())
+                            onActivity()
+                            true
+                        }
+                    }
                 }
                 .onKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown || duration <= 0) return@onKeyEvent false
@@ -1657,6 +1669,12 @@ private fun SeekBar(position: Long, duration: Long, bookmarks: List<Bookmark>, o
         BasicText(clock(duration), style = ScaryType.Caption.copy(color = Color.White, textDirection = TextDirection.Ltr))
     }
 }
+
+/** How many stops a screen reader has along the film between its two ends: one about every thirty seconds. */
+private fun seekSteps(duration: Long): Int = if (duration <= 0) 0 else (duration / SEEK_STEP_MS - 1).toInt().coerceIn(0, MAX_SEEK_STEPS)
+
+private const val SEEK_STEP_MS = 30_000L
+private const val MAX_SEEK_STEPS = 1_000
 
 /** The marked spots: OK jumps to one, "Delete" next to it removes it. */
 @Composable

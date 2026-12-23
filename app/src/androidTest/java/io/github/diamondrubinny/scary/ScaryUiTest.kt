@@ -44,6 +44,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isNotSelected
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelected
@@ -437,9 +439,9 @@ class ScaryUiTest {
         waitFor(hasTestTag(HOME_ROWS_SCREEN_TAG))
         val moods = hasTestTag(homeRowChoiceTag(HomeRowChoices.MOODS))
         rule.onNode(hasTestTag(HOME_ROWS_SCREEN_TAG)).performScrollToNode(moods)
-        waitFor(moods and hasContentDescription(text(R.string.value_row_shown), substring = true))
+        waitFor(moods and isOn())
         rule.onNode(moods).performClick()
-        waitFor(moods and hasContentDescription(text(R.string.value_row_hidden), substring = true))
+        waitFor(moods and isOff())
         backToHome()
         waitForGone(hasText(text(R.string.row_moods)))
 
@@ -461,9 +463,9 @@ class ScaryUiTest {
         rule.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
         waitFor(hasTestTag(COMPACT_HOME_ROW_TAG))
         rule.onNode(hasTestTag(COMPACT_HOME_ROW_TAG)).performScrollTo()
-        waitFor(hasTestTag(COMPACT_HOME_ROW_TAG) and hasContentDescription(text(R.string.value_off), substring = true))
+        waitFor(hasTestTag(COMPACT_HOME_ROW_TAG) and isOff())
         rule.onNode(hasTestTag(COMPACT_HOME_ROW_TAG)).performClick()
-        waitFor(hasTestTag(COMPACT_HOME_ROW_TAG) and hasContentDescription(text(R.string.value_on), substring = true))
+        waitFor(hasTestTag(COMPACT_HOME_ROW_TAG) and isOn())
         // Four rows off, shown on "Home screen rows" too.
         waitFor(hasTestTag(HOME_ROWS_ROW_TAG) and hasContentDescription(rule.activity.getString(R.string.home_rows_hidden_count, 4), substring = true))
         backToHome()
@@ -473,7 +475,7 @@ class ScaryUiTest {
         rule.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
         waitFor(hasTestTag(COMPACT_HOME_ROW_TAG))
         rule.onNode(hasTestTag(COMPACT_HOME_ROW_TAG)).performScrollTo().performClick()
-        waitFor(hasTestTag(COMPACT_HOME_ROW_TAG) and hasContentDescription(text(R.string.value_off), substring = true))
+        waitFor(hasTestTag(COMPACT_HOME_ROW_TAG) and isOff())
         waitFor(hasTestTag(HOME_ROWS_ROW_TAG) and hasContentDescription(text(R.string.home_rows_all), substring = true))
         backToHome()
     }
@@ -921,8 +923,9 @@ class ScaryUiTest {
         rule.onNodeWithContentDescription(text(R.string.settings_title)).performClick()
         val row = hasTestTag(TRAILER_AUTOPLAY_ROW_TAG)
         val label = text(R.string.settings_trailer_autoplay)
-        val on = hasContentDescription("$label: ${text(R.string.value_on)}")
-        val off = hasContentDescription("$label: ${text(R.string.value_off)}")
+        // A setting that is on or off is a switch to a screen reader: its name, and its state apart from the name.
+        val on = hasContentDescription(label) and isOn()
+        val off = hasContentDescription(label) and isOff()
         val sound = hasText(text(R.string.settings_trailer_sound))
         waitFor(row)
         withCleanup({

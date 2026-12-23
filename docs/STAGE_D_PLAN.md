@@ -20,13 +20,23 @@ breaking up the largest files. It is done in small steps, each one a change that
 
 Not touched in this step: the Real-Debrid and sources strings and screens.
 
+## Step D2 (written after step D1's build; not built or run yet)
+| What | Where | Why |
+|---|---|---|
+| A setting that is on or off is a switch to a screen reader, with its state apart from its name ("Sounds, On, switch") | `ui/settings/SettingsScreen.kt`: `SettingRow(checked = …)` on 14 rows; the home rows (`HomeRowsScreen.kt`) and the VPN kill switch (`VpnDialog.kt`) | The row was a button named "Sounds: On", so the state was part of the name and nothing said it can be switched. Rows with more than two values (fog and grain, the parental lock) stay buttons. |
+| A screen reader can move along the film from the progress bar, about half a minute a step | `ui/player/PlayerScreen.kt`: `setProgress` and `seekSteps` on the seek bar | The bar was read out ("1:12:40 of 2:05:00") but could only be moved with the arrow keys, which a screen reader takes for itself. |
+| The PIN pad, the profile dialog and an app's options scroll when they are taller than the screen | `ui/pin/PinDialog.kt`, `ui/profiles/ProfilesScreen.kt`, `ui/apps/AllAppsScreen.kt`: `verticalScroll` | On a phone on its side the lower keys were cut off with no way to reach them. The other dialogs already scrolled. |
+
+Tests changed with it (`ScaryUiTest.kt`): three tests read a switch's state with `isOn()` / `isOff()` where they read
+the words "On" / "Off" inside the row's name before.
+
+Already in place, so not changed: the seek bar and its times are drawn left to right in every language.
+
 ## Still open in stage D
-1. Settings toggles as switches (role and state), not "label: value" text.
-2. The seek bar: an adjust action for a screen reader; forced left-to-right for times and the skip mark.
-3. Contrast of words over bright art (the hero, the bar): measure on a TV, then a scrim where it falls under 4.5:1.
-4. Dialogs that do not scroll (the PIN pad on a phone on its side); window insets on Android 15 phones.
-5. Hebrew wording: one form of address (plural or singular) for about 90 sentences. **The owner's choice.**
-6. Performance: the backdrop is decoded at full 1080p although it is dimmed; every move of the remote redraws the
+1. Contrast of words over bright art (the hero, the bar): measure on a TV, then a scrim where it falls under 4.5:1.
+2. Window insets on Android 15 phones (edge to edge): needs a look on a phone.
+3. Hebrew wording: one form of address (plural or singular) for about 90 sentences. **The owner's choice.**
+4. Performance: the backdrop is decoded at full 1080p although it is dimmed; every move of the remote redraws the
    root. Both need measuring on a real TV before and after.
-7. Breaking up `HomeViewModel.kt` and `ScaryRoot.kt`, one part at a time.
-8. `docs/ACCESSIBILITY.md` brought in line with the code (stage E).
+5. Breaking up `HomeViewModel.kt` and `ScaryRoot.kt`, one part at a time.
+6. `docs/ACCESSIBILITY.md` brought in line with the code (stage E).

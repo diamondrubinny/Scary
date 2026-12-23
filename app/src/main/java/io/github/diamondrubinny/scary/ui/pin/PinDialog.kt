@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -96,6 +98,8 @@ fun PinDialog(state: PinDialogState, onSubmit: (String) -> Unit, onDismiss: () -
                 .dialogWidth(340.dp)
                 .background(ScaryColors.Crypt, RoundedCornerShape(4.dp))
                 .border(1.dp, ScaryColors.Blood, RoundedCornerShape(4.dp))
+                // On a phone on its side the dialog is taller than the screen: it scrolls, so no key is cut off.
+                .verticalScroll(rememberScrollState())
                 .padding(22.dp)
                 .onPreviewKeyEvent { event ->
                     if (event.type != KeyEventType.KeyUp) return@onPreviewKeyEvent false
