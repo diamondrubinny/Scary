@@ -7,8 +7,8 @@
     <string name="row_recent">נפתחו לאחרונה</string>
     <string name="row_apps">האפליקציות שלי</string>
     <string name="row_more_like">עוד כאלה</string>
-    <string name="row_more_from_director">עוד מהבמאי %1$s</string>
-    <string name="row_franchise">כל הסדרה: %1$s</string>
+    <string name="row_more_from_director">עוד מהבמאי \u2068%1$s\u2069</string>
+    <string name="row_franchise">כל הסדרה: \u2068%1$s\u2069</string>
     <string name="action_franchise_bucket">להוסיף את כולם לרשימת המשאלות</string>
     <string name="msg_franchise_bucket">נוספו לרשימת המשאלות: %1$s סרטים, לפי הסדר.</string>
     <string name="msg_franchise_bucket_none">כולם כבר ברשימת המשאלות.</string>
@@ -96,7 +96,7 @@
     <string name="settings_content_notice">‏SCARY לא מארחת סרטים, ולא מחפשת, שומרת או מקשרת לקובצי וידאו, חוקיים או לא. היא מציגה מידע ציבורי על סרטים ופותחת את הסרט באפליקציית צפייה שכבר מותקנת במכשיר הזה, כמו SCARY Web,‏ Netflix או YouTube. מה שהאפליקציות האלה מציגות הוא באחריותן ובאחריותכם. אם תחברו את חשבון ה־Real-Debrid שלכם, SCARY תנגן את הקבצים שכבר נמצאים בו, ורק אותם: היא לא מחפשת מקורות ולא מוסיפה דבר לחשבון. מה שנמצא בחשבון הוא באחריותכם.</string>
     <string name="search_title">חיפוש</string>
     <string name="search_hint">שם סרט, במאי, שנה או סוג אימה</string>
-    <string name="search_no_results">לא מצאנו סרטים עבור %1$s.</string>
+    <string name="search_no_results">לא מצאנו סרטים עבור \u2068%1$s\u2069.</string>
     <string name="search_count">תוצאות: %1$d</string>
     <string name="filter_kind_all">סרטים וסדרות</string>
     <string name="filter_kind_films">רק סרטים</string>
@@ -136,10 +136,10 @@
     <string name="settings_online_note">פוסטרים, רקעים, דירוג IMDb, שחקנים והשורות הפופולריות מגיעים מ־Cinemeta, מאגר הסרטים הציבורי של Stremio. נשלחים רק מזהי סרטים, ובחיפוש גם טקסט החיפוש, אף פעם לא פרטים אישיים. כמו בכל אתר, השרת רואה את כתובת ה־IP של הטלוויזיה. כיבוי משאיר את SCARY בלי אינטרנט בכלל.</string>
     <string name="imdb_rating">IMDb %1$s</string>
     <string name="cast_label">בכיכובם:</string>
-    <string name="person_title">סרטים עם %1$s</string>
+    <string name="person_title">סרטים עם \u2068%1$s\u2069</string>
     <string name="person_loading">שואלים את TMDB על עוד סרטים…</string>
-    <string name="person_note_local">%1$s מתוך מה ש־SCARY מחזיקה. עם מפתח TMDB תופיע הרשימה המלאה של האימה והמתח.</string>
-    <string name="person_note_tmdb">%1$s: מ־SCARY ומ־TMDB. רק אימה, מתח ומסתורין.</string>
+    <string name="person_note_local">\u2068%1$s\u2069 מתוך מה ש־SCARY מחזיקה. עם מפתח TMDB תופיע הרשימה המלאה של האימה והמתח.</string>
+    <string name="person_note_tmdb">\u2068%1$s\u2069: מ־SCARY ומ־TMDB. רק אימה, מתח ומסתורין.</string>
     <string name="person_empty_title">אין כלום על המדפים</string>
     <string name="person_empty_body">ל־SCARY אין עוד סרט אימה או מתח עם השחקן הזה.</string>
     <string name="settings_home_section">מסך הבית</string>
@@ -175,14 +175,14 @@
     <string name="msg_tmdb_saved">המפתח נשמר מוצפן בטלוויזיה. מעדכן נתונים מ־TMDB.</string>
     <string name="msg_tmdb_deleted">מפתח TMDB נמחק.</string>
     <string name="tmdb_note">המפתח מוצפן ב־Android Keystore ונשלח רק ל־api.themoviedb.org. ל־TMDB נשלחים מזהי סרטים והמפתח, שום דבר אישי.</string>
-    <string name="original_title">שם מקורי: %1$s</string>
+    <string name="original_title">שם מקורי: \u2068%1$s\u2069</string>
 
     <!-- My list, voice search and screensaver -->
     <string name="row_my_list">הרשימה שלי</string>
     <string name="action_add_my_list">+ לרשימה שלי</string>
     <string name="action_in_my_list">✓ ברשימה שלי</string>
-    <string name="msg_my_list_added">%1$s נוסף לרשימה שלי</string>
-    <string name="msg_my_list_removed">%1$s הוסר מהרשימה שלי</string>
+    <string name="msg_my_list_added">\u2068%1$s\u2069 נוסף לרשימה שלי</string>
+    <string name="msg_my_list_removed">\u2068%1$s\u2069 הוסר מהרשימה שלי</string>
     <string name="voice_search">חיפוש קולי</string>
     <string name="voice_prompt">איזה סרט אימה?</string>
     <string name="dream_label">SCARY – רקעים מסרטי אימה</string>
@@ -197,7 +197,7 @@
     <string name="search_web_title">תוצאות מהרשת</string>
     <string name="search_web_loading">מחפש גם ברשת…</string>
     <string name="search_web_failed">החיפוש ברשת לא זמין כרגע.</string>
-    <string name="search_web_none">לא נמצאו סרטי אימה ברשת עבור \"%1$s\".</string>
+    <string name="search_web_none">לא נמצאו סרטי אימה ברשת עבור \"\u2068%1$s\u2069\".</string>
     <!-- Privacy and accessibility statements (drafts, see docs/PRIVACY.md and docs/ACCESSIBILITY.md) -->
     <string name="settings_privacy">פרטיות</string>
     <string name="settings_accessibility_statement">הצהרת נגישות</string>
@@ -278,9 +278,9 @@
     <string name="action_mark_watched">סימון כנצפה</string>
     <string name="action_watched">✓ נצפה</string>
     <string name="watched_badge">נצפה</string>
-    <string name="msg_marked_watched">%1$s סומן כנצפה</string>
-    <string name="msg_unmarked_watched">%1$s כבר לא מסומן כנצפה</string>
-    <string name="msg_auto_watched">ברוכים השבים. %1$s סומן כנצפה, ואפשר לשנות את זה בעמוד הסרט.</string>
+    <string name="msg_marked_watched">\u2068%1$s\u2069 סומן כנצפה</string>
+    <string name="msg_unmarked_watched">\u2068%1$s\u2069 כבר לא מסומן כנצפה</string>
+    <string name="msg_auto_watched">ברוכים השבים. \u2068%1$s\u2069 סומן כנצפה, ואפשר לשנות את זה בעמוד הסרט.</string>
     <string name="settings_auto_watched">סימון כנצפה אחרי צפייה</string>
     <string name="settings_auto_watched_note">כשחוזרים ל־SCARY, או מכבים את הטלוויזיה, אחרי רוב אורך הסרט, הוא מסומן כנצפה. ‏SCARY לא רואה מה קורה באפליקציות אחרות ולכן מחליטה לפי הזמן בלבד; תמיד אפשר לשנות בעמוד הסרט.</string>
     <string name="my_list_hint">לחיצה ארוכה על OK מסירה סרט מהרשימה</string>
@@ -346,7 +346,7 @@
     <string name="time_empty">אין כרגע סרט בספרייה שמתאים לזמן הזה. נסו זמן אחר.</string>
     <string name="time_lineup">לצפייה לפי הסדר. ביחד: %1$s</string>
     <string name="time_order">סרט %1$d</string>
-    <string name="row_because_loved">כי אהבת את %1$s</string>
+    <string name="row_because_loved">כי אהבת את \u2068%1$s\u2069</string>
     <string name="action_love">אהבתי</string>
     <string name="action_loved">אהבת</string>
     <string name="action_not_for_me">לא בשבילי</string>
@@ -358,7 +358,7 @@
     <string name="coming_on_long">בקולנוע ב־%1$s</string>
     <string name="tv_input_description">כניסת טלוויזיה: %1$s</string>
     <string name="share_scan">סרקו לשיתוף הסרט</string>
-    <string name="share_scan_description">קוד QR לעמוד ה־IMDb של %1$s: סרקו אותו במצלמת הטלפון כדי לפתוח ולשתף.</string>
+    <string name="share_scan_description">קוד QR לעמוד ה־IMDb של \u2068%1$s\u2069: סרקו אותו במצלמת הטלפון כדי לפתוח ולשתף.</string>
     <string name="settings_sleep_timer">טיימר שינה</string>
     <string name="sleep_left">נותרו %1$d דק׳</string>
     <string name="sleep_off">כבוי</string>
@@ -397,16 +397,16 @@
     <string name="bucket_clear_confirm">לחצו שוב כדי לנקות</string>
     <string name="bucket_total">סרטים ברשימה: %1$d · זמן כולל: %2$s</string>
     <string name="bucket_unavailable">לא זמין כרגע</string>
-    <string name="bucket_move_up">הזזת %1$s למעלה</string>
-    <string name="bucket_move_down">הזזת %1$s למטה</string>
-    <string name="bucket_remove">הסרת %1$s</string>
-    <string name="bucket_prompt_finished">סיימת את %1$s?</string>
-    <string name="bucket_prompt_early">חזרת מוקדם מ־%1$s</string>
-    <string name="bucket_prompt_next">הבא: %1$s (%2$s)</string>
+    <string name="bucket_move_up">הזזת \u2068%1$s\u2069 למעלה</string>
+    <string name="bucket_move_down">הזזת \u2068%1$s\u2069 למטה</string>
+    <string name="bucket_remove">הסרת \u2068%1$s\u2069</string>
+    <string name="bucket_prompt_finished">סיימת את \u2068%1$s\u2069?</string>
+    <string name="bucket_prompt_early">חזרת מוקדם מ־\u2068%1$s\u2069</string>
+    <string name="bucket_prompt_next">הבא: \u2068%1$s\u2069 (%2$s)</string>
     <string name="bucket_prompt_last">זה היה הסרט האחרון ב־Bucket list.</string>
     <string name="bucket_prompt_note">ה־Bucket list נשאר כמו שהוא עד שתשנו אותו.</string>
-    <string name="bucket_prompt_back">חזרה ל־%1$s</string>
-    <string name="bucket_prompt_play">לנגן את %1$s</string>
+    <string name="bucket_prompt_back">חזרה ל־\u2068%1$s\u2069</string>
+    <string name="bucket_prompt_play">לנגן את \u2068%1$s\u2069</string>
     <string name="bucket_prompt_later">לא עכשיו</string>
     <string name="bucket_prompt_stop">לעצור בינתיים</string>
     <string name="action_add_bucket">הוספה ל־Bucket list</string>
@@ -416,10 +416,10 @@
     <string name="picking_count">סרטים שנבחרו: %1$d</string>
     <string name="picking_done">סיום</string>
     <string name="msg_bucket_films_only">רק סרטים יכולים להיכנס ל־Bucket list.</string>
-    <string name="msg_bucket_locked">%1$s נעול: הוא לא יכול להיכנס ל־Bucket list.</string>
+    <string name="msg_bucket_locked">\u2068%1$s\u2069 נעול: הוא לא יכול להיכנס ל־Bucket list.</string>
     <string name="msg_bucket_full">ה־Bucket list מלא (%1$s סרטים).</string>
-    <string name="msg_bucket_added">%1$s הוא מספר %2$s ב־Bucket list.</string>
-    <string name="msg_bucket_removed">%1$s יצא מה־Bucket list.</string>
+    <string name="msg_bucket_added">\u2068%1$s\u2069 הוא מספר %2$s ב־Bucket list.</string>
+    <string name="msg_bucket_removed">\u2068%1$s\u2069 יצא מה־Bucket list.</string>
     <string name="msg_bucket_cleared">ה־Bucket list ריק עכשיו.</string>
     <string name="msg_bucket_empty">בחרו קודם כמה סרטים.</string>
     <string name="msg_bucket_done">זה היה כל ה־Bucket list. שרדתם!</string>
@@ -448,13 +448,13 @@
     <string name="remote_other_apps_off">בתוך SCARY הטלפון עושה הכל. כדי לשלוט גם באפליקציות אחרות (Stremio, Netflix…), מפעילים את “SCARY: כפתור הבית” בהגדרות הנגישות של הטלוויזיה. הפעלה, השהיה ועוצמת קול כבר פועלים בכל מקום.</string>
     <string name="remote_other_apps_enable">הפעלת שליטה באפליקציות אחרות</string>
     <!-- Sorting by what you watch -->
-    <string name="row_because_watched">כי צפית ב־%1$s</string>
+    <string name="row_because_watched">כי צפית ב־\u2068%1$s\u2069</string>
     <string name="row_watched">צפית</string>
     <string name="row_now_out">יצא עכשיו</string>
     <string name="action_remind">הזכירו לי</string>
     <string name="action_reminded">תזכורת פעילה</string>
-    <string name="msg_remind_set">%1$s יופיע בשורת "יצא עכשיו" במסך הבית כשייצא.</string>
-    <string name="msg_remind_off">התזכורת ל־%1$s הוסרה.</string>
+    <string name="msg_remind_set">\u2068%1$s\u2069 יופיע בשורת "יצא עכשיו" במסך הבית כשייצא.</string>
+    <string name="msg_remind_off">התזכורת ל־\u2068%1$s\u2069 הוסרה.</string>
     <string name="msg_remind_full">עד %1$s תזכורות. הסירו אחת קודם.</string>
     <string name="settings_hide_watched">הסתרת סרטים שצפיתי</string>
     <string name="settings_hide_watched_note">כבוי: סרטים שצפיתם עוברים לסוף כל שורה. פעיל: הם יוצאים מהשורות ומחכים בשורת "צפית". בכל מקרה, השורות שאתם צופים מהן הכי הרבה עולות למעלה, והחישוב נעשה בטלוויזיה.</string>

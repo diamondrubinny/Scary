@@ -219,6 +219,9 @@ fun PlayerScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // How long the controls stay with nothing pressed: five seconds, or longer where the viewer asked the TV for more
+    // time to act (the system's accessibility setting "Time to take action").
+    val hideAfterMs = remember(context) { controlsTimeoutMs(context) }
     val audioSession = remember(session) { context.getSystemService(AudioManager::class.java)?.generateAudioSessionId() ?: 0 }
     val player = remember(session) {
         // When the TV's own decoder fails to start, Media3 tries the next one able to play the format before giving up.
@@ -852,7 +855,7 @@ fun PlayerScreen(
                 sinceSave = 0
                 latestActions.onProgress(position, duration)
             }
-            if (playing && !showBookmarks && !showTracks && !showEpisodes && !showTogether && System.currentTimeMillis() - lastInteraction > HIDE_AFTER_MS) controlsVisible = false
+            if (playing && !showBookmarks && !showTracks && !showEpisodes && !showTogether && System.currentTimeMillis() - lastInteraction > hideAfterMs) controlsVisible = false
         }
     }
     // The window shows what the service has for this film as soon as it opens (when the viewer allows searching online).
@@ -2033,6 +2036,19 @@ private const val TICK_MS = 500L
 private const val CUE_TICK_MS = 100L
 private const val SAVE_EVERY_MS = 15_000L
 private const val HIDE_AFTER_MS = 5_000L
+
+/**
+ * [HIDE_AFTER_MS], or the longer time the system recommends for controls that go away by themselves when the viewer
+ * set one (Android 10 and up). Never shorter than SCARY's own five seconds.
+ */
+private fun controlsTimeoutMs(context: android.content.Context): Long {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return HIDE_AFTER_MS
+    val manager = context.getSystemService(android.view.accessibility.AccessibilityManager::class.java) ?: return HIDE_AFTER_MS
+    val what = android.view.accessibility.AccessibilityManager.FLAG_CONTENT_CONTROLS or
+        android.view.accessibility.AccessibilityManager.FLAG_CONTENT_ICONS or
+        android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT
+    return manager.getRecommendedTimeoutMillis(HIDE_AFTER_MS.toInt(), what).toLong().coerceAtLeast(HIDE_AFTER_MS)
+}
 private const val TOAST_MS = 2_500L
 private const val TOAST_LONG_MS = 8_000L
 private const val SEEK_SHOWN_MS = 2_500L
