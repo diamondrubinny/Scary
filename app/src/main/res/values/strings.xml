@@ -223,11 +223,11 @@
     </string-array>
     <string-array name="accessibility_paragraphs">
         <item>SCARY aims to meet WCAG 2.1 level AA and the Israeli standard IS 5568. It has not yet been audited by an accessibility consultant, so it does not claim full conformance.</item>
-        <item>Built in: every screen works with the remote\'s arrows and OK button, with a clear focus glow. Cards, buttons and settings have spoken labels for TalkBack, screens and rows have headings, and messages and PIN errors are announced. Holding OK on a poster adds it to My list, and TalkBack offers this as an action. Hebrew and Arabic use a right-to-left layout.</item>
+        <item>Built in: every screen works with the remote\'s arrows and OK button, with a clear focus glow. Cards, buttons and settings have spoken labels for TalkBack, screens and rows have headings, and messages and PIN errors are announced. Holding OK on a poster adds it to My list, and TalkBack offers this as an action. Hebrew and Arabic use a right-to-left layout. Controls say what they are (button, switch, tab), settings that are on or off are read with their state, the film\'s progress bar can be moved with a screen reader, and the player\'s controls stay longer when the TV\'s accessibility timeout asks for it.</item>
         <item>Motion and sound: there is no flashing. The fog and grain are faint and stop when you turn off effects or turn on Remove animations in the TV accessibility settings. Ambient sounds are off by default.</item>
-        <item>Known limitations: online posters are described only by title and year; the Portuguese, Russian and Arabic translations have not been reviewed by native speakers; very large system font sizes can shorten text in some rows; TalkBack has been tested only on an emulator so far.</item>
+        <item>Known limitations: online posters are described only by title and year; the Portuguese, Russian and Arabic translations have not been reviewed by native speakers; very large system font sizes can shorten text in some rows; TalkBack has been tested only on an emulator so far. The newest additions for screen readers (switches, the film\'s progress bar) have so far been checked by automated tests only.</item>
         <item>Found a barrier? Report it at github.com/diamondrubinny/Scary/issues and describe the screen and what happened. We aim to reply within 14 days.</item>
-        <item>Updated October 2026. This is a draft that has not yet been reviewed by an accessibility consultant.</item>
+        <item>Updated December 2026. This is a draft that has not yet been reviewed by an accessibility consultant.</item>
     </string-array>
     <string name="row_moods">What do you feel like tonight?</string>
     <string name="mood_gentle">Scared, but not too much</string>
