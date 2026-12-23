@@ -35,6 +35,7 @@ import io.github.diamondrubinny.scary.core.catalog.NightPick
 import io.github.diamondrubinny.scary.core.catalog.PendingWatch
 import io.github.diamondrubinny.scary.core.catalog.HomeRowChoices
 import io.github.diamondrubinny.scary.core.catalog.OriginFilter
+import io.github.diamondrubinny.scary.core.catalog.PeopleBrowse
 import io.github.diamondrubinny.scary.core.catalog.Personalize
 import io.github.diamondrubinny.scary.core.catalog.Recommender
 import io.github.diamondrubinny.scary.core.catalog.Reminders
@@ -110,6 +111,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -331,7 +333,60 @@ class HomeViewModel(
     }.flowOn(Dispatchers.Default)
 
     /** The home screen: the base above, with the focused card's movie as the hero (tonight's pick otherwise). */
-    val uiState: StateFlow<HomeUiState> = combine(homeBase, heroId) { base, hero ->
+    /** The directors and the actors a row of the home screen shows. */
+    private data class HomePeople(val directors: List<PeopleBrowse.Entry>, val actors: List<PeopleBrowse.Entry>)
+
+    /**
+     * The people rows (docs/PEOPLE_PLAN.md): from the people index, counted over the films this viewer may see, so
+     * family night and films turned away change who is shown. Null until there is an index; worked out again when the
+     * films on screen change, and the rows only change when the people do.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val homePeople: Flow<HomePeople?> = flow<HomePeople?> {
+        emit(null)
+        emitAll(
+            combine(shownCatalog, settings.prefs.map { it.dislikedIds }.distinctUntilChanged(), language) { catalogState, disliked, spoken ->
+                Triple((catalogState as? CatalogState.Ready)?.catalog, disliked, spoken)
+            }.mapLatest { (shown, disliked, spoken) ->
+                if (shown == null) return@mapLatest null
+                val index = catalogRepository.people() ?: return@mapLatest null
+                withContext(Dispatchers.Default) {
+                    val film = filmFinder(shown, disliked.toHashSet())
+                    val visible = { id: String -> film(id) != null }
+                    HomePeople(
+                        PeopleBrowse.entries(index, PeopleBrowse.Role.DIRECTOR, spoken, visible, PeopleBrowse.Sort.MOST_FILMS).take(PeopleBrowse.HOME_ROW),
+                        PeopleBrowse.entries(index, PeopleBrowse.Role.ACTOR, spoken, visible, PeopleBrowse.Sort.MOST_FILMS).take(PeopleBrowse.HOME_ROW),
+                    )
+                }
+            },
+        )
+    }.distinctUntilChanged()
+
+    /**
+     * The home screen's rows with the people rows among them: the directors after the second row of films, the actors
+     * three rows further down (at the end, on a home screen with fewer rows). Films only, not while picking films for
+     * the bucket list, and not a row of two or three names, which would say more about the index than about horror.
+     */
+    private fun withPeopleRows(state: HomeUiState, people: HomePeople?): HomeUiState {
+        if (people == null || state.loading || state.catalogError || state.picking || state.tab != MediaKind.MOVIE) return state
+        val directors = people.directors.takeIf { it.size >= MIN_PEOPLE_ROW && HomeRowChoices.DIRECTORS !in state.hiddenRows }
+        val actors = people.actors.takeIf { it.size >= MIN_PEOPLE_ROW && HomeRowChoices.ACTORS !in state.hiddenRows }
+        if (directors == null && actors == null) return state
+        val rows = ArrayList<HomeRow>(state.rows.size + 2)
+        var collections = 0
+        for (row in state.rows) {
+            rows += row
+            if (row !is HomeRow.Collection) continue
+            collections++
+            if (collections == DIRECTORS_AFTER_ROW && directors != null) rows += HomeRow.People(PeopleBrowse.Role.DIRECTOR, directors)
+            if (collections == ACTORS_AFTER_ROW && actors != null) rows += HomeRow.People(PeopleBrowse.Role.ACTOR, actors)
+        }
+        if (collections < DIRECTORS_AFTER_ROW && directors != null) rows += HomeRow.People(PeopleBrowse.Role.DIRECTOR, directors)
+        if (collections < ACTORS_AFTER_ROW && actors != null) rows += HomeRow.People(PeopleBrowse.Role.ACTOR, actors)
+        return state.copy(rows = rows)
+    }
+
+    val uiState: StateFlow<HomeUiState> = combine(combine(homeBase, homePeople) { base, people -> withPeopleRows(base, people) }, heroId) { base, hero ->
         val focused = hero?.let { id -> (shownCatalog.value as? CatalogState.Ready)?.catalog?.movie(id) }
         if (focused == null || base.loading) base else base.copy(hero = focused)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
@@ -535,10 +590,18 @@ class HomeViewModel(
     /** The films of the actor whose screen is open; null until worked out. */
     val person: StateFlow<PersonUi?> = _person.asStateFlow()
 
-    /** OK on an actor's name on a film's page. */
+    /**
+     * OK on an actor's name on a film's page. Someone the people index knows by that name gets their page (what they
+     * directed, what they acted in); anyone else, the films whose cast names them.
+     */
     fun openPerson(name: String) {
         val clean = name.trim().take(MAX_PERSON_NAME)
-        if (clean.isNotEmpty()) push(Screen.Person(clean))
+        if (clean.isEmpty()) return
+        viewModelScope.launch {
+            val index = catalogRepository.people()
+            val id = if (index == null) null else withContext(Dispatchers.Default) { PeopleBrowse.idOf(index, clean) }
+            push(if (id != null) Screen.PersonPage(id, clean) else Screen.Person(clean))
+        }
     }
 
     /**
@@ -606,6 +669,132 @@ class HomeViewModel(
     fun openPerson(actor: io.github.diamondrubinny.scary.core.tmdb.CastMember) {
         actor.photoUrl?.let { personPhotos[actor.name.trim().take(MAX_PERSON_NAME)] = it }
         openPerson(actor.name)
+    }
+
+    // People (docs/PEOPLE_PLAN.md): directors and actors from the people index, cut to the films this viewer may see.
+
+    private val _people = MutableStateFlow(PeopleUi())
+    private var peopleJob: Job? = null
+
+    /** The people screen's list; [PeopleUi.loading] until the index was read once. */
+    val people: StateFlow<PeopleUi> = _people.asStateFlow()
+
+    /** "People" on the top bar. */
+    fun openPeople() = push(Screen.People)
+
+    /**
+     * Finds a film the people index names among the films on screen: by its id, or by its IMDb number where the
+     * library holds the same film under an id of its own. A film the viewer turned away is nobody's. Builds a table of
+     * every film on screen: call it off the main thread.
+     */
+    private fun filmFinder(shown: Catalog?, disliked: Set<String>): (String) -> Movie? {
+        if (shown == null) return { null }
+        val byImdb = shown.movies.associateBy { it.imdbId }
+        return { id -> (shown.movie(id) ?: byImdb[id.removePrefix(Cinemeta.ID_PREFIX)])?.takeIf { it.id !in disliked } }
+    }
+
+    /**
+     * Works out the people screen's list: when it opens, and again when the tab, the order or the words asked for
+     * change. A film the viewer may not see (family night, a film turned away) counts for nobody.
+     */
+    fun loadPeople(
+        role: PeopleBrowse.Role = _people.value.role,
+        sort: PeopleBrowse.Sort = _people.value.sort,
+        query: String = _people.value.query,
+    ) {
+        val asked = query.take(MAX_PERSON_NAME)
+        _people.update { it.copy(role = role, sort = sort, query = asked) }
+        peopleJob?.cancel()
+        peopleJob = viewModelScope.launch {
+            val index = catalogRepository.people()
+            if (index == null) {
+                _people.update { it.copy(entries = emptyList(), total = 0, loading = false, missing = true) }
+                return@launch
+            }
+            val prefs = settings.prefs.first()
+            val shown = visibleCatalog()
+            val spoken = language.value
+            val entries = withContext(Dispatchers.Default) {
+                val film = filmFinder(shown, prefs.dislikedIds.toHashSet())
+                PeopleBrowse.entries(index, role, spoken, { id -> film(id) != null }, sort, asked)
+            }
+            _people.update { it.copy(entries = entries, total = index.people.size, loading = false, missing = false) }
+        }
+    }
+
+    private val _personPage = MutableStateFlow<PersonPageUi?>(null)
+    private var personPageJob: Job? = null
+
+    /** The page of the director or actor whose screen is open; null until asked for. */
+    val personPage: StateFlow<PersonPageUi?> = _personPage.asStateFlow()
+
+    /** OK on a person's card. [id] is the people index's own (a Wikidata id): anything else opens nothing. */
+    fun openPersonPage(id: String) {
+        if (PERSON_ID.matches(id)) push(Screen.PersonPage(id))
+    }
+
+    /** "More from TMDB" on a person's page: their films beyond the catalog, by name, with the viewer's TMDB key. */
+    fun openPersonByName(name: String) {
+        val clean = name.trim().take(MAX_PERSON_NAME)
+        if (clean.isNotEmpty()) push(Screen.Person(clean))
+    }
+
+    /**
+     * The person's films for their page, in the order asked for; the page asks again when it comes back to the front.
+     * [knownAs] is the name a film's page called them by: films whose own cast list says it are theirs too.
+     */
+    fun loadPersonPage(id: String, sort: PeopleBrowse.FilmSort? = null, knownAs: String? = null) {
+        val before = _personPage.value?.takeIf { it.id == id }
+        val order = sort ?: before?.sort ?: PeopleBrowse.FilmSort.YEAR
+        personPageJob?.cancel()
+        _personPage.value = PersonPageUi(id, order, before?.page, loading = true)
+        personPageJob = viewModelScope.launch {
+            val person = catalogRepository.people()?.person(id)
+            val prefs = settings.prefs.first()
+            val shown = visibleCatalog()
+            val watched = prefs.watchedIds.toHashSet()
+            val spoken = language.value
+            val page = if (person == null) null else withContext(Dispatchers.Default) {
+                val disliked = prefs.dislikedIds.toHashSet()
+                val candidates = shown?.movies.orEmpty().filter { it.id !in disliked }
+                val named = (listOfNotNull(knownAs, person.name) + person.names.values).distinct()
+                val alsoActed = named.flatMap { Similar.byActor(candidates, it) }
+                PeopleBrowse.page(person, spoken, filmFinder(shown, disliked), order, { it in watched }, alsoActed)
+            }
+            _personPage.value = PersonPageUi(id, order, page, loading = false)
+        }
+    }
+
+    private val _catalogStatus = MutableStateFlow(CatalogStatusUi())
+
+    /** The film catalog on this TV and how the last "update now" went, for Settings. */
+    val catalogStatus: StateFlow<CatalogStatusUi> = _catalogStatus.asStateFlow()
+
+    /** Settings is on screen: reads what the catalog on this TV holds. */
+    fun loadCatalogStatus() {
+        viewModelScope.launch {
+            val info = catalogRepository.feedInfo()
+            _catalogStatus.update { it.copy(generated = info?.generated, films = info?.films ?: 0, people = info?.people ?: 0) }
+        }
+    }
+
+    /** Settings → "Film catalog": asks for the newest catalog now, whatever the day's own try did. */
+    fun updateCatalogNow() {
+        if (latestPrefs?.onlineEnabled == false) return show(R.string.msg_refresh_offline)
+        if (_catalogStatus.value.phase == CatalogStatusUi.Phase.UPDATING) return
+        _catalogStatus.update { it.copy(phase = CatalogStatusUi.Phase.UPDATING) }
+        viewModelScope.launch {
+            val outcome = catalogRepository.updateFeedNow()
+            val info = catalogRepository.feedInfo()
+            val phase = when (outcome) {
+                io.github.diamondrubinny.scary.data.FeedRepository.Outcome.NEW -> CatalogStatusUi.Phase.UPDATED
+                io.github.diamondrubinny.scary.data.FeedRepository.Outcome.SAME -> CatalogStatusUi.Phase.UP_TO_DATE
+                io.github.diamondrubinny.scary.data.FeedRepository.Outcome.FAILED -> CatalogStatusUi.Phase.FAILED
+            }
+            _catalogStatus.value = CatalogStatusUi(info?.generated, info?.films ?: 0, info?.people ?: 0, phase)
+            // A newer catalog becomes the library at the home screen's next refresh: ask for one now.
+            if (phase == CatalogStatusUi.Phase.UPDATED) refreshRequests.tryEmit(Unit)
+        }
     }
 
     /**
@@ -1129,6 +1318,26 @@ class HomeViewModel(
         _searchQuery.value = text.take(MAX_QUERY_LENGTH)
         scheduleWebSearch(_searchQuery.value)
     }
+
+    /**
+     * Directors and actors whose name holds the words typed into Search (docs/PEOPLE_PLAN.md): from the people index
+     * on this TV, so nothing is asked online, and only people with a film this viewer may see.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+    val searchPeople: StateFlow<List<PeopleBrowse.Entry>> = _searchQuery
+        .debounce(SEARCH_PEOPLE_DEBOUNCE_MS)
+        .mapLatest { query ->
+            if (query.trim().length < PeopleBrowse.MIN_QUERY) return@mapLatest emptyList<PeopleBrowse.Entry>()
+            val index = catalogRepository.people() ?: return@mapLatest emptyList<PeopleBrowse.Entry>()
+            val prefs = settings.prefs.first()
+            val shown = visibleCatalog()
+            val spoken = language.value
+            withContext(Dispatchers.Default) {
+                val film = filmFinder(shown, prefs.dislikedIds.toHashSet())
+                PeopleBrowse.find(index, query, spoken, { id -> film(id) != null })
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     private val _searchFilter = MutableStateFlow(SearchFilter.NONE)
 
@@ -2781,6 +2990,7 @@ class HomeViewModel(
             HomeRowChoices.RECENT to R.string.row_recent, HomeRowChoices.MY_LIST to R.string.row_my_list,
             HomeRowChoices.BECAUSE to R.string.home_rows_because, HomeRowChoices.MOODS to R.string.row_moods,
             HomeRowChoices.TIME to R.string.row_time, HomeRowChoices.WATCHED to R.string.row_watched,
+            HomeRowChoices.DIRECTORS to R.string.row_people_directors, HomeRowChoices.ACTORS to R.string.row_people_actors,
         ).map { (key, title) -> RowChoice(key, title, null, key !in off) }
         val collections = visibleCatalog()?.collections.orEmpty().distinctBy { it.id }.map { collection ->
             val key = HomeRowChoices.collectionKey(collection.id)
@@ -3339,6 +3549,17 @@ class HomeViewModel(
         private const val LAUNCH_CLEAR_MS = 1_500L
         private const val MAX_QUERY_LENGTH = 80
         private const val MAX_PERSON_NAME = 80
+
+        /** A name is looked up among the people once the typing pauses, not at each letter. */
+        private const val SEARCH_PEOPLE_DEBOUNCE_MS = 250L
+
+        /** The fewest people a row of the home screen is shown for, and where the two rows go among the rows of films. */
+        private const val MIN_PEOPLE_ROW = 6
+        private const val DIRECTORS_AFTER_ROW = 2
+        private const val ACTORS_AFTER_ROW = 5
+
+        /** A person's id in the people index: Wikidata's. */
+        private val PERSON_ID = Regex("^Q[1-9][0-9]{0,11}$")
         private const val WEB_SEARCH_DELAY_MS = 700L
         /** Index films added to each library subgenre row. */
         private const val INDEX_PER_ROW = 40

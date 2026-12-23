@@ -19,6 +19,7 @@ import io.github.diamondrubinny.scary.core.model.Catalog
 import io.github.diamondrubinny.scary.core.model.Language
 import io.github.diamondrubinny.scary.core.model.Movie
 import io.github.diamondrubinny.scary.core.catalog.OriginFilter
+import io.github.diamondrubinny.scary.core.catalog.People
 import io.github.diamondrubinny.scary.core.sync.RefreshPolicy
 import io.github.diamondrubinny.scary.core.sync.RefreshState
 import io.github.diamondrubinny.scary.core.tmdb.Tmdb
@@ -122,6 +123,46 @@ class CatalogRepository(
     suspend fun loadIndex(): List<Movie> {
         loadBundled()
         return everything
+    }
+
+    /** What the film catalog on this TV holds, for Settings: the day it was built, its films, and its people. */
+    data class FeedInfo(val generated: String, val films: Int, val people: Int)
+
+    suspend fun feedInfo(): FeedInfo? {
+        val newest = feed.newest() ?: return null
+        return FeedInfo(newest.generated, newest.movies.size, people()?.people?.size ?: 0)
+    }
+
+    /** Settings → "Film catalog": asks for the newest catalog now. A newer one is taken up at the next refresh. */
+    suspend fun updateFeedNow(): FeedRepository.Outcome = feed.refreshNow()
+
+    private val peopleMutex = Mutex()
+    private var peopleVersion: String? = null
+    private var peopleFilms: List<Movie>? = null
+    private var peopleIndex: People.Index? = null
+
+    /**
+     * Directors and actors with their films in the library in use (core People, docs/CATALOG_V2_PLAN.md), from the
+     * index the feed downloaded: names and film ids only. Null until an index arrived, or when it cannot be used; the
+     * screens that list people are then not offered. Read again when a newer index or a newer library is in use.
+     */
+    suspend fun people(): People.Index? = peopleMutex.withLock {
+        val films = loadIndex()
+        val version = feed.peopleVersion() ?: return@withLock null
+        if (version == peopleVersion && films === peopleFilms) return@withLock peopleIndex
+        val index = withContext(Dispatchers.Default) {
+            val text = feed.peopleText() ?: return@withContext null
+            try {
+                People.parse(text, films.mapTo(HashSet()) { it.id })
+            } catch (e: CatalogException) {
+                Log.w(TAG, "The people index is not usable: ${e.problems.take(2)}")
+                null
+            }
+        }
+        peopleVersion = version
+        peopleFilms = films
+        peopleIndex = index
+        index
     }
 
     /**

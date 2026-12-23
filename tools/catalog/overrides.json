@@ -1,5 +1,5 @@
 {
-  "about": "Corrections to the film feed (tools/catalog/build_feed.py), applied by the next weekly build. 'include': IMDb ids always in the feed, for films the sources miss (Cinemeta lists three genres at most, and for Alien none of them is horror). 'exclude': IMDb ids kept out of the feed altogether. 'notInRow': for a row's id, IMDb ids kept out of that row only. The names beside the ids are for people; only the ids are read.",
+  "about": "Corrections to the film feed (tools/catalog/build_feed.py), applied by the next weekly build. 'include': IMDb ids always in the feed, for films the sources miss (Cinemeta lists three genres at most, and for Alien none of them is horror). 'exclude': IMDb ids kept out of the feed altogether. 'notInRow': for a row's id, IMDb ids kept out of that row only. The names beside the ids are for people; only the ids are read. 'excludePeople': Wikidata ids (Q...) of people kept out of the people index (tools/catalog/build_people.py), for a wrong entry or a person who asked not to be listed; applied by the next daily build.",
   "include": [
     "tt0078748",
     "tt0090605",
@@ -31,5 +31,7 @@
       "tt1259521"
     ]
   },
-  "notInRowNames": "slashers: Mindhunters; zombies: The Cabin in the Woods"
+  "notInRowNames": "slashers: Mindhunters; zombies: The Cabin in the Woods",
+  "excludePeople": [],
+  "excludePeopleNames": ""
 }

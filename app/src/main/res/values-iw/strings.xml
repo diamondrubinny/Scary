@@ -860,4 +860,58 @@
     <string name="diag_none">לא נרשמו קריסות או היתקעויות.</string>
     <string name="diag_clear">ניקוי האבחון</string>
     <string name="debrid_title">הקבצים שלי</string>
+    <!-- People: the catalog by its directors and actors, and the film catalog's status (docs/PEOPLE_PLAN.md). -->
+    <string name="nav_people">אנשים</string>
+    <string name="people_title">אנשים</string>
+    <string name="people_eyebrow">הקטלוג</string>
+    <string name="people_loading">קוראים את רשימת האנשים…</string>
+    <string name="people_source">מקור: Wikidata.</string>
+    <string name="people_empty_title">אין כאן אף אחד</string>
+    <string name="people_empty_body">לאף אחד מהאנשים האלה אין כרגע סרט שאפשר לפתוח. ערב משפחתי וסרטים שסומנו ״לא בשבילי״ מסתירים אותם.</string>
+    <string name="people_empty_query">אין שם עם האותיות האלה. נסו פחות אותיות, או את השם באנגלית.</string>
+    <string name="people_tab_directors">במאים</string>
+    <string name="people_tab_actors">שחקנים</string>
+    <string name="people_sort_films">הכי הרבה סרטים</string>
+    <string name="people_sort_name">א־ב</string>
+    <string name="people_search_hint">חיפוש לפי שם</string>
+    <string name="people_missing_title">עוד אין רשימת אנשים בטלוויזיה הזו</string>
+    <string name="people_missing_body">היא יורדת יחד עם עדכון המאגר, פעם ביום. אפשר לעדכן עכשיו.</string>
+    <string name="people_update_catalog">עדכון המאגר עכשיו</string>
+    <string name="people_role_director">בימוי</string>
+    <string name="people_role_actor">משחק</string>
+    <string name="settings_catalog">מאגר הסרטים</string>
+    <string name="catalog_update_now">עדכון עכשיו</string>
+    <string name="catalog_status_updating">מעדכנים את המאגר…</string>
+    <string name="catalog_status_updated">המאגר עודכן</string>
+    <string name="catalog_status_current">המאגר מעודכן</string>
+    <string name="catalog_status_failed">ההורדה לא הצליחה</string>
+    <string name="catalog_note">נבנה ב־%1$s · %2$s כותרים · %3$s במאים ושחקנים</string>
+    <string name="catalog_note_none">עוד לא ירד מאגר לטלוויזיה הזו.</string>
+    <string name="person_page_directed">בימוי</string>
+    <string name="person_page_acted">משחק</string>
+    <string name="person_page_watched">%1$d נצפו</string>
+    <string name="person_page_sort_year">לפי שנה</string>
+    <string name="person_page_sort_rating">לפי דירוג</string>
+    <string name="person_page_more_tmdb">עוד מ־TMDB</string>
+    <string name="person_page_note">מתוך הסרטים ש־SCARY מחזיקה. עם מפתח TMDB בהגדרות אפשר לפתוח מכאן גם סרטים שמחוץ למאגר.</string>
+    <string name="person_page_note_tmdb">מתוך הסרטים ש־SCARY מחזיקה. ״עוד מ־TMDB״ מציג גם סרטים שמחוץ למאגר.</string>
+    <string name="person_page_empty_title">אין מה להציג</string>
+    <string name="person_page_empty_body">אי אפשר לפתוח כרגע אף סרט של האדם הזה. ערב משפחתי וסרטים שסומנו ״לא בשבילי״ מסתירים אותם.</string>
+    <string name="row_people_directors">אמני האימה</string>
+    <string name="row_people_actors">פנים מוכרות</string>
+    <plurals name="people_films">
+        <item quantity="one">סרט אחד</item>
+        <item quantity="two">שני סרטים</item>
+        <item quantity="other">%1$d סרטים</item>
+    </plurals>
+    <plurals name="people_note">
+        <item quantity="one">במאי או שחקן אחד מתוך סרטי המאגר.</item>
+        <item quantity="two">שני במאים ושחקנים מתוך סרטי המאגר.</item>
+        <item quantity="other">%1$d במאים ושחקנים מתוך סרטי המאגר.</item>
+    </plurals>
+    <plurals name="person_page_films">
+        <item quantity="one">סרט אחד במאגר</item>
+        <item quantity="two">שני סרטים במאגר</item>
+        <item quantity="other">%1$d סרטים במאגר</item>
+    </plurals>
 </resources>

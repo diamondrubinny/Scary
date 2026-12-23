@@ -75,6 +75,9 @@ const val PROFILE_NAV_TAG = "profileNav"
 /** Test tag of the top bar's "Real-Debrid" word. */
 const val REAL_DEBRID_NAV_TAG = "realDebridNav"
 
+/** Test tag of the top bar's "People" word. */
+const val PEOPLE_NAV_TAG = "peopleNav"
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TopBar(
@@ -101,11 +104,16 @@ fun TopBar(
     onOpenProfiles: () -> Unit = {},
     /** "Brother night": joining a friend's film by its code; none when null. */
     onTogether: (() -> Unit)? = null,
+    /** "People": the catalog's directors and actors (docs/PEOPLE_PLAN.md); none when null. */
+    onOpenPeople: (() -> Unit)? = null,
+    /** The people screens are the place on screen: their word carries the red line. */
+    peopleCurrent: Boolean = false,
 ) {
     if (scaryLayout.narrow) {
         NarrowTopBar(
             onOpenSettings, onOpenSearch, onSurprise, modifier, familyNight, sleepAtMillis,
             tab, onSelectTab, onOpenBucket, bucketCount, onAsk, onOpenRealDebrid, profileName, onOpenProfiles, onTogether,
+            onOpenPeople, peopleCurrent,
         )
         return
     }
@@ -142,7 +150,7 @@ fun TopBar(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            TopBarButtons(onOpenSettings, onOpenSearch, onSurprise, onOpenBucket, bucketCount, onAsk, onOpenRealDebrid, profileName, onOpenProfiles, onTogether)
+            TopBarButtons(onOpenSettings, onOpenSearch, onSurprise, onOpenBucket, bucketCount, onAsk, onOpenRealDebrid, profileName, onOpenProfiles, onTogether, onOpenPeople, peopleCurrent)
             Row(Modifier.padding(start = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (sleepAtMillis != null) SleepCountdown(sleepAtMillis)
                 Clock()
@@ -173,6 +181,8 @@ private fun NarrowTopBar(
     profileName: String?,
     onOpenProfiles: () -> Unit,
     onTogether: (() -> Unit)?,
+    onOpenPeople: (() -> Unit)?,
+    peopleCurrent: Boolean,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -200,7 +210,7 @@ private fun NarrowTopBar(
                 )
             }
             if (tab != null) HomeTabs(tab, onSelectTab)
-            TopBarButtons(onOpenSettings, onOpenSearch, onSurprise, onOpenBucket, bucketCount, onAsk, onOpenRealDebrid, profileName, onOpenProfiles, onTogether)
+            TopBarButtons(onOpenSettings, onOpenSearch, onSurprise, onOpenBucket, bucketCount, onAsk, onOpenRealDebrid, profileName, onOpenProfiles, onTogether, onOpenPeople, peopleCurrent)
         }
     }
 }
@@ -217,6 +227,8 @@ private fun TopBarButtons(
     profileName: String?,
     onOpenProfiles: () -> Unit,
     onTogether: (() -> Unit)?,
+    onOpenPeople: (() -> Unit)?,
+    peopleCurrent: Boolean,
 ) {
     // Whose lists these are, and the way to someone else's: first, where the eye starts.
     if (profileName != null) {
@@ -234,6 +246,10 @@ private fun TopBarButtons(
     }
     if (onAsk != null) {
         NavWord(stringResource(R.string.nav_ask), stringResource(R.string.ai_title), onAsk, Modifier.testTag(ASK_BUTTON_TAG))
+    }
+    // The catalog by its directors and actors: beside the films and the series, before the ways of finding one film.
+    if (onOpenPeople != null) {
+        NavWord(stringResource(R.string.nav_people), stringResource(R.string.people_title), onOpenPeople, Modifier.testTag(PEOPLE_NAV_TAG), current = peopleCurrent)
     }
     NavWord(stringResource(R.string.nav_search), stringResource(R.string.search_title), onOpenSearch)
     NavWord(stringResource(R.string.nav_surprise), stringResource(R.string.surprise_me), onSurprise)

@@ -854,4 +854,55 @@
     <string name="diag_none">No crashes or freezes recorded.</string>
     <string name="diag_clear">Clear diagnostics</string>
     <string name="debrid_title">My files</string>
+    <!-- People: the catalog by its directors and actors, and the film catalog's status (docs/PEOPLE_PLAN.md). -->
+    <string name="nav_people">People</string>
+    <string name="people_title">People</string>
+    <string name="people_eyebrow">The catalog</string>
+    <string name="people_loading">Reading the list of people…</string>
+    <string name="people_source">Source: Wikidata.</string>
+    <string name="people_empty_title">Nobody here</string>
+    <string name="people_empty_body">None of these people has a film that can be opened right now. Family night and films marked \"Not for me\" hide them.</string>
+    <string name="people_empty_query">No name holds these letters. Try fewer letters, or the name in English.</string>
+    <string name="people_tab_directors">Directors</string>
+    <string name="people_tab_actors">Actors</string>
+    <string name="people_sort_films">Most films</string>
+    <string name="people_sort_name">A to Z</string>
+    <string name="people_search_hint">Search by name</string>
+    <string name="people_missing_title">No list of people on this TV yet</string>
+    <string name="people_missing_body">It comes with the film catalog, once a day. It can be fetched now.</string>
+    <string name="people_update_catalog">Update the catalog now</string>
+    <string name="people_role_director">Directing</string>
+    <string name="people_role_actor">Acting</string>
+    <string name="settings_catalog">Film catalog</string>
+    <string name="catalog_update_now">Update now</string>
+    <string name="catalog_status_updating">Updating the catalog…</string>
+    <string name="catalog_status_updated">The catalog was updated</string>
+    <string name="catalog_status_current">The catalog is up to date</string>
+    <string name="catalog_status_failed">The download failed</string>
+    <string name="catalog_note">Built on %1$s · %2$s titles · %3$s directors and actors</string>
+    <string name="catalog_note_none">No catalog has been downloaded to this TV yet.</string>
+    <string name="person_page_directed">Directed</string>
+    <string name="person_page_acted">Acted in</string>
+    <string name="person_page_watched">%1$d watched</string>
+    <string name="person_page_sort_year">By year</string>
+    <string name="person_page_sort_rating">By rating</string>
+    <string name="person_page_more_tmdb">More from TMDB</string>
+    <string name="person_page_note">From the films SCARY holds. With a TMDB key in settings, their films beyond the catalog open from here too.</string>
+    <string name="person_page_note_tmdb">From the films SCARY holds. \"More from TMDB\" shows their films beyond the catalog.</string>
+    <string name="person_page_empty_title">Nothing to show</string>
+    <string name="person_page_empty_body">None of this person\'s films can be opened right now. Family night and films marked \"Not for me\" hide them.</string>
+    <string name="row_people_directors">Masters of horror</string>
+    <string name="row_people_actors">Familiar faces</string>
+    <plurals name="people_films">
+        <item quantity="one">%1$d film</item>
+        <item quantity="other">%1$d films</item>
+    </plurals>
+    <plurals name="people_note">
+        <item quantity="one">%1$d director or actor from the films of the catalog.</item>
+        <item quantity="other">%1$d directors and actors from the films of the catalog.</item>
+    </plurals>
+    <plurals name="person_page_films">
+        <item quantity="one">%1$d film in the catalog</item>
+        <item quantity="other">%1$d films in the catalog</item>
+    </plurals>
 </resources>

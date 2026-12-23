@@ -20,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
@@ -81,12 +82,14 @@ import io.github.diamondrubinny.scary.ui.bucket.BucketPromptDialog
 import io.github.diamondrubinny.scary.ui.bucket.BucketScreen
 import io.github.diamondrubinny.scary.ui.components.LocalShowSeriesTag
 import io.github.diamondrubinny.scary.ui.components.MessageBanner
+import io.github.diamondrubinny.scary.ui.components.TopBar
 import io.github.diamondrubinny.scary.ui.components.minutesLeft
 import io.github.diamondrubinny.scary.ui.details.DetailsScreen
 import io.github.diamondrubinny.scary.ui.details.LaunchOverlay
 import io.github.diamondrubinny.scary.ui.fx.Atmosphere
 import io.github.diamondrubinny.scary.ui.fx.MovieBackdrop
 import io.github.diamondrubinny.scary.ui.home.AppTile
+import io.github.diamondrubinny.scary.ui.home.CatalogStatusUi
 import io.github.diamondrubinny.scary.ui.home.DocumentKind
 import io.github.diamondrubinny.scary.ui.home.HomeActions
 import io.github.diamondrubinny.scary.ui.home.HomeScreen
@@ -94,6 +97,7 @@ import io.github.diamondrubinny.scary.ui.home.HomeViewModel
 import io.github.diamondrubinny.scary.ui.home.LauncherStatus
 import io.github.diamondrubinny.scary.ui.home.LoadingView
 import io.github.diamondrubinny.scary.ui.home.Screen
+import io.github.diamondrubinny.scary.ui.home.SidePadding
 import io.github.diamondrubinny.scary.ui.pin.PinDialog
 import io.github.diamondrubinny.scary.ui.player.PlayerScreen
 import io.github.diamondrubinny.scary.ui.realdebrid.RealDebridActions
@@ -112,6 +116,9 @@ import io.github.diamondrubinny.scary.ui.settings.CountryPicker
 import io.github.diamondrubinny.scary.ui.settings.DocumentScreen
 import io.github.diamondrubinny.scary.ui.settings.LanguageDialog
 import io.github.diamondrubinny.scary.ui.settings.SettingsActions
+import io.github.diamondrubinny.scary.ui.people.PeopleScreen
+import io.github.diamondrubinny.scary.ui.people.PersonPageScreen
+import io.github.diamondrubinny.scary.ui.people.PersonPageScroll
 import io.github.diamondrubinny.scary.ui.person.PersonScreen
 import io.github.diamondrubinny.scary.ui.settings.HomeRowsScreen
 import io.github.diamondrubinny.scary.ui.settings.SettingsScreen
@@ -189,6 +196,15 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
     val personGrids = remember { HashMap<String, androidx.compose.foundation.lazy.grid.LazyGridState>() }
     var personOpenedId by remember { mutableStateOf<String?>(null) }
     val person by viewModel.person.collectAsStateWithLifecycle()
+    // The people screens (docs/PEOPLE_PLAN.md): the grid keeps its place across a visit to a person's page, and each
+    // person's page across a visit to one of its films.
+    val people by viewModel.people.collectAsStateWithLifecycle()
+    val personPage by viewModel.personPage.collectAsStateWithLifecycle()
+    val catalogStatus by viewModel.catalogStatus.collectAsStateWithLifecycle()
+    val searchPeople by viewModel.searchPeople.collectAsStateWithLifecycle()
+    val peopleGrid = rememberLazyGridState()
+    var peopleOpenedId by remember { mutableStateOf<String?>(null) }
+    val personPages = remember { HashMap<String, PersonPageScroll>() }
     val company by viewModel.company.collectAsStateWithLifecycle()
     val studios by viewModel.studios.collectAsStateWithLifecycle()
     val filmPeople by viewModel.filmPeople.collectAsStateWithLifecycle()
@@ -312,6 +328,11 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
             onOpenRealDebrid = viewModel::openRealDebrid,
             onTogether = if (viewModel.together != null) ({ joiningTogether = true }) else null,
             onOpenProfiles = viewModel::openProfiles,
+            onOpenPeople = viewModel::openPeople,
+            onOpenPersonPage = {
+                personOpenedId = null
+                viewModel.openPersonPage(it)
+            },
             onContinue = viewModel::continueWatching,
             onForgetContinue = viewModel::forgetWatching,
             onFinishContinue = viewModel::finishContinue,
@@ -452,6 +473,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
         ),
         onToggleOnline = viewModel::toggleOnline,
         onRefreshFilms = viewModel::refreshFilmsNow,
+        onUpdateCatalog = viewModel::updateCatalogNow,
         onRequestDefaultHome = ::requestDefaultHome,
         onOpenAccessibility = ::openAccessibility,
         onOpenTmdb = viewModel::openTmdbDialog,
@@ -505,6 +527,24 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
     ScaryTheme(reduceMotion = !state.effectsEnabled || !systemAnimations || io.github.diamondrubinny.scary.ui.fx.SlowDrawing.detected) {
         Box(Modifier.fillMaxSize().background(ScaryColors.Void).remoteKeysPastHiddenKeyboard()) {
             val current = screen
+            // Settings says what the film catalog on this TV holds: read when the screen opens.
+            LaunchedEffect(current == Screen.Settings) {
+                if (current == Screen.Settings) viewModel.loadCatalogStatus()
+            }
+            // The people screens keep the top bar, with "People" as the place on screen.
+            val peopleTopBar: @Composable () -> Unit = {
+                TopBar(
+                    onOpenSettings = viewModel::openSettings,
+                    onOpenSearch = viewModel::openSearch,
+                    onSurprise = viewModel::surprise,
+                    modifier = Modifier.padding(horizontal = SidePadding, vertical = androidx.compose.ui.unit.Dp(12f)),
+                    familyNight = state.familyNight,
+                    sleepAtMillis = state.sleepAtMillis,
+                    compact = true,
+                    onOpenPeople = viewModel::openPeople,
+                    peopleCurrent = true,
+                )
+            }
             val details = (current as? Screen.Details)?.let { viewModel.details(it.movieId, similarFor) }
             val backdropMovie = if (current == Screen.Home || details != null) details?.movie ?: state.hero else null
             // The background (art, tinted light, fog, grain): not under the player, which covers everything, so a film
@@ -580,6 +620,11 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                         returnTo = searchOpenedId,
                         webSearch = webSearch,
                         onSurprise = viewModel::surprise,
+                        people = searchPeople,
+                        onOpenPerson = {
+                            personOpenedId = null
+                            viewModel.openPersonPage(it)
+                        },
                         smart = if (state.aiEnabled) aiState.search else null,
                         aiQuery = aiState.searchQuery,
                         onSmartSearch = { query, labels -> aiAssistant?.smartSearch(query, labels) },
@@ -590,6 +635,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                 current == Screen.AllApps -> AllAppsScreen(apps = state.drawer, actions = allAppsActions)
                 current == Screen.Settings -> SettingsScreen(
                     filmsReadAt = filmsReadAt,
+                    catalogStatus = catalogStatus,
                     language = language,
                     effectsEnabled = state.effectsEnabled,
                     nightMaxFear = state.nightMaxFear,
@@ -848,6 +894,51 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                             onOpenSettings = viewModel::openSettings,
                         )
                     },
+                )
+                current == Screen.People -> {
+                    // A TV that had no list of people and was just given one shows it without being asked twice.
+                    LaunchedEffect(catalogStatus.phase) {
+                        val phase = catalogStatus.phase
+                        if (phase == CatalogStatusUi.Phase.UPDATED || phase == CatalogStatusUi.Phase.UP_TO_DATE) viewModel.loadPeople()
+                    }
+                    PeopleScreen(
+                        ui = people,
+                        onLoad = { role, sort, query -> viewModel.loadPeople(role, sort, query) },
+                        onOpenPerson = {
+                            peopleOpenedId = it
+                            personOpenedId = null
+                            viewModel.openPersonPage(it)
+                        },
+                        onUpdateCatalog = viewModel::updateCatalogNow,
+                        updating = catalogStatus.phase == CatalogStatusUi.Phase.UPDATING,
+                        gridState = peopleGrid,
+                        returnTo = peopleOpenedId,
+                        topBar = peopleTopBar,
+                    )
+                }
+                current is Screen.PersonPage -> PersonPageScreen(
+                    id = current.id,
+                    ui = personPage,
+                    onLoad = { sort -> viewModel.loadPersonPage(current.id, sort, current.knownAs) },
+                    onOpenMovie = {
+                        personOpenedId = it.id
+                        viewModel.openDetails(it.id)
+                    },
+                    language = language,
+                    isLocked = state::isLocked,
+                    isWatched = state::isWatched,
+                    scroll = personPages.getOrPut(current.id) { PersonPageScroll() },
+                    returnTo = personOpenedId,
+                    // Beyond the catalog only where a film's page goes there too: with the viewer's key, online, not on family night.
+                    onMoreFromTmdb = if (tmdbKeyMask != null && state.onlineEnabled && !state.familyNight) {
+                        ({ name: String ->
+                            personOpenedId = null
+                            viewModel.openPersonByName(name)
+                        })
+                    } else {
+                        null
+                    },
+                    topBar = peopleTopBar,
                 )
                 current is Screen.Person -> PersonScreen(
                     name = current.name,

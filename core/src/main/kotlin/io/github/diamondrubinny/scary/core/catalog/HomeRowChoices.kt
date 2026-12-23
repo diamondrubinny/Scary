@@ -22,8 +22,12 @@ object HomeRowChoices {
     /** The Watched row, shown only while "Hide films I've watched" is on. */
     const val WATCHED = "watched"
 
+    /** The rows of people (docs/PEOPLE_PLAN.md): the catalog's directors, and its actors. */
+    const val DIRECTORS = "people_directors"
+    const val ACTORS = "people_actors"
+
     /** The fixed kinds, in the order the home screen shows them. */
-    val FIXED = listOf(CONTINUE, STREMIO, NOW_OUT, RECENT, MY_LIST, BECAUSE, MOODS, TIME, WATCHED)
+    val FIXED = listOf(CONTINUE, STREMIO, NOW_OUT, RECENT, MY_LIST, BECAUSE, MOODS, TIME, WATCHED, DIRECTORS, ACTORS)
 
     /**
      * "Compact home screen": the viewer's own lists (My list, Watched) and the ways of finding a film on the home screen

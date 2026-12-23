@@ -8,6 +8,7 @@ import io.github.diamondrubinny.scary.core.model.Language
 import io.github.diamondrubinny.scary.core.security.ParentalGate
 import androidx.annotation.StringRes
 import io.github.diamondrubinny.scary.core.catalog.Mood
+import io.github.diamondrubinny.scary.core.catalog.PeopleBrowse
 import io.github.diamondrubinny.scary.core.catalog.Season
 import io.github.diamondrubinny.scary.core.model.Movie
 import io.github.diamondrubinny.scary.core.tmdb.WatchProvider
@@ -217,6 +218,14 @@ sealed interface HomeRow {
         override val key = "watched"
     }
 
+    /**
+     * The catalog's directors, or its actors: those with the most films this viewer may see (docs/PEOPLE_PLAN.md).
+     * There only once the people index has arrived with the film catalog.
+     */
+    data class People(val role: PeopleBrowse.Role, val people: List<PeopleBrowse.Entry>) : HomeRow {
+        override val key = if (role == PeopleBrowse.Role.DIRECTOR) "people_directors" else "people_actors"
+    }
+
     /** "How much time do you have?": the budget chips, and once one is picked, the films or the lineup for it. */
     data class TimePlan(val selected: TimeBudget?, val plan: TimePlanResult?) : HomeRow {
         override val key = "time"
@@ -282,6 +291,27 @@ data class MovieDetails(
     val byDirector: List<Movie> = emptyList(),
 )
 
+/** The people screen: the tab, the order and the words asked for, and who they give. */
+data class PeopleUi(
+    val role: PeopleBrowse.Role = PeopleBrowse.Role.DIRECTOR,
+    val sort: PeopleBrowse.Sort = PeopleBrowse.Sort.MOST_FILMS,
+    val query: String = "",
+    val entries: List<PeopleBrowse.Entry> = emptyList(),
+    /** Everyone the index holds, in both roles: the number under the heading. */
+    val total: Int = 0,
+    val loading: Boolean = true,
+    /** No people index on this TV yet: it arrives with the film catalog's next download. */
+    val missing: Boolean = false,
+)
+
+/** A person's page as asked for: [page] is null while it is worked out ([loading]) and when none of their films would open. */
+data class PersonPageUi(val id: String, val sort: PeopleBrowse.FilmSort, val page: PeopleBrowse.Page?, val loading: Boolean = false)
+
+/** The film catalog on this TV, for Settings: the day it was built, what it holds, and how asking for a newer one went. */
+data class CatalogStatusUi(val generated: String? = null, val films: Int = 0, val people: Int = 0, val phase: Phase = Phase.IDLE) {
+    enum class Phase { IDLE, UPDATING, UPDATED, UP_TO_DATE, FAILED }
+}
+
 /** Read-only texts reachable from settings. */
 enum class DocumentKind { Privacy, Accessibility }
 
@@ -305,6 +335,13 @@ sealed interface Screen {
 
     /** "Films with <actor>", opened from the cast row of a film's page. */
     data class Person(val name: String) : Screen
+    /** "People": the catalog's directors and actors, from the people index (docs/PEOPLE_PLAN.md). */
+    data object People : Screen
+    /**
+     * One director's or actor's page, by the id the people index gives them. [knownAs] is the name a film's page
+     * called them by, when the viewer came from one: films whose cast list says that name are on the page too.
+     */
+    data class PersonPage(val id: String, val knownAs: String? = null) : Screen
     /** "Horror from <company>", opened from a film's page or the studios row (TMDB, with the viewer's key). */
     data class Company(val id: Long, val name: String) : Screen
     /** "Ask SCARY": suggestions, or ([chat]) the open conversation. */
