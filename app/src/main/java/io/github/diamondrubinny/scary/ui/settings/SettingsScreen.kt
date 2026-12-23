@@ -20,6 +20,19 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -60,6 +73,7 @@ import io.github.diamondrubinny.scary.ui.components.DataCredit
 import io.github.diamondrubinny.scary.ui.components.FearMeter
 import io.github.diamondrubinny.scary.ui.components.FocusSurface
 import io.github.diamondrubinny.scary.ui.components.SupportScary
+import io.github.diamondrubinny.scary.ui.components.TOUCH_TARGET
 import io.github.diamondrubinny.scary.ui.components.minutesShown
 import io.github.diamondrubinny.scary.ui.home.CatalogStatusUi
 import io.github.diamondrubinny.scary.ui.home.DocumentKind
@@ -67,7 +81,6 @@ import io.github.diamondrubinny.scary.ui.home.SidePadding
 import io.github.diamondrubinny.scary.ui.theme.ScaryColors
 import io.github.diamondrubinny.scary.ui.theme.ScaryType
 import io.github.diamondrubinny.scary.ui.theme.mixedLanguage
-import io.github.diamondrubinny.scary.ui.theme.paneWidth
 import io.github.diamondrubinny.scary.ui.theme.scaryLayout
 import io.github.diamondrubinny.scary.ui.trailer.TrailerDiagnostics
 import io.github.diamondrubinny.scary.update.UpdateState
@@ -225,13 +238,32 @@ fun SettingsScreen(
 
     // The TV's own rule puts every focused row at 30% of the screen, which pushed the title off as soon as the screen
     // opened: here a row scrolls only when it nears an edge (SettingsScroll).
-    CompositionLocalProvider(LocalBringIntoViewSpec provides SettingsScroll) {
+    // The home screen and the remote's Home button are a TV's: on a phone or a tablet SCARY is an ordinary app.
+    val tv = scaryLayout.tv
+    val targets = listOfNotNull(
+        JumpTarget("home", R.string.settings_home_section, firstFocus).takeIf { tv },
+        JumpTarget("films", R.string.settings_section_films, filmsFocus),
+        JumpTarget("display", R.string.settings_section_display, displayFocus),
+        JumpTarget("rows", R.string.settings_section_rows, rowsFocus),
+        JumpTarget("sound", R.string.settings_section_sound, soundFocus),
+        JumpTarget("parents", R.string.settings_section_parents, parentsFocus),
+        JumpTarget("ai", R.string.settings_ai_section, aiFocus),
+        JumpTarget("about", R.string.settings_about, aboutFocus),
+    )
+    // Noir 2 (docs/NOIR2_PLAN.md): on a TV the sections stand in a pane of their own beside the list, always in
+    // sight, and the one the remote is in is marked. A phone or a tablet keeps the line of jump buttons.
+    val twoPanes = !scaryLayout.narrow
+    val scroll = rememberScrollState()
+    val tracker = remember(scroll) { SectionTracker(scroll) }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides SettingsScroll, LocalSectionTracker provides tracker) {
+    Row(Modifier.fillMaxSize()) {
+    if (twoPanes) SettingsSidePane(targets, tracker)
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .weight(1f)
+            .verticalScroll(scroll)
             .padding(horizontal = SidePadding, vertical = 28.dp)
-            .paneWidth(scaryLayout, 0.7f),
+            .fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         BasicText(
@@ -239,25 +271,12 @@ fun SettingsScreen(
             style = ScaryType.Display.copy(fontSize = ScaryType.Display.fontSize * 0.7f),
             modifier = Modifier.padding(bottom = 8.dp).semantics { heading() },
         )
-        // The home screen and the remote's Home button are a TV's: on a phone or a tablet SCARY is an ordinary app.
-        val tv = scaryLayout.tv
-        SettingsJumpBar(
-            listOfNotNull(
-                JumpTarget("home", R.string.settings_home_section, firstFocus).takeIf { tv },
-                JumpTarget("films", R.string.settings_section_films, filmsFocus),
-                JumpTarget("display", R.string.settings_section_display, displayFocus),
-                JumpTarget("rows", R.string.settings_section_rows, rowsFocus),
-                JumpTarget("sound", R.string.settings_section_sound, soundFocus),
-                JumpTarget("parents", R.string.settings_section_parents, parentsFocus),
-                JumpTarget("ai", R.string.settings_ai_section, aiFocus),
-                JumpTarget("about", R.string.settings_about, aboutFocus),
-            ),
-        )
+        if (!twoPanes) SettingsJumpBar(targets)
         if (tv) {
             BasicText(
                 stringResource(R.string.settings_home_section),
                 style = ScaryType.RowTitle,
-                modifier = Modifier.semantics { heading() },
+                modifier = Modifier.sectionStart(tracker, R.string.settings_home_section).semantics { heading() },
             )
             SettingRow(
                 label = stringResource(R.string.settings_default_home),
@@ -341,7 +360,10 @@ fun SettingsScreen(
         // SCARY's own tunnel with the viewer's settings file, and the way to the TV's VPN apps (VpnDialog).
         var vpnOpen by remember { mutableStateOf<List<io.github.diamondrubinny.scary.data.VpnWatcher.VpnApp>?>(null) }
         vpnOpen?.let { apps ->
-            VpnDialog(state = tunnelState, killSwitch = vpnKillSwitch, apps = apps, actions = actions.vpn, onDismiss = { vpnOpen = null })
+            // The dialog borrows SettingRow: its rows are not rows of this list, and must not move the pane's mark.
+            CompositionLocalProvider(LocalSectionTracker provides null) {
+                VpnDialog(state = tunnelState, killSwitch = vpnKillSwitch, apps = apps, actions = actions.vpn, onDismiss = { vpnOpen = null })
+            }
         }
         SettingRow(
             label = stringResource(R.string.settings_vpn),
@@ -561,7 +583,7 @@ fun SettingsScreen(
         BasicText(
             stringResource(R.string.settings_about),
             style = ScaryType.RowTitle,
-            modifier = Modifier.padding(top = 14.dp).semantics { heading() },
+            modifier = Modifier.padding(top = 14.dp).sectionStart(tracker, R.string.settings_about).semantics { heading() },
         )
         BasicText(stringResource(R.string.settings_about_text, versionName), style = ScaryType.Body)
         SettingRow(
@@ -616,6 +638,7 @@ fun SettingsScreen(
         )
     }
     }
+    }
 }
 
 /** Test tag of the phone remote's row. */
@@ -658,7 +681,7 @@ private fun AiSection(ai: AiSettingsState, actions: SettingsActions, firstRow: F
     BasicText(
         stringResource(R.string.settings_ai_section),
         style = ScaryType.RowTitle,
-        modifier = Modifier.padding(top = 14.dp).semantics { heading() },
+        modifier = Modifier.padding(top = 14.dp).sectionStart(LocalSectionTracker.current, R.string.settings_ai_section).semantics { heading() },
     )
     SettingRow(
         label = stringResource(R.string.settings_ai_enabled),
@@ -788,7 +811,103 @@ private fun SettingsJumpBar(targets: List<JumpTarget>) {
 /** A section's title in the list: a heading for screen readers too. */
 @Composable
 private fun SectionHeading(@androidx.annotation.StringRes title: Int) {
-    BasicText(stringResource(title), style = ScaryType.RowTitle, modifier = Modifier.padding(top = 14.dp).semantics { heading() })
+    BasicText(
+        stringResource(title),
+        style = ScaryType.RowTitle,
+        modifier = Modifier.padding(top = 14.dp).sectionStart(LocalSectionTracker.current, title).semantics { heading() },
+    )
+}
+
+/**
+ * Where each section of the settings starts in the list and where the row under the remote stands, both measured from
+ * the top of the whole list (so scrolling changes neither): the side pane marks the section that row is in.
+ */
+private class SectionTracker(val scroll: ScrollState) {
+    val starts = mutableStateMapOf<Int, Float>()
+    var focusedAt by mutableStateOf<Float?>(null)
+
+    /** The section the focused row is in: the last one that starts at or above it. None until a row took the focus. */
+    fun current(targets: List<JumpTarget>): JumpTarget? {
+        val at = focusedAt ?: return null
+        return targets.lastOrNull { target -> starts[target.title]?.let { it <= at } == true }
+    }
+}
+
+/** Null outside the settings' own list (another screen that borrows [SettingRow], or a dialog opened from the list): nothing is tracked there. */
+private val LocalSectionTracker = compositionLocalOf<SectionTracker?> { null }
+
+/** How far down the whole list this is, whatever the list is scrolled to. */
+private fun LayoutCoordinates.inList(tracker: SectionTracker): Float = positionInRoot().y + tracker.scroll.value
+
+/** Tells [tracker] where the section named [title] starts. */
+private fun Modifier.sectionStart(tracker: SectionTracker?, @androidx.annotation.StringRes title: Int): Modifier =
+    if (tracker == null) {
+        this
+    } else {
+        onGloballyPositioned { coordinates ->
+            val at = coordinates.inList(tracker)
+            if (tracker.starts[title] != at) tracker.starts[title] = at
+        }
+    }
+
+/** How wide the sections' pane is on a TV. */
+private val SidePaneWidth = 232.dp
+
+/**
+ * The sections of the settings, in a pane beside the list (a TV). OK on one moves the focus to that section's first
+ * row, as the jump buttons do on a phone; the section the remote is in carries the red mark and says "selected".
+ */
+@Composable
+private fun SettingsSidePane(targets: List<JumpTarget>, tracker: SectionTracker) {
+    // Read here, not in the list: a move of the remote then redraws this pane only.
+    val current = tracker.current(targets)
+    Column(
+        modifier = Modifier
+            .width(SidePaneWidth)
+            .padding(start = SidePadding, top = 28.dp, bottom = 28.dp)
+            .background(ScaryColors.Surface, RoundedCornerShape(8.dp))
+            .verticalScroll(rememberScrollState())
+            .padding(10.dp)
+            .selectableGroup()
+            .testTag(SETTINGS_JUMP_TAG),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        BasicText(
+            stringResource(R.string.settings_jump),
+            style = ScaryType.Caption.copy(color = ScaryColors.Ash),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+        )
+        targets.forEach { target ->
+            val here = target.key == current?.key
+            FocusSurface(
+                onClick = { runCatching { target.firstRow.requestFocus() } },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // A tablet on its side has this pane too, and a finger needs the height.
+                    .heightIn(min = if (scaryLayout.tv) 0.dp else TOUCH_TARGET)
+                    .testTag(settingsJumpTag(target.key))
+                    .semantics { selected = here },
+                shape = RoundedCornerShape(4.dp),
+                focusedScale = 1.02f,
+                containerColor = if (here) ScaryColors.SurfaceHigh else Color.Transparent,
+            ) { focused ->
+                Row(
+                    modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 8.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // Not by colour alone: the mark is a shape, and the words are lit.
+                    Box(Modifier.size(width = 3.dp, height = 16.dp).background(if (here) ScaryColors.Accent else Color.Transparent))
+                    BasicText(
+                        stringResource(target.title),
+                        style = ScaryType.Label.copy(color = if (here || focused) ScaryColors.Bone else ScaryColors.Ash),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -799,16 +918,23 @@ internal fun SettingRow(
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    // In the settings' own list, the side pane marks the section this row is in while it has the focus.
+    val tracker = LocalSectionTracker.current
+    val at = remember { FloatArray(1) }
     // Noir: a setting is a line of words, parted from the next by a hairline; no box. The focus is the outline.
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().drawBehind {
-            drawLine(ScaryColors.Line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
-        },
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (tracker == null) Modifier else Modifier.onGloballyPositioned { at[0] = it.inList(tracker) })
+            .drawBehind {
+                drawLine(ScaryColors.Line, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+            },
         shape = RoundedCornerShape(3.dp),
         focusedScale = 1.01f,
         containerColor = Color.Transparent,
         contentDescription = if (value != null) "$label: $value" else label,
+        onFocusChanged = { focused -> if (focused && tracker != null) tracker.focusedAt = at[0] },
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),

@@ -24,6 +24,8 @@ import androidx.compose.ui.test.swipe
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.diamondrubinny.scary.ui.browse.BROWSE_FILTER_KIND_TAG
+import io.github.diamondrubinny.scary.ui.browse.BROWSE_SCREEN_TAG
 import io.github.diamondrubinny.scary.ui.components.TOUCH_TARGET
 import io.github.diamondrubinny.scary.ui.home.HOME_ROWS_TAG
 import io.github.diamondrubinny.scary.ui.home.HomeViewModel
@@ -103,6 +105,19 @@ class PhoneLayoutTest {
         val watch = rule.onNode(hasText(text(R.string.action_watch_app)), useUnmergedTree = true).fetchSemanticsNode()
         assertTrue("Watch is reachable without scrolling sideways", watch.boundsInRoot.right <= rule.onRoot().fetchSemanticsNode().size.width)
         rule.onNode(hasText(text(R.string.action_watch_app))).assertHeightIsAtLeast(TOUCH_TARGET)
+    }
+
+    /** Browse on a phone: its filters and its orders are lines that scroll sideways, and a finger can press them. */
+    @Test
+    fun browseFitsWithItsFiltersInALine() {
+        waitFor(hasTestTag(HOME_ROWS_TAG))
+        val container = (rule.activity.application as ScaryApplication).container
+        val viewModel = ViewModelProvider(rule.activity, HomeViewModel.factory(container))[HomeViewModel::class.java]
+        rule.runOnUiThread { viewModel.openBrowse() }
+        waitFor(hasTestTag(BROWSE_SCREEN_TAG))
+        waitFor(hasTestTag(BROWSE_FILTER_KIND_TAG))
+        assertFitsTheWidth("Browse")
+        rule.onNode(hasTestTag(BROWSE_FILTER_KIND_TAG)).assertHeightIsAtLeast(TOUCH_TARGET)
     }
 
     @Test

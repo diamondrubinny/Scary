@@ -382,10 +382,7 @@
     <string name="stats_loved">Понравилось фильмов</string>
     <string name="tab_movies">Фильмы</string>
     <string name="tab_series">Сериалы</string>
-    <string name="nav_search">Поиск</string>
     <string name="nav_surprise">Сюрприз</string>
-    <string name="nav_ask">Спросить ✦</string>
-    <string name="nav_settings">Настройки</string>
     <string name="nav_bucket_count">Bucket list (%1$d)</string>
     <string name="series_tag">Сериал</string>
     <string name="minutes_episode">%1$d мин на серию</string>
@@ -924,5 +921,33 @@
         <item quantity="few">%1$d фильма в каталоге</item>
         <item quantity="many">%1$d фильмов в каталоге</item>
         <item quantity="other">%1$d фильма в каталоге</item>
+    </plurals>
+
+    <!-- Noir 2 (docs/NOIR2_PLAN.md): the Browse screen and the top bar's new words. -->
+    <string name="nav_browse">Обзор</string>
+    <string name="nav_more">Ещё</string>
+    <string name="nav_more_description">Ещё действия</string>
+    <string name="browse_title">Обзор каталога</string>
+    <string name="browse_filters">Фильтры</string>
+    <string name="browse_shown">Показаны первые %1$d.</string>
+    <string name="browse_length_max">До %1$d мин</string>
+    <string name="browse_sort_rating">Лучшие по рейтингу</string>
+    <string name="browse_sort_newest">Сначала новые</string>
+    <string name="browse_subgenre_any">Все виды</string>
+    <string name="browse_any">Все</string>
+    <string name="browse_value_min">от %1$s</string>
+    <string name="browse_label_kind">Тип</string>
+    <string name="browse_label_years">Годы</string>
+    <string name="browse_label_rating">Рейтинг IMDb</string>
+    <string name="browse_label_length">Длительность</string>
+    <string name="browse_label_fear">Уровень страха</string>
+    <string name="browse_label_watched">Просмотренные</string>
+    <string name="my_list_empty_title">В вашем списке пока пусто</string>
+    <string name="my_list_empty_body">«+ В мой список» на странице фильма сохранит его здесь.</string>
+    <plurals name="browse_count">
+        <item quantity="one">%1$d фильм или сериал</item>
+        <item quantity="few">%1$d фильма и сериала</item>
+        <item quantity="many">%1$d фильмов и сериалов</item>
+        <item quantity="other">%1$d фильма и сериала</item>
     </plurals>
 </resources>

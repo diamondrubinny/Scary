@@ -378,10 +378,7 @@
     <string name="stats_loved">Films loved</string>
     <string name="tab_movies">Movies</string>
     <string name="tab_series">Series</string>
-    <string name="nav_search">Search</string>
     <string name="nav_surprise">Surprise</string>
-    <string name="nav_ask">Ask ✦</string>
-    <string name="nav_settings">Settings</string>
     <string name="nav_bucket_count">Bucket list (%1$d)</string>
     <string name="series_tag">Series</string>
     <string name="minutes_episode">%1$d min per episode</string>
@@ -904,5 +901,31 @@
     <plurals name="person_page_films">
         <item quantity="one">%1$d film in the catalog</item>
         <item quantity="other">%1$d films in the catalog</item>
+    </plurals>
+
+    <!-- Noir 2 (docs/NOIR2_PLAN.md): the Browse screen and the top bar's new words. -->
+    <string name="nav_browse">Browse</string>
+    <string name="nav_more">More</string>
+    <string name="nav_more_description">More options</string>
+    <string name="browse_title">Browse the catalog</string>
+    <string name="browse_filters">Filters</string>
+    <string name="browse_shown">Showing the first %1$d.</string>
+    <string name="browse_length_max">Up to %1$d min</string>
+    <string name="browse_sort_rating">Best rated</string>
+    <string name="browse_sort_newest">Newest</string>
+    <string name="browse_subgenre_any">Every kind</string>
+    <string name="browse_any">All</string>
+    <string name="browse_value_min">%1$s and up</string>
+    <string name="browse_label_kind">Kind</string>
+    <string name="browse_label_years">Years</string>
+    <string name="browse_label_rating">IMDb rating</string>
+    <string name="browse_label_length">Length</string>
+    <string name="browse_label_fear">Fear level</string>
+    <string name="browse_label_watched">Watched</string>
+    <string name="my_list_empty_title">Nothing in your list yet</string>
+    <string name="my_list_empty_body">\"+ My list\" on a film\'s page keeps it here.</string>
+    <plurals name="browse_count">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
     </plurals>
 </resources>

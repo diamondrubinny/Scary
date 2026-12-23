@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -130,30 +131,49 @@ fun FearMeter(level: Int, modifier: Modifier = Modifier, dropWidth: Dp = 8.dp) {
     }
 }
 
-/** Year, director, runtime and fear in one line, as in the mockup. */
+/** One short fact about a film on its own small panel: bone on [ScaryColors.Surface] is 14.4:1. */
+@Composable
+private fun MetaChip(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    BasicText(
+        text = text,
+        style = style,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .background(ScaryColors.Surface, RoundedCornerShape(4.dp))
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+/**
+ * Year, director, runtime, rating and fear in one line. In Noir 2 (docs/NOIR2_PLAN.md) the four short facts (years,
+ * director, length, rating) each stand on a small panel, so the eye finds them without reading the line; the words are the same
+ * ones as before, so a screen reader hears no difference.
+ */
 @Composable
 fun MovieMeta(movie: Movie, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Left to right always: in Hebrew or Arabic, "1990–1991" would otherwise read "1991–1990", and "2022–" "–2022".
-        BasicText(movie.yearsLabel, style = ScaryType.BodyStrong.copy(textDirection = TextDirection.Ltr))
+        MetaChip(movie.yearsLabel, ScaryType.BodyStrong.copy(textDirection = TextDirection.Ltr))
         if (movie.director.isNotBlank()) {
-            BasicText(movie.director, style = ScaryType.Body.copy(color = ScaryColors.Ash), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // A long name gives way (an ellipsis) before the facts after it are pushed off the line.
+            MetaChip(movie.director, ScaryType.Body.copy(color = ScaryColors.BoneDim), Modifier.weight(1f, fill = false))
         }
         if (movie.runtimeMin > 0) {
             // A series' runtime is one episode's.
-            BasicText(
+            MetaChip(
                 stringResource(if (movie.isSeries) R.string.minutes_episode else R.string.minutes, movie.runtimeMin),
-                style = ScaryType.Body.copy(color = ScaryColors.Ash),
+                ScaryType.Body.copy(color = ScaryColors.BoneDim),
             )
         }
         movie.imdbRating?.let { rating ->
-            BasicText(
+            MetaChip(
                 stringResource(R.string.imdb_rating, String.format(Locale.US, "%.1f", rating)),
-                style = ScaryType.BodyStrong.copy(color = ScaryColors.Candle),
+                ScaryType.BodyStrong.copy(color = ScaryColors.Candle),
             )
         }
         movie.fear?.let { fear ->
@@ -403,6 +423,28 @@ fun GridIcon(color: Color, modifier: Modifier = Modifier) {
                 )
             }
         }
+    }
+}
+
+/** A four-pointed spark, for "Ask SCARY": the mark its name already carries in words (✦). */
+@Composable
+fun SparkIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        val c = center
+        val long = size.minDimension * 0.48f
+        val waist = size.minDimension * 0.12f
+        val path = Path().apply {
+            moveTo(c.x, c.y - long)
+            lineTo(c.x + waist, c.y - waist)
+            lineTo(c.x + long, c.y)
+            lineTo(c.x + waist, c.y + waist)
+            lineTo(c.x, c.y + long)
+            lineTo(c.x - waist, c.y + waist)
+            lineTo(c.x - long, c.y)
+            lineTo(c.x - waist, c.y - waist)
+            close()
+        }
+        drawPath(path, color)
     }
 }
 

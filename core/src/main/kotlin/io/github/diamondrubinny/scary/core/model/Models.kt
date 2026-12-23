@@ -147,6 +147,16 @@ data class Movie(
             ?: synopsisHe.takeIf { language == Language.HE && it.isNotBlank() }
             ?: synopsisEn.ifBlank { synopsisHe }
 
+    /**
+     * The synopsis in [language] itself, or null when there is none in it. For a place that shows a few lines among
+     * other words in the viewer's language (the home screen's hero): there an English paragraph in a Hebrew screen is
+     * worse than none, and the film's page still shows the text [synopsis] falls back to.
+     */
+    fun synopsisIn(language: Language): String? =
+        synopses[language.code]?.takeIf(String::isNotBlank)
+            ?: synopsisHe.takeIf { language == Language.HE && it.isNotBlank() }
+            ?: synopsisEn.takeIf { language == Language.EN && it.isNotBlank() }
+
     /** The release date when it is after [today]: the film is coming soon. */
     fun comingOn(today: java.time.LocalDate): java.time.LocalDate? =
         releaseDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }?.takeIf { it.isAfter(today) }

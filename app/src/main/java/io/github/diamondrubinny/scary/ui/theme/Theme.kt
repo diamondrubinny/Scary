@@ -34,6 +34,17 @@ object ScaryColors {
 
     /** A surface that must stand off the black: a dialog, a text field. Rows and panels have none; a hairline parts them. */
     val Crypt = Color(0xFF0F0F0F)
+
+    /**
+     * Noir 2 (docs/NOIR2_PLAN.md): a panel that holds a group of controls (the filter rail, the settings' sections, a
+     * text field), and the same panel one step lighter for the item in it that is chosen. Bone on [Surface] is 14.4:1
+     * and ash is 6.9:1; on [SurfaceHigh] they are 12.6:1 and 6:1, so both may carry words.
+     */
+    val Surface = Color(0xFF161616)
+    val SurfaceHigh = Color(0xFF222222)
+
+    /** What is laid over a picture so the words on it can be read: black at 72%. */
+    val Scrim = Color(0xB8000000)
     val Bone = Color(0xFFE9E1CF)
     val BoneDim = Color(0xFFCFC8B8)
 

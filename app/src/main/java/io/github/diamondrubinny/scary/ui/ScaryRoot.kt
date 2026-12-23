@@ -54,6 +54,7 @@ import io.github.diamondrubinny.scary.ui.stremio.StremioAccountScreen
 import io.github.diamondrubinny.scary.data.StremioRepository
 import io.github.diamondrubinny.scary.ui.player.PlayerActions
 import io.github.diamondrubinny.scary.ui.player.ResumeDialog
+import io.github.diamondrubinny.scary.core.catalog.CatalogBrowse
 import io.github.diamondrubinny.scary.core.player.WatchHistory
 import io.github.diamondrubinny.scary.ScaryApplication
 import io.github.diamondrubinny.scary.ai.AiState
@@ -116,6 +117,7 @@ import io.github.diamondrubinny.scary.ui.settings.CountryPicker
 import io.github.diamondrubinny.scary.ui.settings.DocumentScreen
 import io.github.diamondrubinny.scary.ui.settings.LanguageDialog
 import io.github.diamondrubinny.scary.ui.settings.SettingsActions
+import io.github.diamondrubinny.scary.ui.browse.BrowseScreen
 import io.github.diamondrubinny.scary.ui.people.PeopleScreen
 import io.github.diamondrubinny.scary.ui.people.PersonPageScreen
 import io.github.diamondrubinny.scary.ui.people.PersonPageScroll
@@ -204,6 +206,14 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
     val searchPeople by viewModel.searchPeople.collectAsStateWithLifecycle()
     val peopleGrid = rememberLazyGridState()
     var peopleOpenedId by remember { mutableStateOf<String?>(null) }
+    // Browse (docs/NOIR2_PLAN.md): what it is narrowed to, where its grid stands, and the film opened from it.
+    val browseQuery by viewModel.browseQuery.collectAsStateWithLifecycle()
+    val browseGrid = rememberLazyGridState()
+    var browseOpenedId by remember { mutableStateOf<String?>(null) }
+    // "My list" as a place: the same grid over the viewer's own films, with a pick, a place and a film of its own.
+    var myListQuery by remember { mutableStateOf(CatalogBrowse.Query()) }
+    val myListGrid = rememberLazyGridState()
+    var myListOpenedId by remember { mutableStateOf<String?>(null) }
     val personPages = remember { HashMap<String, PersonPageScroll>() }
     val company by viewModel.company.collectAsStateWithLifecycle()
     val studios by viewModel.studios.collectAsStateWithLifecycle()
@@ -329,6 +339,8 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
             onTogether = if (viewModel.together != null) ({ joiningTogether = true }) else null,
             onOpenProfiles = viewModel::openProfiles,
             onOpenPeople = viewModel::openPeople,
+            onOpenBrowse = viewModel::openBrowse,
+            onOpenMyList = viewModel::openMyList,
             onOpenPersonPage = {
                 personOpenedId = null
                 viewModel.openPersonPage(it)
@@ -531,8 +543,9 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
             LaunchedEffect(current == Screen.Settings) {
                 if (current == Screen.Settings) viewModel.loadCatalogStatus()
             }
-            // The people screens keep the top bar, with "People" as the place on screen.
-            val peopleTopBar: @Composable () -> Unit = {
+            // The bar's places that are screens of their own (People, Browse, My list) keep the top bar, with their
+            // own word as the place on screen.
+            val placeTopBar: @Composable (Screen) -> Unit = { place ->
                 TopBar(
                     onOpenSettings = viewModel::openSettings,
                     onOpenSearch = viewModel::openSearch,
@@ -540,11 +553,15 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                     modifier = Modifier.padding(horizontal = SidePadding, vertical = androidx.compose.ui.unit.Dp(12f)),
                     familyNight = state.familyNight,
                     sleepAtMillis = state.sleepAtMillis,
-                    compact = true,
                     onOpenPeople = viewModel::openPeople,
-                    peopleCurrent = true,
+                    peopleCurrent = place == Screen.People,
+                    onOpenBrowse = viewModel::openBrowse,
+                    browseCurrent = place == Screen.Browse,
+                    onOpenMyList = viewModel::openMyList,
+                    myListCurrent = place == Screen.MyList,
                 )
             }
+            val peopleTopBar: @Composable () -> Unit = { placeTopBar(Screen.People) }
             val details = (current as? Screen.Details)?.let { viewModel.details(it.movieId, similarFor) }
             val backdropMovie = if (current == Screen.Home || details != null) details?.movie ?: state.hero else null
             // The background (art, tinted light, fog, grain): not under the player, which covers everything, so a film
@@ -895,6 +912,51 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                         )
                     },
                 )
+                current == Screen.Browse -> CompositionLocalProvider(LocalShowSeriesTag provides true) {
+                    // Films the viewer turned away are not offered again; family night's limits are already in the list.
+                    val browsable = remember(state.movies, state.dislikedIds) {
+                        state.movies.filter { it.id !in state.dislikedIds }
+                    }
+                    BrowseScreen(
+                        movies = browsable,
+                        query = browseQuery,
+                        onQueryChange = viewModel::setBrowseQuery,
+                        onOpenMovie = {
+                            browseOpenedId = it.id
+                            viewModel.openDetails(it.id)
+                        },
+                        language = language,
+                        isLocked = state::isLocked,
+                        isWatched = state::isWatched,
+                        gridState = browseGrid,
+                        returnTo = browseOpenedId,
+                        topBar = { placeTopBar(Screen.Browse) },
+                    )
+                }
+                current == Screen.MyList -> CompositionLocalProvider(LocalShowSeriesTag provides true) {
+                    // The films the viewer kept, among the ones this viewer may see tonight.
+                    val mine = remember(state.movies, state.myListIds) {
+                        state.movies.filter { it.id in state.myListIds }
+                    }
+                    BrowseScreen(
+                        movies = mine,
+                        query = myListQuery,
+                        onQueryChange = { myListQuery = it },
+                        onOpenMovie = {
+                            myListOpenedId = it.id
+                            viewModel.openDetails(it.id)
+                        },
+                        language = language,
+                        isLocked = state::isLocked,
+                        isWatched = state::isWatched,
+                        gridState = myListGrid,
+                        returnTo = myListOpenedId,
+                        topBar = { placeTopBar(Screen.MyList) },
+                        title = stringResource(R.string.row_my_list),
+                        emptyTitle = stringResource(R.string.my_list_empty_title),
+                        emptyBody = stringResource(R.string.my_list_empty_body),
+                    )
+                }
                 current == Screen.People -> {
                     // A TV that had no list of people and was just given one shows it without being asked twice.
                     LaunchedEffect(catalogStatus.phase) {

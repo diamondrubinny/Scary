@@ -379,10 +379,7 @@
     <string name="stats_loved">Filmes amados</string>
     <string name="tab_movies">Filmes</string>
     <string name="tab_series">Séries</string>
-    <string name="nav_search">Buscar</string>
     <string name="nav_surprise">Surpresa</string>
-    <string name="nav_ask">Perguntar ✦</string>
-    <string name="nav_settings">Ajustes</string>
     <string name="nav_bucket_count">Bucket list (%1$d)</string>
     <string name="series_tag">Série</string>
     <string name="minutes_episode">%1$d min por episódio</string>
@@ -913,5 +910,32 @@
         <item quantity="one">%1$d filme no catálogo</item>
         <item quantity="many">%1$d filmes no catálogo</item>
         <item quantity="other">%1$d filmes no catálogo</item>
+    </plurals>
+
+    <!-- Noir 2 (docs/NOIR2_PLAN.md): the Browse screen and the top bar's new words. -->
+    <string name="nav_browse">Explorar</string>
+    <string name="nav_more">Mais</string>
+    <string name="nav_more_description">Mais opções</string>
+    <string name="browse_title">Explorar o catálogo</string>
+    <string name="browse_filters">Filtros</string>
+    <string name="browse_shown">Mostrando os primeiros %1$d.</string>
+    <string name="browse_length_max">Até %1$d min</string>
+    <string name="browse_sort_rating">Mais bem avaliados</string>
+    <string name="browse_sort_newest">Mais recentes</string>
+    <string name="browse_subgenre_any">Todos os tipos</string>
+    <string name="browse_any">Tudo</string>
+    <string name="browse_value_min">%1$s ou mais</string>
+    <string name="browse_label_kind">Tipo</string>
+    <string name="browse_label_years">Anos</string>
+    <string name="browse_label_rating">Nota IMDb</string>
+    <string name="browse_label_length">Duração</string>
+    <string name="browse_label_fear">Medo</string>
+    <string name="browse_label_watched">Vistos</string>
+    <string name="my_list_empty_title">Sua lista ainda está vazia</string>
+    <string name="my_list_empty_body">\"+ Minha lista\" na página de um filme guarda o filme aqui.</string>
+    <plurals name="browse_count">
+        <item quantity="one">%1$d título</item>
+        <item quantity="many">%1$d títulos</item>
+        <item quantity="other">%1$d títulos</item>
     </plurals>
 </resources>
