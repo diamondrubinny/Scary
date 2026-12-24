@@ -3,8 +3,9 @@
 # Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary
 # Copyright 2026 diamondrubinny. See the LICENSE and NOTICE files.
 """
-Checks of the catalog tools that need no network: the people index's rules (build_people.py) and the second
-generation's files (publish.py), against the feed packed with the app.
+Checks of the catalog tools that need no network: the people index's rules (build_people.py), the second
+generation's files (publish.py), against the feed packed with the app, and where a film's Hebrew name comes from
+(build_index.py).
 
     python3 -I tools/catalog/test_catalog.py
 """
@@ -31,7 +32,9 @@ def load(name):
 
 PEOPLE = load("build_people")
 PUBLISH = load("publish")
+INDEX = load("build_index")
 WD = "http://www.wikidata.org/entity/"
+HEBREW_WIKIPEDIA = "https://he.wikipedia.org/"
 
 
 def row(imdb, person, role):
@@ -40,6 +43,128 @@ def row(imdb, person, role):
 
 def label(person, lang, name):
     return {"p": {"value": WD + person}, "label": {"xml:lang": lang, "value": name}}
+
+
+def article(film, name, site=HEBREW_WIKIPEDIA):
+    return {"f": {"value": WD + film}, "name": {"value": name}, "site": {"value": site}}
+
+
+class HebrewNames(unittest.TestCase):
+    def test_an_article_name_is_cleaned_and_must_be_written_in_hebrew(self):
+        names = INDEX.wikipedia_names([
+            article("Q1", "המנסרים מטקסס (סרט, 1974)"),          # Wikipedia's disambiguation is no part of the name
+            article("Q2", "Saw"),                                 # the English name: no Hebrew name
+            article("Q3", "1408 (סרט)"),                          # nothing Hebrew is left once it is cleaned
+            article("Q4", "א" * 200),                             # too long to be a name
+            article("Q5", "השיבה\u202e (סרט) (סרט, 2005)"),       # a direction override, and two disambiguations
+            article("Q6", "הצעקה", "https://ru.wikipedia.org/"),  # a Wikipedia nobody asked for
+            article("Q7", "הצעקה"),
+            article("Q7", "צעקה אחרת"),                           # the first answer for a film stands
+            {"f": {"value": WD + "Q8"}},                          # a row cut short
+            # Whatever Wikipedia puts in brackets at the end tells articles apart; it is never part of the name.
+            article("Q9", "מרתה (סדרת טלוויזיה)"),
+            article("Q10", "המסור (סדרת סרטים)"),
+            article("Q11", "פסיכו (סרט, 1960) (גרסה)"),
+            article("Q12", "From (סדרת טלוויזיה)"),               # the Hebrew letters were the brackets' alone
+            article("Q13", "(סרט)"),                              # nothing but brackets
+        ])
+        self.assertEqual(names, {
+            "Q1": {"he": "המנסרים מטקסס"}, "Q5": {"he": "השיבה"}, "Q7": {"he": "הצעקה"},
+            "Q9": {"he": "מרתה"}, "Q10": {"he": "המסור"}, "Q11": {"he": "פסיכו"},
+        })
+        for film in names.values():
+            self.assertTrue(all(INDEX.title_of(name) == name for name in film.values()))
+
+    def test_a_name_with_two_disambiguations_loses_both(self):
+        # Once was not enough: what title_of gave back was not a name it would leave alone, and check() refuses that.
+        self.assertEqual(INDEX.title_of("פסיכו (סרט) (2005)"), "פסיכו")
+        self.assertEqual(INDEX.title_of("Psycho (1960 film) (1998)"), "Psycho")
+        # Brackets that say something else stay, as they always did: the published feed holds such names.
+        self.assertEqual(INDEX.title_of("ורה (סדרת טלוויזיה)"), "ורה (סדרת טלוויזיה)")
+
+    def test_an_article_name_only_fills_what_wikidata_lacks(self):
+        missing = {"en": "Saw"}
+        self.assertEqual(INDEX.fill_names(missing, {"he": "המסור"}), 1)
+        self.assertEqual(missing, {"en": "Saw", "he": "המסור"})
+        # Wikidata's own Hebrew name stands.
+        named = {"en": "Scream", "he": "צעקה"}
+        self.assertEqual(INDEX.fill_names(named, {"he": "הצעקה"}), 0)
+        self.assertEqual(named, {"en": "Scream", "he": "צעקה"})
+        # The English name filed under Hebrew is no Hebrew name (clean_titles would drop it): the article's name wins.
+        english = {"en": "Saw", "he": "Saw"}
+        self.assertEqual(INDEX.fill_names(english, {"he": "המסור"}), 1)
+        self.assertEqual(english, {"en": "Saw", "he": "המסור"})
+        # A name of digits alone is kept, as clean_titles keeps it.
+        digits = {"en": "1408", "he": "1408"}
+        self.assertEqual(INDEX.fill_names(digits, {"he": "חדר 1408"}), 0)
+        self.assertEqual(digits, {"en": "1408", "he": "1408"})
+        # No article, nothing changes; and a language no Wikipedia is asked for is never written.
+        self.assertEqual(INDEX.fill_names(missing, {}), 0)
+        self.assertEqual(INDEX.fill_names({"en": "Saw"}, {"fr": "Décadence"}), 0)
+
+    def test_what_the_two_sources_give_together_passes_the_index_rules(self):
+        titles = {"en": "The Texas Chain Saw Massacre", "he": "The Texas Chain Saw Massacre", "ru": "Техасская резня бензопилой"}
+        INDEX.fill_names(titles, INDEX.wikipedia_names([article("Q1", "המנסרים מטקסס (סרט, 1974)")])["Q1"])
+        kept, dropped = INDEX.clean_titles(titles)
+        self.assertEqual((kept["he"], dropped), ("המנסרים מטקסס", 0))
+
+
+class DescribeWithArticles(unittest.TestCase):
+    """describe() against a Wikidata that is played here: what each of its queries is given back."""
+
+    def setUp(self):
+        self.real = (INDEX.sparql, INDEX.time.sleep)
+        INDEX.time.sleep = lambda seconds: None
+        self.asked = []
+
+    def tearDown(self):
+        INDEX.sparql, INDEX.time.sleep = self.real
+
+    def films(self, count):
+        return {f"Q{n}": {"imdb": f"tt{n:07d}", "p": 1, "y": 2000, "t": {}, "d": None, "s": set()} for n in range(1, count + 1)}
+
+    def play(self, articles):
+        def answer(query, attempts=4):
+            if "schema:about" in query:
+                self.asked.append(query)
+                return articles(query)
+            if "rdfs:label ?l." in query and "wd:Q1 " in query + " ":
+                return [
+                    {"f": {"value": WD + "Q1"}, "l": {"value": "Saw"}, "lang": {"value": "en"}},
+                    {"f": {"value": WD + "Q1"}, "l": {"value": "Saw"}, "lang": {"value": "he"}},
+                    {"f": {"value": WD + "Q2"}, "l": {"value": "Scream"}, "lang": {"value": "en"}},
+                    {"f": {"value": WD + "Q2"}, "l": {"value": "צעקה"}, "lang": {"value": "he"}},
+                ]
+            return []
+        INDEX.sparql = answer
+
+    def test_an_article_name_reaches_the_film_wikidata_did_not_name(self):
+        self.play(lambda query: [article("Q1", "המסור (סרט)"), article("Q2", "הצעקה"), article("Q999", "סרט אחר")])
+        films = INDEX.describe(self.films(3))
+        self.assertEqual(films["Q1"]["t"], {"en": "Saw", "he": "המסור"})
+        self.assertEqual(films["Q2"]["t"], {"en": "Scream", "he": "צעקה"})
+        self.assertEqual(films["Q3"]["t"], {})
+        self.assertIn("<https://he.wikipedia.org/>", self.asked[0])
+
+    def test_wikipedia_not_answering_never_stops_the_run(self):
+        def down(query):
+            raise OSError("query service is down")
+        self.play(down)
+        films = INDEX.describe(self.films(1300))   # six batches
+        self.assertEqual(films["Q1"]["t"], {"en": "Saw", "he": "Saw"})
+        self.assertEqual(films["Q2"]["t"], {"en": "Scream", "he": "צעקה"})
+        # One batch that fails is passed over; after a few the run stops asking instead of waiting on every batch.
+        self.assertEqual(len(self.asked), INDEX.ARTICLE_FAILURES)
+
+    def test_one_batch_wikipedia_fails_does_not_cost_the_others_their_names(self):
+        def first_fails(query):
+            if len(self.asked) == 1:
+                raise OSError("timed out")
+            return [article("Q300", "השיבה")]
+        self.play(first_fails)
+        films = INDEX.describe(self.films(600))    # three batches; Q300 is in the second
+        self.assertEqual(films["Q300"]["t"], {"he": "השיבה"})
+        self.assertEqual(len(self.asked), 3)
 
 
 class PeopleRules(unittest.TestCase):
