@@ -38,6 +38,12 @@ object People {
 
     /** Nobody lived longer; a "life" beyond it is a wrong entry, and shows no years at all. */
     const val MAX_LIFE = 125
+
+    /** No year of birth for a person who may be younger than this in the year the index was built. */
+    const val MIN_AGE_FOR_YEAR = 18
+
+    /** A year of birth with no year of death is shown only this far back: nobody knows of every death. */
+    const val MAX_AGE_ALONE = 110
     private const val MAX_TMDB_ID = 999_999_999L
     private val idPattern = Regex("^Q[1-9]\\d{0,11}$")
     private val imdbPattern = Regex("^tt\\d{7,8}$")
@@ -148,13 +154,15 @@ object People {
     }
 
     /**
-     * The years to show, or none: a year of birth from [MIN_YEAR] to the year the index was built; a year of death only
+     * The years to show, or none, by the rules the index is built with (tools/catalog/build_people.py): a year of birth
+     * from [MIN_YEAR] on, of a person surely [MIN_AGE_FOR_YEAR] in the year the index was built; a year of death only
      * beside one, for a life of 0 to [MAX_LIFE] years. A death that is there but is no such year takes the year of birth
-     * with it: a year of birth alone would list the dead among the living.
+     * with it, and a year of birth more than [MAX_AGE_ALONE] years back is not shown alone: either would list the dead
+     * among the living.
      */
     private fun years(born: Long?, died: Long?, hasDeath: Boolean, builtIn: Int): Pair<Int?, Int?> {
-        val birth = born?.takeIf { it in MIN_YEAR..builtIn }?.toInt() ?: return null to null
-        if (!hasDeath) return birth to null
+        val birth = born?.takeIf { it >= MIN_YEAR && it < builtIn - MIN_AGE_FOR_YEAR }?.toInt() ?: return null to null
+        if (!hasDeath) return if (birth >= builtIn - MAX_AGE_ALONE) birth to null else null to null
         val death = died?.takeIf { it in birth..minOf(builtIn, birth + MAX_LIFE) }?.toInt() ?: return null to null
         return birth to death
     }

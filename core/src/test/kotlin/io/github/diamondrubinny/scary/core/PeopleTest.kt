@@ -141,6 +141,11 @@ class PeopleTest {
             920 to """"b":1948.5""",
             921 to """"b":[1948]""",
             922 to """"b":-1948""",
+            // May still be seventeen when the index was built (2026): no year.
+            923 to """"b":2008""",
+            924 to """"b":2010,"x":2020""",
+            // A year of birth alone, more than 110 years back.
+            925 to """"b":1915""",
         )
         val result = People.parse(index(cases.map { (n, facts) -> withFacts(n, facts) }), known)
         for (n in cases.keys) {
@@ -149,13 +154,15 @@ class PeopleTest {
             assertEquals("Q$n", null to null, person!!.born to person.died)
         }
         assertEquals(0, result.dropped)
-        // The edges that are fine: born in the year the index was built, died the same year, a life of 125 years.
+        // The edges that are fine: surely eighteen, died in the year the index was built, a life of 125 years, and a
+        // year of birth alone exactly 110 years back.
         val edges = People.parse(
-            index(listOf(withFacts(930, """"b":2026,"x":2026"""), withFacts(931, """"b":1800,"x":1925"""))),
+            index(listOf(withFacts(930, """"b":2007,"x":2026"""), withFacts(931, """"b":1800,"x":1925"""), withFacts(932, """"b":1916"""))),
             known,
         )
-        assertEquals(2026 to 2026, edges.person("Q930")!!.let { it.born to it.died })
+        assertEquals(2007 to 2026, edges.person("Q930")!!.let { it.born to it.died })
         assertEquals(1800 to 1925, edges.person("Q931")!!.let { it.born to it.died })
+        assertEquals(1916 to null, edges.person("Q932")!!.let { it.born to it.died })
     }
 
     @Test

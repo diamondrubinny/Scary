@@ -162,9 +162,13 @@ fun ScaryRoot(viewModel: HomeViewModel) {
     val voiceRequested by viewModel.voiceRequested.collectAsStateWithLifecycle()
     val voiceRequest = remember(voiceRequested) { VoiceRequest(voiceRequested, viewModel::voiceHandled) }
     // People's photos, asked of TMDB with the viewer's own key for the cards on screen (docs/PEOPLE_PHOTOS_PLAN.md).
-    val appContext = LocalContext.current.applicationContext
-    val personPhotos = remember(appContext) {
-        (appContext as? ScaryApplication)?.container?.tmdbRepository?.let { tmdb -> PersonPhotoSource { id -> tmdb.personPhoto(id) } }
+    // Through the view model, which knows whether online data is on and whether it is family night.
+    val personPhotos = remember(viewModel) {
+        object : PersonPhotoSource {
+            override suspend fun photoOf(tmdbId: Long): String? = viewModel.personPhotoOf(tmdbId)
+
+            override fun known(tmdbId: Long): String? = viewModel.knownPersonPhoto(tmdbId)
+        }
     }
     CompositionLocalProvider(
         LocalTrailerPool provides trailerPool,

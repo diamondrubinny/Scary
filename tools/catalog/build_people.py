@@ -16,7 +16,7 @@ among the feed's films: fewer makes a page with nothing to browse. Each person h
 name stay two people), the name in SCARY's five languages where Wikidata has one, and the feed's films they directed
 and acted in. Since the second people release it also has, where Wikidata has them, the year the person was born,
 the year they died, and the person's number at TMDB (so the TV, with the viewer's own TMDB key, can ask TMDB for a
-photo; no photo and no address of one is in this file). Years only, never a day or a month; nobody under
+photo; no photo and no address of one is in this file). Years only, never a day or a month; nobody who may be under
 MIN_AGE_FOR_YEAR gets a year. Public facts about public work, and nothing else about the person.
 
 Facts only, never made up: a film Wikidata lists no cast for has none here. Wikidata does not keep the order of a
@@ -59,8 +59,14 @@ ROLES = ("d", "a")
 FACTS_BATCH = 200
 MIN_YEAR = 1800
 MAX_LIFE = 125
-# A birth year is not published for a person younger than this: a child actor's age is theirs, not the catalog's.
+# A birth year is not published for a person who may be younger than this (the year alone does not say whether this
+# year's birthday has passed, so the year they turn it is still too early): a child actor's age is theirs.
 MIN_AGE_FOR_YEAR = 18
+# A year of birth with no death recorded is published only this far back: Wikidata does not know of every death, and
+# "born 1885" alone would list the long dead among the living.
+MAX_AGE_ALONE = 110
+# A person's facts are asked for again sooner than a film's people: it is how a death is learned.
+FACTS_REFRESH_DAYS = 14
 TMDB_ID = re.compile(r"^[1-9]\d{0,8}$")
 YEAR = re.compile(r"^(\d{4})-\d{2}-\d{2}T")
 PROPERTIES = {"d": "P57", "a": "P161"}
@@ -153,10 +159,12 @@ def collect_facts(rows, today):
     """
     {qid: {"b": year, "x": year, "t": number}} from Wikidata's answer, each key only where the fact is sure:
 
-    - a year of birth only when Wikidata has exactly one, from MIN_YEAR on, and the person is MIN_AGE_FOR_YEAR or older;
+    - a year of birth only when Wikidata has exactly one, from MIN_YEAR on, and the person is surely
+      MIN_AGE_FOR_YEAR or older;
     - a year of death only beside a year of birth, when Wikidata has exactly one and it makes a life of 0 to MAX_LIFE;
     - a person whose death Wikidata records without one usable year gets no year at all: with a year of birth alone
-      the app would list the dead among the living;
+      the app would list the dead among the living. For the same reason a year of birth more than MAX_AGE_ALONE
+      years back is not given alone;
     - the TMDB number only when Wikidata has exactly one.
 
     Everyone asked about gets an entry, empty when nothing is sure, so what is not known is not asked again daily.
@@ -183,9 +191,10 @@ def collect_facts(rows, today):
         fact = {}
         born = next(iter(entry["born"])) if len(entry["born"]) == 1 else None
         died = next(iter(entry["died"])) if len(entry["died"]) == 1 else None
-        if born is not None and MIN_YEAR <= born <= today.year - MIN_AGE_FOR_YEAR:
+        if born is not None and MIN_YEAR <= born < today.year - MIN_AGE_FOR_YEAR:
             if not entry["gone"]:
-                fact["b"] = born
+                if born >= today.year - MAX_AGE_ALONE:
+                    fact["b"] = born
             elif died is not None and born <= died <= min(today.year, born + MAX_LIFE):
                 fact["b"], fact["x"] = born, died
         if len(entry["tmdb"]) == 1 and "" not in entry["tmdb"]:
@@ -232,23 +241,26 @@ def collect_names(rows):
 
 def due(imdb, fetched, today):
     """Whether a film's people are asked for again: never asked, or REFRESH_DAYS old, each film on its own day."""
-    return turn_has_come(int(imdb[2:]), fetched, today)
+    return turn_has_come(int(imdb[2:]), fetched, today, REFRESH_DAYS)
 
 
 def due_person(person, fetched, today):
-    """The same for a person's short facts, by the digits of the Wikidata id: a death is learned within the period."""
-    return turn_has_come(int(person[1:]), fetched, today)
+    """
+    The same for a person's short facts, by the digits of the Wikidata id and every FACTS_REFRESH_DAYS: a death
+    Wikidata records reaches the index a week to three weeks later.
+    """
+    return turn_has_come(int(person[1:]), fetched, today, FACTS_REFRESH_DAYS)
 
 
-def turn_has_come(number, fetched, today):
+def turn_has_come(number, fetched, today, period):
     if not fetched or not isinstance(fetched, str):
         return True
     try:
         age = (today - datetime.date.fromisoformat(fetched)).days
     except ValueError:
         return True
-    # Spread over the period by the id's digits, so a day asks for a thirtieth of them, not for all on one day.
-    return age >= REFRESH_DAYS + number % REFRESH_DAYS - REFRESH_DAYS // 2
+    # Spread over the period by the id's digits, so a day asks for a part of them, not for all on one day.
+    return age >= period + number % period - period // 2
 
 
 def left_out(path=OVERRIDES):
@@ -297,9 +309,10 @@ def sure_facts(fact, today):
     out = {}
     born, died, tmdb = fact.get("b"), fact.get("x"), fact.get("t")
     whole = lambda v: isinstance(v, int) and not isinstance(v, bool)
-    if whole(born) and MIN_YEAR <= born <= today.year - MIN_AGE_FOR_YEAR:
+    if whole(born) and MIN_YEAR <= born < today.year - MIN_AGE_FOR_YEAR:
         if died is None:
-            out["b"] = born
+            if born >= today.year - MAX_AGE_ALONE:
+                out["b"] = born
         elif whole(died) and born <= died <= min(today.year, born + MAX_LIFE):
             out["b"], out["x"] = born, died
     if whole(tmdb) and TMDB_ID.match(str(tmdb)):
@@ -339,7 +352,8 @@ def check(index, feed_ids):
         born, died, tmdb = person.get("b"), person.get("x"), person.get("t")
         this_year = int(index["generated"][:4])
         assert all(v is None or (isinstance(v, int) and not isinstance(v, bool)) for v in (born, died, tmdb)), pid
-        assert born is None or MIN_YEAR <= born <= this_year - MIN_AGE_FOR_YEAR, pid
+        assert born is None or MIN_YEAR <= born < this_year - MIN_AGE_FOR_YEAR, pid
+        assert born is None or died is not None or born >= this_year - MAX_AGE_ALONE, pid
         assert died is None or (born is not None and born <= died <= min(this_year, born + MAX_LIFE)), pid
         assert tmdb is None or TMDB_ID.match(str(tmdb)), pid
         assert set(person["n"]) <= set(LANGS) and person["n"].get("en"), pid

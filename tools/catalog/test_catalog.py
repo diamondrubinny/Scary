@@ -289,19 +289,25 @@ class PeopleRules(unittest.TestCase):
             fact("Q12", born="1970-06-01T00:00:00Z", tmdb="12; rm -rf"),                 # not a number
             fact("Q13", born="1799-01-01T00:00:00Z"),
             fact("Q14"),                                                                 # nothing known
+            fact("Q15", born="1885-02-01T00:00:00Z"),                                    # long ago, and no death recorded
             {"p": {"value": "not an id"}, "born": {"value": "1950-01-01T00:00:00Z"}},
         ], today)
         self.assertEqual(facts["Q1"], {"b": 1948, "t": 11770})
         self.assertEqual(facts["Q2"], {"b": 1939, "x": 2015})
-        for person in ("Q3", "Q4", "Q5", "Q7", "Q8", "Q9", "Q10", "Q13", "Q14"):
+        for person in ("Q3", "Q4", "Q5", "Q7", "Q8", "Q9", "Q10", "Q13", "Q14", "Q15"):
             self.assertEqual(facts[person], {}, person)
         self.assertEqual(facts["Q6"], {"t": 77})
         self.assertEqual(facts["Q11"], {"b": 1960})      # two TMDB numbers: none
         self.assertEqual(facts["Q12"], {"b": 1970})
-        self.assertEqual(len(facts), 14)
-        # The person turning eighteen this year gets the year; the one a year younger does not.
-        edge = PEOPLE.collect_facts([fact("Q1", born="2008-12-31T00:00:00Z"), fact("Q2", born="2009-01-01T00:00:00Z")], today)
-        self.assertEqual(edge, {"Q1": {"b": 2008}, "Q2": {}})
+        self.assertEqual(len(facts), 15)
+        # A year does not say whether this year's birthday has passed: born in 2008, a person may still be 17 in
+        # 2026 and gets no year; born in 2007 they are surely 18.
+        edge = PEOPLE.collect_facts([fact("Q1", born="2007-12-31T00:00:00Z"), fact("Q2", born="2008-01-01T00:00:00Z")], today)
+        self.assertEqual(edge, {"Q1": {"b": 2007}, "Q2": {}})
+        # A year of birth alone goes back 110 years and no further; with a year of death it may be older.
+        old = PEOPLE.collect_facts([fact("Q1", born="1916-06-01T00:00:00Z"), fact("Q2", born="1915-06-01T00:00:00Z"),
+                                    fact("Q3", born="1885-02-01T00:00:00Z", died="1969-02-02T00:00:00Z")], today)
+        self.assertEqual(old, {"Q1": {"b": 1916}, "Q2": {}, "Q3": {"b": 1885, "x": 1969}})
 
     def test_dates_are_asked_with_their_precision(self):
         query = PEOPLE.facts_query(["Q95008", "Q223992"])
@@ -325,6 +331,8 @@ class PeopleRules(unittest.TestCase):
             "Q4": {"b": "1950", "x": True, "t": -3},               # an edited cache
             "Q5": {"x": 2001},                                     # a death without a birth
             "Q6": "1950",
+            "Q8": {"b": 1885},                                     # a year of birth alone, too long ago
+            "Q9": {"b": 2008},                                     # may still be seventeen
         }
         index = PEOPLE.assemble(kept, names, today, facts)
         by_id = {p["id"]: p for p in index["people"]}
@@ -332,11 +340,11 @@ class PeopleRules(unittest.TestCase):
         self.assertNotIn("x", by_id["Q1"])
         self.assertEqual((by_id["Q2"]["b"], by_id["Q2"]["x"]), (1939, 2015))
         self.assertNotIn("at", by_id["Q1"])                        # when it was asked stays in the cache
-        for person in ("Q3", "Q4", "Q5", "Q6", "Q7"):
+        for person in ("Q3", "Q4", "Q5", "Q6", "Q7", "Q8", "Q9"):
             self.assertEqual(set(by_id[person]) - {"id", "n", "d", "a"}, set(), person)
         PEOPLE.check(index, feed_ids)
         self.assertEqual(PEOPLE.assemble(kept, names, today)["people"][0].get("b"), None)   # no facts: the first release's file
-        for bad in ({"b": 2012}, {"x": 2015}, {"b": 1950, "x": 1949}, {"b": "1950"}, {"t": 0}, {"b": 1850, "x": 1990}, {"photo": "x"}):
+        for bad in ({"b": 2012}, {"b": 2008}, {"b": 1915}, {"x": 2015}, {"b": 1950, "x": 1949}, {"b": "1950"}, {"t": 0}, {"b": 1850, "x": 1990}, {"photo": "x"}):
             broken = json.loads(json.dumps(index))
             next(p for p in broken["people"] if p["id"] == "Q10").update(bad)    # Q10 has no facts of its own
             with self.assertRaises(AssertionError, msg=str(bad)):

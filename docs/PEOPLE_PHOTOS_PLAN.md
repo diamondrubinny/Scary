@@ -31,22 +31,26 @@ picture has its own licence and its own credit to show; it was not chosen.
 
 - A year, never a day or a month.
 - A year of birth only when Wikidata has exactly one, from 1800 on.
-- No year of birth for a person under 18: a child actor's age is theirs.
+- No year of birth for a person who may be under 18: a child actor's age is theirs. A year does not say whether this
+  year's birthday has passed, so the year a person turns 18 is still too early.
 - A year of death only beside a year of birth, when Wikidata has exactly one and the life is 0 to 125 years.
 - A death that is recorded without one usable year takes the year of birth with it. A year of birth alone would list
-  the dead among the living.
+  the dead among the living. For the same reason a year of birth more than 110 years back is not shown alone:
+  Wikidata does not know of every death.
 - The TMDB number only when Wikidata has exactly one.
 - The app applies the same rules to the file it downloads, so a wrong year costs a person the line, never the person
   or the whole index. Apps before 0.8.5 ignore the three new keys.
 
 ## Load
 
-- **Wikidata:** one more question for every 200 people kept (about 17 for 3,400 people), then about a thirtieth of
-  them a day (`REFRESH_DAYS`), so a death is learned within about a month. A batch Wikidata does not answer for is
+- **Wikidata:** one more question for every 200 people kept (about 17 for 3,400 people), then about a fourteenth of
+  them a day (`FACTS_REFRESH_DAYS`, a question or two), so a death Wikidata records reaches the index one to three
+  weeks later; until then the card still shows the year of birth alone. A batch Wikidata does not answer for is
   passed over: the index goes out without those people's years and they are asked again by the next run. The years
   never stop the index.
 - **TMDB:** one request for each person whose card comes on screen, four at a time. The answer (a path, or "no photo")
   is remembered for 30 days (7 days for "no photo"), 4,000 people at most. Removing the TMDB key removes the list.
+  Like everything else from TMDB, photos are asked for and shown only with online data on, and never on family night.
 - **Index size (estimated, not measured):** about a tenth larger.
 
 ## Security
@@ -67,8 +71,10 @@ picture has its own licence and its own credit to show; it was not chosen.
 - Photos of people shown from TMDB, and keeping TMDB's answers for 30 days: **to be checked against TMDB's official
   terms and API documentation**. The existing credit ("This product uses the TMDB API but is not endorsed or certified
   by TMDB.") is shown in Settings. No compliance is claimed.
-- `GET /3/person/{id}` and the `profile_path` field are written from TMDB's API as known; the first real request is
-  made on a TV. **To be checked against the official documentation.**
+- `GET /3/person/{person_id}` is the request TMDB's reference documents under "People, Details"
+  (developer.themoviedb.org/reference/person-details, read 25 Dec 2026). That page does not list the answer's
+  fields: `id`, `adult` and `profile_path` are read as a film's cast list gives them, and an answer without them
+  simply shows no photo. The first real request is made on a TV. **The answer's fields are still to be checked.**
 
 ## Not checked here
 

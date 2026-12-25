@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
@@ -72,6 +73,9 @@ const val PERSON_YEARS_TAG = "personYears"
  */
 fun interface PersonPhotoSource {
     suspend fun photoOf(tmdbId: Long): String?
+
+    /** The address when it is already known, without waiting: a card that comes back on screen is not bare for a moment. */
+    fun known(tmdbId: Long): String? = null
 }
 
 /** Null where nobody can be asked (a preview, a test): every person keeps their initials. */
@@ -81,8 +85,8 @@ val LocalPersonPhotos = staticCompositionLocalOf<PersonPhotoSource?> { null }
 @Composable
 fun rememberPersonPhoto(tmdbId: Long?): String? {
     val source = LocalPersonPhotos.current
-    val photo by produceState<String?>(null, tmdbId, source) {
-        value = null
+    val known = remember(tmdbId, source) { if (tmdbId != null) source?.known(tmdbId) else null }
+    val photo by produceState<String?>(known, tmdbId, source) {
         value = if (tmdbId != null && source != null) source.photoOf(tmdbId) else null
     }
     return photo

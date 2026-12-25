@@ -99,7 +99,10 @@ class TmdbRepository(context: Context, private val secrets: SecretStore) {
             photosLoaded = true
             photosUnsaved = 0
         }
-        synchronized(photosFile) { photosFile.delete() }
+        synchronized(photosFile) {
+            photosFile.delete()
+            File(photosFile.parentFile, photosFile.name + ".tmp").delete()
+        }
         _keyMask.value = null
     }
 
@@ -344,6 +347,7 @@ class TmdbRepository(context: Context, private val secrets: SecretStore) {
 
     /** By TMDB person number, the one asked for longest ago first. Guarded by itself. */
     private val photos = LinkedHashMap<Long, TmdbPeople.KnownPhoto>(64, 0.75f, true)
+    @Volatile
     private var photosLoaded = false
     private var photosUnsaved = 0
     private var photosSavedAtMillis = 0L
@@ -393,14 +397,31 @@ class TmdbRepository(context: Context, private val secrets: SecretStore) {
         }
     }
 
-    private fun freshPhoto(tmdbId: Long, nowMillis: Long): TmdbPeople.KnownPhoto? = synchronized(photos) {
+    /**
+     * The photo already remembered and still fresh, without reading a file or asking TMDB: for the first frame of a
+     * card that comes back on screen, so it is not bare for a moment. Null without a key, and until [personPhoto] has
+     * read what the TV kept.
+     */
+    fun knownPersonPhoto(tmdbId: Long, nowMillis: Long = System.currentTimeMillis()): String? {
+        if (auth == null || !photosLoaded) return null
+        return synchronized(photos) { photos[tmdbId]?.takeIf { it.isFresh(nowMillis) } }?.url
+    }
+
+    private fun freshPhoto(tmdbId: Long, nowMillis: Long): TmdbPeople.KnownPhoto? {
         if (!photosLoaded) {
-            photosLoaded = true
-            runCatching {
-                photosFile.takeIf { it.exists() && it.length() <= MAX_BODY_BYTES }?.readText()?.let { photos.putAll(TmdbPeople.decodePhotos(it)) }
+            // Read outside the lock, which a card on the main thread peeks under ([knownPersonPhoto]).
+            val kept = runCatching {
+                photosFile.takeIf { it.exists() && it.length() <= MAX_BODY_BYTES }?.readText()?.let(TmdbPeople::decodePhotos)
+            }.getOrNull().orEmpty()
+            synchronized(photos) {
+                // Not when the key was removed meanwhile (clearKey marks the list as read), and only once.
+                if (!photosLoaded) {
+                    kept.forEach { (id, photo) -> if (id !in photos) photos[id] = photo }
+                    photosLoaded = true
+                }
             }
         }
-        photos[tmdbId]?.takeIf { it.isFresh(nowMillis) }
+        return synchronized(photos) { photos[tmdbId]?.takeIf { it.isFresh(nowMillis) } }
     }
 
     private fun savePhotos(text: String) {
@@ -411,7 +432,10 @@ class TmdbRepository(context: Context, private val secrets: SecretStore) {
                     val tmp = File(photosFile.parentFile, photosFile.name + ".tmp")
                     tmp.writeText(text)
                     if (!tmp.renameTo(photosFile)) tmp.delete()
-                }.onFailure { Log.w(TAG, "Could not save people's photo paths: ${it.javaClass.simpleName}") }
+                }.onFailure {
+                    File(photosFile.parentFile, photosFile.name + ".tmp").delete()
+                    Log.w(TAG, "Could not save people's photo paths: ${it.javaClass.simpleName}")
+                }
             }
         }
     }
@@ -678,7 +702,7 @@ class TmdbRepository(context: Context, private val secrets: SecretStore) {
         const val FRANCHISES_KEPT = 40
         const val PEOPLE_KEPT = 40
         const val COMPANIES_KEPT = 12
-        const val PHOTOS_SAVED_EVERY = 24
+        const val PHOTOS_SAVED_EVERY = 8
         const val PHOTOS_SAVED_AFTER_MS = 20_000L
         const val COMPANY_PAGES = 3
         const val DISCOVER_PAGE_SIZE = 20
