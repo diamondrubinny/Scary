@@ -196,6 +196,8 @@ class CatalogRepository(
             .flatMapLatest { (online, hasKey, lang) ->
                 flow {
                     var base = loadBundled()
+                    // The library is read: the longest part of a start on a slow TV, told apart in Diagnostics.
+                    io.github.diamondrubinny.scary.stability.HealthLog.mark(io.github.diamondrubinny.scary.stability.HealthLog.MARK_LIBRARY)
                     emit(base)
                     if (!online) return@flow
 

@@ -16,7 +16,8 @@ Every horror film Wikidata holds is taken, however few Wikipedias have an articl
 29 Nov 2026; it was 5): the lesser-known ones are found by search and on a director's page, while the home rows go on
 asking for well-known films (build_feed.py known_enough). IMDb (through Cinemeta) must call a film horror too, which
 drops the films Wikidata mislabels. Each name is cleaned (clean_titles), and the run ends with what was left out and why.
-For each film: its IMDb id, its title in SCARY's five languages where Wikidata has one, its year, its director, and
+For each film: its IMDb id, its title in SCARY's five languages where Wikidata has one (a Hebrew name Wikidata lacks is
+taken from the name of the film's Hebrew Wikipedia article, see WIKIPEDIAS), its year, its director, and
 the subgenres SCARY has rows for. No fear level and no synopsis: those are never made up (the app loads the synopsis
 and poster from Cinemeta when the film is opened, as for its other online rows). Films already in the hand-picked
 catalog or the series list are left out. So are Arab and Indian films (the owner's choice, 16.11.2026): a film whose first
@@ -149,8 +150,12 @@ NOT_A_NAME = re.compile(r"^(?:Q\d+|tt\d+|[\W_]+)$")
 
 def title_of(text):
     title = clean(text, MAX_TITLE)
-    if title:
-        title = DISAMBIGUATION.sub("", title).strip() or None
+    # Until nothing more comes off ("Psycho (1960 film) (1998)"): check() wants a name this leaves as it is.
+    while title:
+        shorter = DISAMBIGUATION.sub("", title).strip() or None
+        if shorter == title:
+            break
+        title = shorter
     if title and NOT_A_NAME.match(title):
         return None
     return title
@@ -176,6 +181,55 @@ def clean_titles(titles):
             continue
         kept[lang] = title
     return kept, dropped
+
+
+# Where Wikidata has no name of a film in a language, or only the English one filed under it, the name of the film's
+# article in that language's Wikipedia stands in. Wikidata lists the article (its sitelink, CC0 like the rest), so no
+# other service is asked. Hebrew only so far: it is the language Wikidata names the fewest films in.
+WIKIPEDIAS = {"he": "https://he.wikipedia.org/"}
+# What an article's name ends with in brackets tells articles apart ("מרתה (סדרת טלוויזיה)", "המסור (סדרת סרטים)"): it is
+# never part of the film's name. Only article names lose it; a label keeps what DISAMBIGUATION does not know.
+BRACKETS = re.compile(r"\s*\([^()]*\)$")
+# After this many batches Wikidata did not answer for, a run stops asking for article names.
+ARTICLE_FAILURES = 3
+
+
+def wikipedia_names(rows):
+    """
+    {qid: {lang: name}} from the articles Wikidata lists for each film ([rows]: ?f, ?name, ?site). A name is cleaned
+    like any other, loses the brackets Wikipedia ends it with ("המסור (סרט)") and must hold a letter of its own
+    language in what is left: an article named "REC", "1408" or "From (סדרת טלוויזיה)" gives no Hebrew name.
+    """
+    langs = {site: lang for lang, site in WIKIPEDIAS.items()}
+    names = {}
+    for row in rows:
+        film = (row.get("f") or {}).get("value")
+        lang = langs.get((row.get("site") or {}).get("value"))
+        script = SCRIPTS.get(lang)
+        name = clean((row.get("name") or {}).get("value"), MAX_TITLE)
+        while name and BRACKETS.search(name):
+            name = BRACKETS.sub("", name).strip() or None
+        name = title_of(name)
+        if film and script and name and script.search(name):
+            names.setdefault(qid(film), {}).setdefault(lang, name)
+    return names
+
+
+def fill_names(titles, wikipedia):
+    """
+    Puts an article's name where [titles] has none in that language, or only one clean_titles would drop (Latin
+    letters under Hebrew). Wikidata's own name in the language always stands. Returns how many names were put.
+    """
+    filled = 0
+    for lang, name in wikipedia.items():
+        script = SCRIPTS.get(lang)
+        if lang not in WIKIPEDIAS or not script:
+            continue
+        current = titles.get(lang)
+        if current is None or (LATIN.search(current) and not script.search(current)):
+            titles[lang] = name
+            filled += 1
+    return filled
 
 
 def chunks(items, size):
@@ -229,6 +283,10 @@ def describe(films):
     """Titles in SCARY's languages, the director and the subgenres of each film, in place."""
     keys = list(films)
     lang_filter = ", ".join(f'"{lang}"' for lang in LANGS + ["pt-br"])
+    sites = " ".join(f"<{site}>" for site in WIKIPEDIAS.values())
+    filled = 0
+    # The articles' names are an extra: a batch Wikidata does not give them for goes on with its own names.
+    failures = 0
     for batch in chunks(keys, 250):
         values = " ".join(f"wd:{k}" for k in batch)
         for row in sparql(f"""
@@ -242,6 +300,21 @@ def describe(films):
             # pt-br is preferred over pt where both exist (SCARY speaks Brazilian Portuguese).
             if title and (lang not in film["t"] or row["lang"]["value"] == "pt-br"):
                 film["t"][lang] = title
+        articles = {}
+        if failures < ARTICLE_FAILURES:
+            try:
+                articles = wikipedia_names(sparql(f"""
+                    SELECT ?f ?name ?site WHERE {{
+                      VALUES ?f {{ {values} }} VALUES ?site {{ {sites} }}
+                      ?article schema:about ?f; schema:isPartOf ?site; schema:name ?name.
+                    }}""", attempts=2))
+            except Exception as error:
+                failures += 1
+                stopped = "; not asked again in this run" if failures == ARTICLE_FAILURES else ""
+                print(f"Names: Wikipedia's article names were not read for {len(batch)} films ({error}){stopped}", file=sys.stderr)
+        for key, names in articles.items():
+            if key in films:
+                filled += fill_names(films[key]["t"], names)
         for row in sparql(f"""
             SELECT ?f (SAMPLE(?dl) AS ?director) WHERE {{
               VALUES ?f {{ {values} }} ?f wdt:P57 ?d. ?d rdfs:label ?dl. FILTER(LANG(?dl) = "en")
@@ -259,6 +332,7 @@ def describe(films):
                 if re.search(r"(?<![a-z])" + re.escape(needle), label):
                     films[qid(row["f"]["value"])]["s"].add(subgenre)
         time.sleep(1)
+    print(f"Names: {filled} of {len(keys)} films took their {'/'.join(WIKIPEDIAS)} name from Wikipedia's article (Wikidata had none, or the English one)", file=sys.stderr)
     return films
 
 

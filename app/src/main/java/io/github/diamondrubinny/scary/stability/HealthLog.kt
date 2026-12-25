@@ -50,7 +50,11 @@ object HealthLog {
          * too short, unrated, rated low, or without fear (core FilmQuality.Problem, in that order).
          */
         val filmQuality: String? = null,
-        /** "16.11 21:10 · 3.2 s · 3.0 s on average of 5": how long SCARY took, from opening, to show its first rows. */
+        /**
+         * "16.11 21:10 · 3.2 s · 3.0 s / 5 · 0.6 + 0.2 + 0.4 + 1.2 + 0.3 + 0.5": how long SCARY took, from opening, to
+         * show its first rows (the last start, then the average of the last ones), and where the last start's time
+         * went (see [mark]): before SCARY's own code, the settings, the saved keys, the library, the rows, drawing.
+         */
         val startup: String? = null,
         /** "02.12 15:49 · 250 ms": the moving background was held still, and how long this TV took per frame. */
         val drawing: String? = null,
@@ -122,32 +126,71 @@ object HealthLog {
 
     private val firstRowsRecorded = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    /** The moments of this start that [mark] was told of, each in milliseconds since the process began. */
+    private val startMarks = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /**
+     * SCARY's own code began; the settings were read; the saved keys were read; the library was read; the home rows
+     * were made of it. In this order.
+     */
+    const val MARK_APP = "app"
+    const val MARK_SETTINGS = "settings"
+    const val MARK_KEYS = "keys"
+    const val MARK_LIBRARY = "library"
+    const val MARK_ROWS = "rows"
+    private val MARKS = listOf(MARK_APP, MARK_SETTINGS, MARK_KEYS, MARK_LIBRARY, MARK_ROWS)
+
+    /**
+     * A moment of this start, kept the first time only: a slow start (13.9 s to the first rows on a TV, 25 Dec 2026)
+     * says nothing of where the seconds went without these. Only durations, shown in Diagnostics with the start.
+     */
+    fun mark(name: String) {
+        startMarks.putIfAbsent(name, SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime())
+    }
+
     /**
      * Called when the home screen has drawn its first rows: how long since this process started, once per start. The
-     * last [MAX_STARTS] are kept so a slow start can be told from one slow morning. Only a time and a duration.
+     * last [MAX_STARTS] are kept so a slow start can be told from one slow morning. Only a time and durations: the
+     * whole start, and how long each of its parts took ([mark]).
      */
     fun recordFirstRows(context: Context) {
         if (!firstRowsRecorded.compareAndSet(false, true)) return
         val millis = SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()
         if (millis !in 1..MAX_START_MS) return
         val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        val kept = (prefs.getString(STARTS, null)?.split(';').orEmpty().filter { it.isNotBlank() } + "${stamp()}|$millis").takeLast(MAX_STARTS)
+        val marks = MARKS.joinToString(",") { (startMarks[it] ?: -1L).toString() }
+        val kept = (prefs.getString(STARTS, null)?.split(';').orEmpty().filter { it.isNotBlank() } + "${stamp()}|$millis|$marks").takeLast(MAX_STARTS)
         prefs.edit { putString(STARTS, kept.joinToString(";")) }
     }
 
     private const val MAX_START_MS = 10 * 60_000L
 
-    /** "16.11 21:10 · 3.2 s · 3.0 s on average of 5" from the stored starts; null when there are none. */
+    /** "16.11 21:10 · 3.2 s · 3.0 s / 5 · 0.6 + 0.2 + 0.4 + 1.2 + 0.3 + 0.5" from the stored starts; null when there are none. */
     private fun startupLine(stored: String?): String? {
         val starts = stored?.split(';').orEmpty().mapNotNull { entry ->
             val parts = entry.split('|')
             val millis = parts.getOrNull(1)?.toLongOrNull()?.takeIf { it in 1..MAX_START_MS } ?: return@mapNotNull null
-            parts[0] to millis
+            Triple(parts[0], millis, parts.getOrNull(2))
         }
         val last = starts.lastOrNull() ?: return null
         fun seconds(ms: Long) = String.format(Locale.ROOT, "%.1f s", ms / 1000.0)
         val average = starts.sumOf { it.second } / starts.size
-        return "${last.first} · ${seconds(last.second)} · ${seconds(average)} / ${starts.size}"
+        val went = startParts(last.second, last.third)?.let { " · $it" }.orEmpty()
+        return "${last.first} · ${seconds(last.second)} · ${seconds(average)} / ${starts.size}$went"
+    }
+
+    /**
+     * "0.6 + 0.2 + 0.4 + 1.2 + 0.3 + 0.5": the seconds of a start of [total] ms between its marks ([stored],
+     * "a,b,c,d,e" in [MARKS]' order), and from the last of them to the first rows. Null for a start kept before marks
+     * were, or one whose marks are not all there and in order. On a TV that asks who is watching, the last part
+     * holds the time the viewer took to answer. Each part is rounded on its own, so they can miss the whole by 0.1.
+     */
+    private fun startParts(total: Long, stored: String?): String? {
+        val marks = stored?.split(',')?.mapNotNull { it.toLongOrNull() } ?: return null
+        if (marks.size != MARKS.size) return null
+        val moments = listOf(0L) + marks + total
+        if (moments.zipWithNext().any { (before, after) -> after < before }) return null
+        return moments.zipWithNext().joinToString(" + ") { (before, after) -> String.format(Locale.ROOT, "%.1f", (after - before) / 1000.0) }
     }
 
     private fun recordFreeze(context: Context, seconds: Float, frames: Array<StackTraceElement>) {

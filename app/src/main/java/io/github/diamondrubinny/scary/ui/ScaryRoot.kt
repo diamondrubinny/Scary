@@ -227,7 +227,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
     LaunchedEffect(resets) {
         if (resets == 0) return@LaunchedEffect
         homeListState.scrollToItem(0)
-        rowStates.values.forEach { it.scrollToItem(0) }
+        scrollRowsToStart(rowStates)
     }
 
     // Back on the home screen is swallowed: a launcher has nowhere to go back to.
@@ -371,7 +371,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
         if (state.tab == shownTab) return@LaunchedEffect
         shownTab = state.tab
         homeListState.scrollToItem(0)
-        rowStates.values.forEach { it.scrollToItem(0) }
+        scrollRowsToStart(rowStates)
     }
     val allAppsActions = remember(viewModel) {
         AllAppsActions(
@@ -1326,6 +1326,16 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+/**
+ * Every home row back to its first card. scrollToItem suspends, and while it waits the rows being composed add their
+ * own states to [rowStates] (the screen asks for each row's state with getOrPut): walking the map itself then threw
+ * ConcurrentModificationException and closed SCARY (seen on a TV on 21 Dec 2026, on changing tab). So the states
+ * there are when the walk starts are walked; one added meanwhile is new, and starts at its first card anyway.
+ */
+private suspend fun scrollRowsToStart(rowStates: Map<String, LazyListState>) {
+    rowStates.values.toList().forEach { it.scrollToItem(0) }
 }
 
 private fun Context.versionName(): String = try {

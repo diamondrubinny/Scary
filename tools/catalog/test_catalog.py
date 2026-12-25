@@ -3,8 +3,9 @@
 # Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary
 # Copyright 2026 diamondrubinny. See the LICENSE and NOTICE files.
 """
-Checks of the catalog tools that need no network: the people index's rules (build_people.py) and the second
-generation's files (publish.py), against the feed packed with the app.
+Checks of the catalog tools that need no network: the people index's rules (build_people.py), the second
+generation's files (publish.py), against the feed packed with the app, and where a film's Hebrew name comes from
+(build_index.py).
 
     python3 -I tools/catalog/test_catalog.py
 """
@@ -31,7 +32,9 @@ def load(name):
 
 PEOPLE = load("build_people")
 PUBLISH = load("publish")
+INDEX = load("build_index")
 WD = "http://www.wikidata.org/entity/"
+HEBREW_WIKIPEDIA = "https://he.wikipedia.org/"
 
 
 def row(imdb, person, role):
@@ -40,6 +43,128 @@ def row(imdb, person, role):
 
 def label(person, lang, name):
     return {"p": {"value": WD + person}, "label": {"xml:lang": lang, "value": name}}
+
+
+def article(film, name, site=HEBREW_WIKIPEDIA):
+    return {"f": {"value": WD + film}, "name": {"value": name}, "site": {"value": site}}
+
+
+class HebrewNames(unittest.TestCase):
+    def test_an_article_name_is_cleaned_and_must_be_written_in_hebrew(self):
+        names = INDEX.wikipedia_names([
+            article("Q1", "המנסרים מטקסס (סרט, 1974)"),          # Wikipedia's disambiguation is no part of the name
+            article("Q2", "Saw"),                                 # the English name: no Hebrew name
+            article("Q3", "1408 (סרט)"),                          # nothing Hebrew is left once it is cleaned
+            article("Q4", "א" * 200),                             # too long to be a name
+            article("Q5", "השיבה\u202e (סרט) (סרט, 2005)"),       # a direction override, and two disambiguations
+            article("Q6", "הצעקה", "https://ru.wikipedia.org/"),  # a Wikipedia nobody asked for
+            article("Q7", "הצעקה"),
+            article("Q7", "צעקה אחרת"),                           # the first answer for a film stands
+            {"f": {"value": WD + "Q8"}},                          # a row cut short
+            # Whatever Wikipedia puts in brackets at the end tells articles apart; it is never part of the name.
+            article("Q9", "מרתה (סדרת טלוויזיה)"),
+            article("Q10", "המסור (סדרת סרטים)"),
+            article("Q11", "פסיכו (סרט, 1960) (גרסה)"),
+            article("Q12", "From (סדרת טלוויזיה)"),               # the Hebrew letters were the brackets' alone
+            article("Q13", "(סרט)"),                              # nothing but brackets
+        ])
+        self.assertEqual(names, {
+            "Q1": {"he": "המנסרים מטקסס"}, "Q5": {"he": "השיבה"}, "Q7": {"he": "הצעקה"},
+            "Q9": {"he": "מרתה"}, "Q10": {"he": "המסור"}, "Q11": {"he": "פסיכו"},
+        })
+        for film in names.values():
+            self.assertTrue(all(INDEX.title_of(name) == name for name in film.values()))
+
+    def test_a_name_with_two_disambiguations_loses_both(self):
+        # Once was not enough: what title_of gave back was not a name it would leave alone, and check() refuses that.
+        self.assertEqual(INDEX.title_of("פסיכו (סרט) (2005)"), "פסיכו")
+        self.assertEqual(INDEX.title_of("Psycho (1960 film) (1998)"), "Psycho")
+        # Brackets that say something else stay, as they always did: the published feed holds such names.
+        self.assertEqual(INDEX.title_of("ורה (סדרת טלוויזיה)"), "ורה (סדרת טלוויזיה)")
+
+    def test_an_article_name_only_fills_what_wikidata_lacks(self):
+        missing = {"en": "Saw"}
+        self.assertEqual(INDEX.fill_names(missing, {"he": "המסור"}), 1)
+        self.assertEqual(missing, {"en": "Saw", "he": "המסור"})
+        # Wikidata's own Hebrew name stands.
+        named = {"en": "Scream", "he": "צעקה"}
+        self.assertEqual(INDEX.fill_names(named, {"he": "הצעקה"}), 0)
+        self.assertEqual(named, {"en": "Scream", "he": "צעקה"})
+        # The English name filed under Hebrew is no Hebrew name (clean_titles would drop it): the article's name wins.
+        english = {"en": "Saw", "he": "Saw"}
+        self.assertEqual(INDEX.fill_names(english, {"he": "המסור"}), 1)
+        self.assertEqual(english, {"en": "Saw", "he": "המסור"})
+        # A name of digits alone is kept, as clean_titles keeps it.
+        digits = {"en": "1408", "he": "1408"}
+        self.assertEqual(INDEX.fill_names(digits, {"he": "חדר 1408"}), 0)
+        self.assertEqual(digits, {"en": "1408", "he": "1408"})
+        # No article, nothing changes; and a language no Wikipedia is asked for is never written.
+        self.assertEqual(INDEX.fill_names(missing, {}), 0)
+        self.assertEqual(INDEX.fill_names({"en": "Saw"}, {"fr": "Décadence"}), 0)
+
+    def test_what_the_two_sources_give_together_passes_the_index_rules(self):
+        titles = {"en": "The Texas Chain Saw Massacre", "he": "The Texas Chain Saw Massacre", "ru": "Техасская резня бензопилой"}
+        INDEX.fill_names(titles, INDEX.wikipedia_names([article("Q1", "המנסרים מטקסס (סרט, 1974)")])["Q1"])
+        kept, dropped = INDEX.clean_titles(titles)
+        self.assertEqual((kept["he"], dropped), ("המנסרים מטקסס", 0))
+
+
+class DescribeWithArticles(unittest.TestCase):
+    """describe() against a Wikidata that is played here: what each of its queries is given back."""
+
+    def setUp(self):
+        self.real = (INDEX.sparql, INDEX.time.sleep)
+        INDEX.time.sleep = lambda seconds: None
+        self.asked = []
+
+    def tearDown(self):
+        INDEX.sparql, INDEX.time.sleep = self.real
+
+    def films(self, count):
+        return {f"Q{n}": {"imdb": f"tt{n:07d}", "p": 1, "y": 2000, "t": {}, "d": None, "s": set()} for n in range(1, count + 1)}
+
+    def play(self, articles):
+        def answer(query, attempts=4):
+            if "schema:about" in query:
+                self.asked.append(query)
+                return articles(query)
+            if "rdfs:label ?l." in query and "wd:Q1 " in query + " ":
+                return [
+                    {"f": {"value": WD + "Q1"}, "l": {"value": "Saw"}, "lang": {"value": "en"}},
+                    {"f": {"value": WD + "Q1"}, "l": {"value": "Saw"}, "lang": {"value": "he"}},
+                    {"f": {"value": WD + "Q2"}, "l": {"value": "Scream"}, "lang": {"value": "en"}},
+                    {"f": {"value": WD + "Q2"}, "l": {"value": "צעקה"}, "lang": {"value": "he"}},
+                ]
+            return []
+        INDEX.sparql = answer
+
+    def test_an_article_name_reaches_the_film_wikidata_did_not_name(self):
+        self.play(lambda query: [article("Q1", "המסור (סרט)"), article("Q2", "הצעקה"), article("Q999", "סרט אחר")])
+        films = INDEX.describe(self.films(3))
+        self.assertEqual(films["Q1"]["t"], {"en": "Saw", "he": "המסור"})
+        self.assertEqual(films["Q2"]["t"], {"en": "Scream", "he": "צעקה"})
+        self.assertEqual(films["Q3"]["t"], {})
+        self.assertIn("<https://he.wikipedia.org/>", self.asked[0])
+
+    def test_wikipedia_not_answering_never_stops_the_run(self):
+        def down(query):
+            raise OSError("query service is down")
+        self.play(down)
+        films = INDEX.describe(self.films(1300))   # six batches
+        self.assertEqual(films["Q1"]["t"], {"en": "Saw", "he": "Saw"})
+        self.assertEqual(films["Q2"]["t"], {"en": "Scream", "he": "צעקה"})
+        # One batch that fails is passed over; after a few the run stops asking instead of waiting on every batch.
+        self.assertEqual(len(self.asked), INDEX.ARTICLE_FAILURES)
+
+    def test_one_batch_wikipedia_fails_does_not_cost_the_others_their_names(self):
+        def first_fails(query):
+            if len(self.asked) == 1:
+                raise OSError("timed out")
+            return [article("Q300", "השיבה")]
+        self.play(first_fails)
+        films = INDEX.describe(self.films(600))    # three batches; Q300 is in the second
+        self.assertEqual(films["Q300"]["t"], {"he": "השיבה"})
+        self.assertEqual(len(self.asked), 3)
 
 
 class PeopleRules(unittest.TestCase):
@@ -131,6 +256,128 @@ class PeopleRules(unittest.TestCase):
         index["people"][3]["d"] = ["tt9999999"] * 3        # a film the feed lacks
         with self.assertRaises(AssertionError):
             PEOPLE.check(index, feed_ids)
+
+
+class PeopleFromWikidata(unittest.TestCase):
+    """fetch() against a Wikidata that is played here. The first real runs (24 and 25 Dec 2026) never got an answer."""
+
+    def setUp(self):
+        self.real = (PEOPLE.INDEX.sparql, PEOPLE.time.sleep, PEOPLE.CACHE)
+        PEOPLE.time.sleep = lambda seconds: None
+        self.folder = tempfile.TemporaryDirectory()
+        PEOPLE.CACHE = os.path.join(self.folder.name, "cache", "people.json")
+        self.asked = []
+
+    def tearDown(self):
+        PEOPLE.INDEX.sparql, PEOPLE.time.sleep, PEOPLE.CACHE = self.real
+        self.folder.cleanup()
+
+    def play(self, credits, names=lambda query: []):
+        def answer(query, attempts=4):
+            self.asked.append(query)
+            return names(query) if "rdfs:label" in query else credits(query)
+        PEOPLE.INDEX.sparql = answer
+
+    def cached(self):
+        with open(PEOPLE.CACHE, encoding="utf-8") as handle:
+            return json.load(handle)
+
+    def test_each_role_is_asked_for_plainly(self):
+        # One plain question a role, the shape build_index.by_imdb asks every day. The first shape (a UNION with
+        # BIND, and "is a human" for every cast member) ran into Wikidata's 60-second limit on its first batch.
+        for role, property_id in (("d", "wdt:P57"), ("a", "wdt:P161")):
+            query = PEOPLE.credits_query(["tt0077651", "tt0078748"], role)
+            self.assertIn('VALUES ?imdb { "tt0077651" "tt0078748" }', query)
+            self.assertIn("?f wdt:P345 ?imdb.", query)
+            self.assertIn(f"?f {property_id} ?p.", query)
+            for slow in ("UNION", "BIND", "P31"):
+                self.assertNotIn(slow, query)
+        # Who is a person is asked where it is cheap: of the few thousand people kept, not of every cast member.
+        self.assertIn("?p wdt:P31 wd:Q5.", PEOPLE.names_query(["Q95008"]))
+
+    def test_directors_and_actors_come_from_their_own_answers(self):
+        def credits(query):
+            person = "Q95008" if "wdt:P57" in query else "Q106997"
+            return [{"imdb": {"value": "tt0077651"}, "p": {"value": WD + person}}]
+        self.play(credits, lambda query: [label("Q95008", "en", "John Carpenter")])
+        feed = ["tt0077651"] + [f"tt{n:07d}" for n in range(1, 4)]
+        today = datetime.date(2026, 12, 25)
+        kept, names = PEOPLE.fetch(feed, today)
+        films = self.cached()["films"]
+        self.assertEqual(films["tt0077651"], {"d": ["Q95008"], "a": ["Q106997"], "at": "2026-12-25"})
+        # A film Wikidata lists nobody for is remembered as that.
+        self.assertEqual(films["tt0000001"], {"d": [], "a": [], "at": "2026-12-25"})
+        self.assertEqual(kept, {})   # one film is not enough for a page
+
+    def test_a_batch_wikidata_does_not_answer_for_is_asked_again_another_day(self):
+        feed = [f"tt{n:07d}" for n in range(1, 3 * PEOPLE.BATCH + 1)]
+        def credits(query):
+            if '"tt0000001"' in query:
+                raise OSError("timed out")
+            return []
+        self.play(credits)
+        PEOPLE.fetch(feed, datetime.date(2026, 12, 25))
+        films = self.cached()["films"]
+        self.assertNotIn("tt0000001", films)                       # not marked as asked
+        self.assertIn(f"tt{PEOPLE.BATCH + 1:07d}", films)          # the batches after it were
+        self.assertEqual(len(films), 2 * PEOPLE.BATCH)
+
+    def test_a_wikidata_that_is_down_stops_the_run_but_keeps_what_was_learned(self):
+        feed = [f"tt{n:07d}" for n in range(1, 30 * PEOPLE.BATCH + 1)]
+        def credits(query):
+            if f'"tt{13 * PEOPLE.BATCH + 1:07d}"' in query or len(self.failed) > 0:
+                self.failed.append(query)
+                raise OSError("down")
+            return []
+        self.failed = []
+        self.play(credits)
+        with self.assertRaises(SystemExit):
+            PEOPLE.fetch(feed, datetime.date(2026, 12, 25))
+        # The thirteen batches answered before it went down are in the cache for the next run.
+        self.assertEqual(len(self.cached()["films"]), 13 * PEOPLE.BATCH)
+        self.assertEqual(len(self.failed), PEOPLE.MAX_FAILED_BATCHES + 1)
+
+    def test_a_run_that_is_killed_keeps_what_it_wrote_down_on_the_way(self):
+        class Killed(BaseException):
+            """What a cancelled job looks like: nothing in fetch() catches it."""
+        feed = [f"tt{n:07d}" for n in range(1, 20 * PEOPLE.BATCH + 1)]
+        def credits(query):
+            if f'"tt{12 * PEOPLE.BATCH + 1:07d}"' in query:
+                raise Killed()
+            return []
+        self.play(credits)
+        with self.assertRaises(Killed):
+            PEOPLE.fetch(feed, datetime.date(2026, 12, 25))
+        self.assertEqual(len(self.cached()["films"]), 10 * PEOPLE.BATCH)
+
+    def test_names_that_do_not_come_do_not_cost_the_films_that_did(self):
+        # Four groups of three films, each group directed by its own sixty people: 240 people, two batches of names.
+        feed = [f"tt{n:07d}" for n in range(1, 13)]
+        def credits(query):
+            if "wdt:P57" not in query:
+                return []
+            return [{"imdb": {"value": imdb}, "p": {"value": f"{WD}Q{group * 60 + n}"}}
+                    for index, imdb in enumerate(feed) for group in [index // 3] for n in range(1, 61) if f'"{imdb}"' in query]
+        def names(query):
+            if "wd:Q240 " in query + " ":
+                raise OSError("timed out")
+            return [label("Q1", "en", "John Carpenter")]
+        self.play(credits, names)
+        with self.assertRaises(SystemExit):
+            PEOPLE.fetch(feed, datetime.date(2026, 12, 25))
+        cache = self.cached()
+        self.assertEqual(len(cache["films"]), 12)
+        # The names that did come are kept too, so the next run asks only for the rest.
+        self.assertEqual(cache["names"]["Q1"], {"en": "John Carpenter"})
+        self.assertNotIn("Q240", cache["names"])
+
+    def test_a_cache_that_cannot_be_read_is_started_again(self):
+        os.makedirs(os.path.dirname(PEOPLE.CACHE))
+        with open(PEOPLE.CACHE, "w", encoding="utf-8") as handle:
+            handle.write('{"films": {"tt00')
+        self.play(lambda query: [])
+        PEOPLE.fetch(["tt0000001"], datetime.date(2026, 12, 25))
+        self.assertEqual(list(self.cached()["films"]), ["tt0000001"])
 
 
 class SecondGenerationFiles(unittest.TestCase):
