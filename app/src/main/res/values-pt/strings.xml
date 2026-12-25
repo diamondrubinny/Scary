@@ -891,7 +891,10 @@
     <string name="person_page_sort_year">Por ano</string>
     <string name="person_page_sort_rating">Por nota</string>
     <string name="person_page_more_tmdb">Mais do TMDB</string>
-    <string name="person_page_note">Dos filmes que o SCARY tem. Com uma chave do TMDB nas configurações, os filmes de fora do catálogo também abrem daqui.</string>
+    <string name="person_page_note">Dos filmes que o SCARY tem. Com uma chave do TMDB nas configurações, aparece uma foto e os filmes de fora do catálogo também abrem daqui.</string>
+    <string name="person_born">Nascimento: %1$s</string>
+    <string name="person_years">%1$s–%2$s</string>
+    <string name="person_years_spoken">%1$s a %2$s</string>
     <string name="person_page_note_tmdb">Dos filmes que o SCARY tem. \"Mais do TMDB\" mostra também os filmes de fora do catálogo.</string>
     <string name="person_page_empty_title">Nada para mostrar</string>
     <string name="person_page_empty_body">Nenhum filme desta pessoa pode ser aberto agora. A noite em família e os filmes marcados como \"Não é pra mim\" escondem esses filmes.</string>

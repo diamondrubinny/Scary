@@ -49,6 +49,16 @@ object TmdbPeople {
     private const val MAX_ITEMS = 200
     private const val MAX_SEARCH_RESULTS = 40
 
+    /**
+     * A person's photo is asked for again after this long: a photo changes, and TMDB's terms allow keeping its data six
+     * months at most. That a person has no photo is asked about again sooner: one may have been added.
+     */
+    const val PERSON_PHOTO_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
+    const val PERSON_NO_PHOTO_MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
+
+    /** As many people's photo paths as the TV keeps; the ones asked for longest ago go first. */
+    const val MAX_PERSON_PHOTOS = 4_000
+
     /** A studio's id is asked for again after this long: TMDB's terms allow keeping its data six months at most. */
     const val STUDIO_ID_MAX_AGE_MS = 30L * 24 * 60 * 60 * 1000
 
@@ -77,6 +87,15 @@ object TmdbPeople {
     fun creditsUrl(tmdbId: Long): String {
         require(tmdbId > 0) { "invalid TMDB id" }
         return "${Tmdb.API_BASE}/movie/$tmdbId/credits"
+    }
+
+    /**
+     * A person's details, by the number the people index has for them (Wikidata's P4985). Only the photo's path and
+     * the adult flag are read from the answer ([parsePersonPhoto]).
+     */
+    fun personUrl(personId: Long): String {
+        require(personId > 0) { "invalid person id" }
+        return "${Tmdb.API_BASE}/person/$personId"
     }
 
     /** A company's horror films, the best known first; TMDB serves 20 to a page. */
@@ -113,6 +132,27 @@ object TmdbPeople {
             .distinctBy { it.id }
             .take(MAX_CAST)
             .toList()
+
+    /** What [personUrl]'s answer says about a photo. */
+    sealed interface PersonPhoto {
+        /** The photo's path, in the shape TMDB's image host uses. */
+        data class Path(val path: String) : PersonPhoto
+
+        /** TMDB knows the person and has no photo to show (none, one of another shape, or an adult-flagged entry). */
+        data object None : PersonPhoto
+    }
+
+    /**
+     * The photo in [personUrl]'s answer; null when the answer is not a person's details at all, so nothing is kept
+     * and it is asked for again. The answer must be about [personId]: another person's photo is never taken.
+     */
+    fun parsePersonPhoto(text: String, personId: Long): PersonPhoto? {
+        val o = root(text) ?: return null
+        if (o.id() != personId) return null
+        if ((o["adult"] as? JsonPrimitive)?.booleanOrNull == true) return PersonPhoto.None
+        val path = (o["profile_path"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.takeIf { Tmdb.imageUrl(it, PHOTO_SIZE) != null }
+        return if (path != null) PersonPhoto.Path(path) else PersonPhoto.None
+    }
 
     /** The companies from a film's details (Tmdb.movieUrl), in TMDB's order, each once, at most [MAX_COMPANIES]. */
     fun parseCompanies(text: String): List<ProductionCompany> =
@@ -160,6 +200,39 @@ object TmdbPeople {
             val at = parts.getOrNull(1)?.toLongOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
             query to KnownStudio(id, at)
         }.toMap()
+    }
+
+    // People's photo paths, kept on the TV -------------------------------------------------------------------------------
+
+    /** What the TV remembers of one person's photo: its path, or null for "TMDB has none", and when that was learned. */
+    data class KnownPhoto(val path: String?, val foundAtMillis: Long) {
+        fun isFresh(nowMillis: Long): Boolean =
+            nowMillis - foundAtMillis in 0 until (if (path != null) PERSON_PHOTO_MAX_AGE_MS else PERSON_NO_PHOTO_MAX_AGE_MS)
+
+        /** The photo's address on TMDB's image host, or null. */
+        val url: String? get() = Tmdb.imageUrl(path, PHOTO_SIZE)
+    }
+
+    fun encodePhotos(known: Map<Long, KnownPhoto>): String = buildJsonObject {
+        known.forEach { (id, photo) -> put(id.toString(), "${photo.foundAtMillis}:${photo.path.orEmpty()}") }
+    }.toString()
+
+    /**
+     * Read back as untrusted as the answer was: an entry with a bad id, a bad time or a path of another shape is
+     * dropped, and no more than [MAX_PERSON_PHOTOS] are read.
+     */
+    fun decodePhotos(text: String): Map<Long, KnownPhoto> {
+        val out = LinkedHashMap<Long, KnownPhoto>()
+        for ((key, value) in root(text)?.entries.orEmpty()) {
+            if (out.size >= MAX_PERSON_PHOTOS) break
+            val id = key.toLongOrNull()?.takeIf { it > 0 } ?: continue
+            val content = (value as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull ?: continue
+            val at = content.substringBefore(':').toLongOrNull()?.takeIf { it > 0 } ?: continue
+            val path = content.substringAfter(':', "")
+            if (path.isNotEmpty() && Tmdb.imageUrl(path, PHOTO_SIZE) == null) continue
+            out[id] = KnownPhoto(path.ifEmpty { null }, at)
+        }
+        return out
     }
 
     // JSON --------------------------------------------------------------------------------------------------------------

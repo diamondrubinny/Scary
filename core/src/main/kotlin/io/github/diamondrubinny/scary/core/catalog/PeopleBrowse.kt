@@ -23,10 +23,28 @@ object PeopleBrowse {
     const val MIN_QUERY = 2
 
     /** A person as a card shows them: the name in the viewer's language, its initials, and how many films would open. */
-    data class Entry(val id: String, val name: String, val initials: String, val films: Int)
+    data class Entry(
+        val id: String,
+        val name: String,
+        val initials: String,
+        val films: Int,
+        val born: Int? = null,
+        val died: Int? = null,
+        val tmdbId: Long? = null,
+    )
 
     /** A person's page: the films they directed and the ones they acted in, each already in the order asked for. */
-    data class Page(val id: String, val name: String, val initials: String, val directed: List<Movie>, val acted: List<Movie>, val watched: Int) {
+    data class Page(
+        val id: String,
+        val name: String,
+        val initials: String,
+        val directed: List<Movie>,
+        val acted: List<Movie>,
+        val watched: Int,
+        val born: Int? = null,
+        val died: Int? = null,
+        val tmdbId: Long? = null,
+    ) {
         /** Films in all; one both directed and acted in counts once. */
         val total: Int get() = (directed + acted).distinctBy { it.id }.size
     }
@@ -41,7 +59,7 @@ object PeopleBrowse {
         val found = source.mapNotNull { person ->
             val films = (if (role == Role.DIRECTOR) person.directed else person.acted).count(visible)
             val name = person.nameIn(language)
-            if (films == 0 || (wanted != null && !named(person, name, wanted))) null else Entry(person.id, name, initials(name), films)
+            if (films == 0 || (wanted != null && !named(person, name, wanted))) null else entry(person, name, films)
         }
         return sorted(found, sort)
     }
@@ -56,7 +74,7 @@ object PeopleBrowse {
             val name = person.nameIn(language)
             if (!named(person, name, wanted)) return@mapNotNull null
             val films = (person.directed + person.acted).distinct().count(visible)
-            if (films == 0) null else Entry(person.id, name, initials(name), films)
+            if (films == 0) null else entry(person, name, films)
         }
         return sorted(found, Sort.MOST_FILMS).take(limit)
     }
@@ -80,8 +98,11 @@ object PeopleBrowse {
         if (directed.isEmpty() && acted.isEmpty()) return null
         val name = person.nameIn(language)
         val seen = (directed + acted).distinctBy { it.id }.count { watched(it.id) }
-        return Page(person.id, name, initials(name), directed, acted, seen)
+        return Page(person.id, name, initials(name), directed, acted, seen, person.born, person.died, person.tmdbId)
     }
+
+    private fun entry(person: People.Person, name: String, films: Int): Entry =
+        Entry(person.id, name, initials(name), films, person.born, person.died, person.tmdbId)
 
     /**
      * The id of the person a film's page calls [name], or null when the index knows nobody by exactly that name (in

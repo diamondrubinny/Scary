@@ -14,7 +14,10 @@ For every film of the feed Wikidata is asked for its directors (P57) and cast me
 that each is a person (P31 human) is asked later, of the people kept only (see credits_query). A person is kept with at least MIN_DIRECTED films directed or MIN_ACTED films acted in,
 among the feed's films: fewer makes a page with nothing to browse. Each person has Wikidata's id (two people of the same
 name stay two people), the name in SCARY's five languages where Wikidata has one, and the feed's films they directed
-and acted in. Public facts about public work only: no photo, no birth date, nothing else about the person.
+and acted in. Since the second people release it also has, where Wikidata has them, the year the person was born,
+the year they died, and the person's number at TMDB (so the TV, with the viewer's own TMDB key, can ask TMDB for a
+photo; no photo and no address of one is in this file). Years only, never a day or a month; nobody under
+MIN_AGE_FOR_YEAR gets a year. Public facts about public work, and nothing else about the person.
 
 Facts only, never made up: a film Wikidata lists no cast for has none here. Wikidata does not keep the order of a
 film's credits, so the index says who was in a film, not who starred in it.
@@ -52,6 +55,14 @@ MAX_DROP = 0.10
 REFRESH_DAYS = 30
 BATCH = 120
 ROLES = ("d", "a")
+# The short facts of a person (see facts_query): asked in batches of the people kept, never of everyone.
+FACTS_BATCH = 200
+MIN_YEAR = 1800
+MAX_LIFE = 125
+# A birth year is not published for a person younger than this: a child actor's age is theirs, not the catalog's.
+MIN_AGE_FOR_YEAR = 18
+TMDB_ID = re.compile(r"^[1-9]\d{0,8}$")
+YEAR = re.compile(r"^(\d{4})-\d{2}-\d{2}T")
 PROPERTIES = {"d": "P57", "a": "P161"}
 # A batch Wikidata does not answer for is passed over and asked again by the next run; after more than this many in
 # one run Wikidata is taken to be down, and the run stops with what it learned kept.
@@ -106,6 +117,83 @@ def names_query(qids):
         }}"""
 
 
+def facts_query(qids):
+    """
+    The short facts of a batch of people: the year of birth (P569), the year of death (P570) and the number at TMDB
+    (P4985). Dates are asked with their precision and only those exact to the year or better are taken: "born in the
+    1940s" is not a year of birth. ?gone is the statement of a death itself, so a person whose death is recorded
+    without a usable year is still known to have died (see collect_facts).
+    """
+    values = " ".join("wd:" + q for q in qids)
+    return f"""
+        SELECT ?p ?born ?gone ?died ?tmdb WHERE {{
+          VALUES ?p {{ {values} }}
+          OPTIONAL {{
+            ?p p:P569 ?bs. ?bs a wikibase:BestRank. ?bs psv:P569 ?bv.
+            ?bv wikibase:timeValue ?born. ?bv wikibase:timePrecision ?bp. FILTER(?bp >= 9)
+          }}
+          OPTIONAL {{
+            ?p p:P570 ?gone. ?gone a wikibase:BestRank.
+            OPTIONAL {{
+              ?gone psv:P570 ?dv.
+              ?dv wikibase:timeValue ?died. ?dv wikibase:timePrecision ?dp. FILTER(?dp >= 9)
+            }}
+          }}
+          OPTIONAL {{ ?p wdt:P4985 ?tmdb. }}
+        }}"""
+
+
+def year_of(binding):
+    """The year of a date Wikidata gave ("1948-01-16T00:00:00Z"), or None: a year before the common era is not one."""
+    found = YEAR.match((binding or {}).get("value", ""))
+    return int(found.group(1)) if found else None
+
+
+def collect_facts(rows, today):
+    """
+    {qid: {"b": year, "x": year, "t": number}} from Wikidata's answer, each key only where the fact is sure:
+
+    - a year of birth only when Wikidata has exactly one, from MIN_YEAR on, and the person is MIN_AGE_FOR_YEAR or older;
+    - a year of death only beside a year of birth, when Wikidata has exactly one and it makes a life of 0 to MAX_LIFE;
+    - a person whose death Wikidata records without one usable year gets no year at all: with a year of birth alone
+      the app would list the dead among the living;
+    - the TMDB number only when Wikidata has exactly one.
+
+    Everyone asked about gets an entry, empty when nothing is sure, so what is not known is not asked again daily.
+    """
+    seen = {}
+    for row in rows:
+        person = INDEX.qid((row.get("p") or {}).get("value", ""))
+        if not QID.match(person):
+            continue
+        entry = seen.setdefault(person, {"born": set(), "died": set(), "gone": False, "tmdb": set()})
+        born, died = year_of(row.get("born")), year_of(row.get("died"))
+        if born is not None:
+            entry["born"].add(born)
+        if died is not None:
+            entry["died"].add(died)
+        if (row.get("gone") or {}).get("value"):
+            entry["gone"] = True
+        tmdb = (row.get("tmdb") or {}).get("value", "")
+        if tmdb:
+            # Something that is not a number counts as a second answer: one that cannot be trusted either.
+            entry["tmdb"].add(tmdb if TMDB_ID.match(tmdb) else "")
+    facts = {}
+    for person, entry in seen.items():
+        fact = {}
+        born = next(iter(entry["born"])) if len(entry["born"]) == 1 else None
+        died = next(iter(entry["died"])) if len(entry["died"]) == 1 else None
+        if born is not None and MIN_YEAR <= born <= today.year - MIN_AGE_FOR_YEAR:
+            if not entry["gone"]:
+                fact["b"] = born
+            elif died is not None and born <= died <= min(today.year, born + MAX_LIFE):
+                fact["b"], fact["x"] = born, died
+        if len(entry["tmdb"]) == 1 and "" not in entry["tmdb"]:
+            fact["t"] = int(next(iter(entry["tmdb"])))
+        facts[person] = fact
+    return facts
+
+
 def collect(rows):
     """
     Wikidata's answer for a batch of films, as {imdb: {"d": [qid, ...], "a": [qid, ...]}}. Rows that are not what was
@@ -144,14 +232,23 @@ def collect_names(rows):
 
 def due(imdb, fetched, today):
     """Whether a film's people are asked for again: never asked, or REFRESH_DAYS old, each film on its own day."""
-    if not fetched:
+    return turn_has_come(int(imdb[2:]), fetched, today)
+
+
+def due_person(person, fetched, today):
+    """The same for a person's short facts, by the digits of the Wikidata id: a death is learned within the period."""
+    return turn_has_come(int(person[1:]), fetched, today)
+
+
+def turn_has_come(number, fetched, today):
+    if not fetched or not isinstance(fetched, str):
         return True
     try:
         age = (today - datetime.date.fromisoformat(fetched)).days
     except ValueError:
         return True
-    # Spread over the period by the id's digits, so a day asks for a thirtieth of the films, not for all on one day.
-    return age >= REFRESH_DAYS + int(imdb[2:]) % REFRESH_DAYS - REFRESH_DAYS // 2
+    # Spread over the period by the id's digits, so a day asks for a thirtieth of them, not for all on one day.
+    return age >= REFRESH_DAYS + number % REFRESH_DAYS - REFRESH_DAYS // 2
 
 
 def left_out(path=OVERRIDES):
@@ -190,7 +287,27 @@ def select(credits, feed_ids, excluded=frozenset()):
     return kept
 
 
-def assemble(kept, names, today):
+def sure_facts(fact, today):
+    """
+    A person's facts as they go into the file, checked once more: what the cache holds was written by an earlier run,
+    and a year that was fine then (a 17-year-old's is never kept, but a file can be edited) is held to today's rules.
+    """
+    if not isinstance(fact, dict):
+        return {}
+    out = {}
+    born, died, tmdb = fact.get("b"), fact.get("x"), fact.get("t")
+    whole = lambda v: isinstance(v, int) and not isinstance(v, bool)
+    if whole(born) and MIN_YEAR <= born <= today.year - MIN_AGE_FOR_YEAR:
+        if died is None:
+            out["b"] = born
+        elif whole(died) and born <= died <= min(today.year, born + MAX_LIFE):
+            out["b"], out["x"] = born, died
+    if whole(tmdb) and TMDB_ID.match(str(tmdb)):
+        out["t"] = tmdb
+    return out
+
+
+def assemble(kept, names, today, facts=None):
     """The file: people with an English name, the ones with the most films first, at most MAX_PEOPLE."""
     people = []
     for person, roles in kept.items():
@@ -201,6 +318,7 @@ def assemble(kept, names, today):
         for role in ROLES:
             if roles[role]:
                 entry[role] = roles[role]
+        entry.update(sure_facts((facts or {}).get(person), today))
         people.append(entry)
     people.sort(key=lambda p: (-(len(p.get("d", [])) + len(p.get("a", []))), p["n"]["en"], p["id"]))
     return {"version": VERSION, "source": SOURCE, "generated": today.isoformat(), "people": people[:MAX_PEOPLE]}
@@ -217,7 +335,13 @@ def check(index, feed_ids):
         pid = person["id"]
         assert QID.match(pid) and pid not in seen, pid
         seen.add(pid)
-        assert set(person) <= {"id", "n", "d", "a"}, pid
+        assert set(person) <= {"id", "n", "d", "a", "b", "x", "t"}, pid
+        born, died, tmdb = person.get("b"), person.get("x"), person.get("t")
+        this_year = int(index["generated"][:4])
+        assert all(v is None or (isinstance(v, int) and not isinstance(v, bool)) for v in (born, died, tmdb)), pid
+        assert born is None or MIN_YEAR <= born <= this_year - MIN_AGE_FOR_YEAR, pid
+        assert died is None or (born is not None and born <= died <= min(this_year, born + MAX_LIFE)), pid
+        assert tmdb is None or TMDB_ID.match(str(tmdb)), pid
         assert set(person["n"]) <= set(LANGS) and person["n"].get("en"), pid
         assert all(INDEX.clean(n, MAX_NAME) == n for n in person["n"].values()), pid
         directed, acted = person.get("d", []), person.get("a", [])
@@ -225,13 +349,15 @@ def check(index, feed_ids):
         for films in (directed, acted):
             assert len(films) <= MAX_PERSON_FILMS and len(set(films)) == len(films) and set(films) <= known, pid
     print(f"OK: {len(people)} people; who directed: {sum('d' in p for p in people)}; who acted: {sum('a' in p for p in people)}; "
-          f"with a Hebrew name: {sum('he' in p['n'] for p in people)}", file=sys.stderr)
+          f"with a Hebrew name: {sum('he' in p['n'] for p in people)}; with a year of birth: {sum('b' in p for p in people)}; "
+          f"with a year of death: {sum('x' in p for p in people)}; with a TMDB number: {sum('t' in p for p in people)}", file=sys.stderr)
 
 
 def fetch(feed_ids, today):
     """Every film's people, from the cache where it is fresh and from Wikidata where it is not."""
     cache = read_cache()
     films = cache.get("films", {})
+    facts = cache.get("facts", {})
     asked = [imdb for imdb in feed_ids if due(imdb, films.get(imdb, {}).get("at"), today)]
     print(f"Wikidata people: {len(feed_ids) - len(asked)} films kept from before, {len(asked)} to ask", file=sys.stderr)
     failed = 0
@@ -243,7 +369,7 @@ def fetch(feed_ids, today):
             failed += 1
             print(f"  no answer for {len(batch)} films ({error}); they are asked again by the next run", file=sys.stderr)
             if failed > MAX_FAILED_BATCHES:
-                save(films, cache.get("names", {}), feed_ids)
+                save(films, cache.get("names", {}), feed_ids, facts)
                 sys.exit(f"Wikidata did not answer for {failed} batches. What was learned is kept; the next run carries on.")
             time.sleep(1)
             continue
@@ -252,10 +378,10 @@ def fetch(feed_ids, today):
             films[imdb] = {**answer.get(imdb, {"d": [], "a": []}), "at": today.isoformat()}
         if done % 10 == 0:
             print(f"  {done * BATCH}/{len(asked)}", file=sys.stderr)
-            save(films, cache.get("names", {}), feed_ids)
+            save(films, cache.get("names", {}), feed_ids, facts)
         time.sleep(1)
     # Before the names are asked for: a run that stops there has still learned every film's people.
-    save(films, cache.get("names", {}), feed_ids)
+    save(films, cache.get("names", {}), feed_ids, facts)
     if failed:
         # Said where a person looks (the job's summary): the index goes out without these films' people today.
         print(f"::warning::Wikidata gave no answer for {failed} batches of up to {BATCH} films; their people are asked again by the next run")
@@ -268,13 +394,43 @@ def fetch(feed_ids, today):
             found = collect_names(INDEX.sparql(names_query(batch)))
         except Exception as error:
             # No index without everyone's name; the names that did come are kept, so the next run asks for the rest.
-            save(films, names, feed_ids)
+            save(films, names, feed_ids, facts)
             sys.exit(f"Wikidata did not give the people's names ({error}). What was learned is kept; the next run carries on.")
         for person in batch:
             names[person] = found.get(person, {})
         time.sleep(1)
-    save(films, names, feed_ids)
-    return kept, names
+    save(films, names, feed_ids, facts)
+    facts = fetch_facts(kept, facts, today)
+    save(films, names, feed_ids, facts)
+    return kept, names, facts
+
+
+def fetch_facts(kept, known, today):
+    """
+    The short facts of the people kept: from the cache where they are fresh, from Wikidata where they are not. Unlike
+    the names, the index goes out without them: a batch Wikidata does not answer for keeps what was known before (or
+    nothing) and is asked again by the next run. Returns the facts of the people kept only.
+    """
+    facts = {q: f for q, f in known.items() if q in kept and isinstance(f, dict)}
+    asked = [q for q in kept if due_person(q, facts.get(q, {}).get("at"), today)]
+    print(f"Wikidata facts: {len(kept) - len(asked)} people kept from before, {len(asked)} to ask", file=sys.stderr)
+    failed = 0
+    for batch in INDEX.chunks(asked, FACTS_BATCH):
+        try:
+            found = collect_facts(INDEX.sparql(facts_query(batch), attempts=2), today)
+        except Exception as error:
+            failed += 1
+            print(f"  no facts for {len(batch)} people ({error}); they are asked again by the next run", file=sys.stderr)
+            if failed > MAX_FAILED_BATCHES:
+                break
+            time.sleep(1)
+            continue
+        for person in batch:
+            facts[person] = {**found.get(person, {}), "at": today.isoformat()}
+        time.sleep(1)
+    if failed:
+        print(f"::warning::Wikidata gave no years or TMDB numbers for {failed} batches of up to {FACTS_BATCH} people; they are asked again by the next run")
+    return facts
 
 
 def read_cache():
@@ -286,15 +442,18 @@ def read_cache():
         return {}
     if not isinstance(cache, dict) or not isinstance(cache.get("films", {}), dict) or not isinstance(cache.get("names", {}), dict):
         return {}
+    if not isinstance(cache.get("facts", {}), dict):
+        # A cache from before the facts, or one with something else under that name: the rest of it is still good.
+        cache["facts"] = {}
     return cache
 
 
-def save(films, names, feed_ids):
-    """What Wikidata said so far, for the next run: the feed's films only, and the names already known."""
+def save(films, names, feed_ids, facts):
+    """What Wikidata said so far, for the next run: the feed's films only, the names and the short facts already known."""
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
     # Written beside the file and put in its place whole: it is written many times a run, and half a file is no cache.
     with open(CACHE + ".part", "w", encoding="utf-8") as handle:
-        json.dump({"films": {i: films[i] for i in feed_ids if i in films}, "names": names}, handle)
+        json.dump({"films": {i: films[i] for i in feed_ids if i in films}, "names": names, "facts": facts}, handle)
     os.replace(CACHE + ".part", CACHE)
 
 
@@ -313,8 +472,8 @@ def main():
             check(json.load(handle), feed_ids)
         return
     today = datetime.date.today()
-    kept, names = fetch(feed_ids, today)
-    index = assemble(kept, names, today)
+    kept, names, facts = fetch(feed_ids, today)
+    index = assemble(kept, names, today, facts)
     check(index, feed_ids)
     previous_path = argument("--previous")
     if previous_path and os.path.exists(previous_path):

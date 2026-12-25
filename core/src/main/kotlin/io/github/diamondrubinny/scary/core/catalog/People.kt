@@ -9,12 +9,17 @@ import io.github.diamondrubinny.scary.core.model.Language
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /**
  * The people index (docs/CATALOG_V2_PLAN.md, tools/catalog/build_people.py): the directors and actors of the
  * catalog's films, from Wikidata, so "films by this director" and "films with this actor" need no key. A person is
  * Wikidata's id (two people of one name stay two), a name in the languages Wikidata has, and the catalog's films they
- * directed and acted in. Public facts about public work, and nothing else about anyone.
+ * directed and acted in. Since the index's second release a person may also have the year they were born, the year
+ * they died, and their number at TMDB (docs/PEOPLE_PHOTOS_PLAN.md): years only, and no photo or address of one (with
+ * the viewer's own TMDB key the TV asks TMDB for the photo itself). Public facts about public work, and nothing else.
  *
  * The file comes from the network, so it is read as untrusted, whole: one too large, of another version or with too
  * few people is refused ([CatalogException]). Inside a good file a person who breaks a rule is dropped and counted,
@@ -29,6 +34,11 @@ object People {
     const val MAX_PEOPLE = 8_000
     const val MAX_PERSON_FILMS = 250
     private const val MAX_NAME = 80
+    const val MIN_YEAR = 1800
+
+    /** Nobody lived longer; a "life" beyond it is a wrong entry, and shows no years at all. */
+    const val MAX_LIFE = 125
+    private const val MAX_TMDB_ID = 999_999_999L
     private val idPattern = Regex("^Q[1-9]\\d{0,11}$")
     private val imdbPattern = Regex("^tt\\d{7,8}$")
     private val datePattern = Regex("^\\d{4}-\\d{2}-\\d{2}$")
@@ -43,6 +53,12 @@ object People {
         val names: Map<String, String>,
         val directed: List<String>,
         val acted: List<String>,
+        /** The year the person was born, when the index is sure of it. */
+        val born: Int? = null,
+        /** The year the person died; never without [born]. */
+        val died: Int? = null,
+        /** The person's number at TMDB, to ask TMDB for their photo with the viewer's own key. */
+        val tmdbId: Long? = null,
     ) {
         fun nameIn(language: Language): String = names[language.code] ?: name
 
@@ -82,6 +98,10 @@ object People {
         @SerialName("n") val names: Map<String, String> = emptyMap(),
         @SerialName("d") val directed: List<String> = emptyList(),
         @SerialName("a") val acted: List<String> = emptyList(),
+        // Read as they come: a year or a number of the wrong kind costs the person that fact, never the whole file.
+        @SerialName("b") val born: JsonElement? = null,
+        @SerialName("x") val died: JsonElement? = null,
+        @SerialName("t") val tmdb: JsonElement? = null,
     )
 
     /**
@@ -100,8 +120,10 @@ object People {
         if (file.people.size > MAX_PEOPLE) throw CatalogException(listOf("people index with too many people"))
         val seen = HashSet<String>()
         var dropped = 0
+        // No year lies after the day the index was built.
+        val builtIn = file.generated.take(4).toInt()
         val people = file.people.mapNotNull { entry ->
-            toPerson(entry, knownMovieIds)?.takeIf { seen.add(entry.id) } ?: run {
+            toPerson(entry, knownMovieIds, builtIn)?.takeIf { seen.add(entry.id) } ?: run {
                 dropped++
                 null
             }
@@ -110,7 +132,7 @@ object People {
         return Index(people, file.generated, dropped)
     }
 
-    private fun toPerson(entry: Entry, knownMovieIds: Set<String>): Person? {
+    private fun toPerson(entry: Entry, knownMovieIds: Set<String>, builtIn: Int): Person? {
         if (!idPattern.matches(entry.id)) return null
         if (entry.names.keys.any { it !in languages }) return null
         val names = entry.names.mapValues { (_, name) -> clean(name) ?: return null }
@@ -120,8 +142,25 @@ object People {
         val acted = movieIds(entry.acted, knownMovieIds) ?: return null
         // Nobody is listed for films this TV does not have.
         if (directed.isEmpty() && acted.isEmpty()) return null
-        return Person(entry.id, english, names - Language.EN.code, directed, acted)
+        val (born, died) = years(entry.born.whole(), entry.died.whole(), entry.died != null, builtIn)
+        val tmdbId = entry.tmdb.whole()?.takeIf { it in 1..MAX_TMDB_ID }
+        return Person(entry.id, english, names - Language.EN.code, directed, acted, born, died, tmdbId)
     }
+
+    /**
+     * The years to show, or none: a year of birth from [MIN_YEAR] to the year the index was built; a year of death only
+     * beside one, for a life of 0 to [MAX_LIFE] years. A death that is there but is no such year takes the year of birth
+     * with it: a year of birth alone would list the dead among the living.
+     */
+    private fun years(born: Long?, died: Long?, hasDeath: Boolean, builtIn: Int): Pair<Int?, Int?> {
+        val birth = born?.takeIf { it in MIN_YEAR..builtIn }?.toInt() ?: return null to null
+        if (!hasDeath) return birth to null
+        val death = died?.takeIf { it in birth..minOf(builtIn, birth + MAX_LIFE) }?.toInt() ?: return null to null
+        return birth to death
+    }
+
+    /** A whole number written as a number ("1948" in quotes, 1948.5 and true are not). */
+    private fun JsonElement?.whole(): Long? = (this as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull
 
     /** The films as movie ids, known ones only; null when one of them is no IMDb id at all. */
     private fun movieIds(imdbIds: List<String>, known: Set<String>): List<String>? {

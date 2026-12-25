@@ -916,7 +916,10 @@
     <string name="person_page_sort_year">حسب السنة</string>
     <string name="person_page_sort_rating">حسب التقييم</string>
     <string name="person_page_more_tmdb">المزيد من TMDB</string>
-    <string name="person_page_note">من الأفلام الموجودة في SCARY. مع مفتاح TMDB في الإعدادات تُفتح من هنا أيضًا أفلام من خارج الكتالوج.</string>
+    <string name="person_page_note">من الأفلام الموجودة في SCARY. مع مفتاح TMDB في الإعدادات تظهر صورة، وتُفتح من هنا أيضًا أفلام من خارج الكتالوج.</string>
+    <string name="person_born">مواليد %1$s</string>
+    <string name="person_years">%1$s–%2$s</string>
+    <string name="person_years_spoken">من %1$s إلى %2$s</string>
     <string name="person_page_note_tmdb">من الأفلام الموجودة في SCARY. «المزيد من TMDB» يعرض أيضًا أفلامًا من خارج الكتالوج.</string>
     <string name="person_page_empty_title">لا شيء للعرض</string>
     <string name="person_page_empty_body">لا يمكن فتح أي فيلم لهذا الشخص الآن. السهرة العائلية والأفلام المعلَّمة «ليس لي» تخفيها.</string>

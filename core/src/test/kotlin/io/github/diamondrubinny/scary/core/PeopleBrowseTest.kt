@@ -119,4 +119,22 @@ class PeopleBrowseTest {
         assertEquals("C", PeopleBrowse.initials("Cher"))
         assertEquals("", PeopleBrowse.initials("  1408 "))
     }
+
+    @Test
+    fun `a person's years and TMDB number reach the card, the search and the page`() {
+        val known = People.Index(
+            listOf(carpenter.copy(born = 1948, tmdbId = 11770), craven.copy(born = 1939, died = 2015), curtis),
+            "2026-12-25",
+            dropped = 0,
+        )
+        val directors = PeopleBrowse.entries(known, PeopleBrowse.Role.DIRECTOR, Language.EN, all, PeopleBrowse.Sort.MOST_FILMS)
+        assertEquals(listOf(Triple(1948, null, 11770L), Triple(1939, 2015, null)), directors.map { Triple(it.born, it.died, it.tmdbId) })
+        val found = PeopleBrowse.find(known, "craven", Language.EN, all).single()
+        assertEquals(1939 to 2015, found.born to found.died)
+        val page = PeopleBrowse.page(known.person("Q95008")!!, Language.HE, byId::get, PeopleBrowse.FilmSort.YEAR, { false })!!
+        assertEquals(Triple(1948, null, 11770L), Triple(page.born, page.died, page.tmdbId))
+        // Somebody the index knows nothing more about stays as they were.
+        val actor = PeopleBrowse.entries(known, PeopleBrowse.Role.ACTOR, Language.EN, all, PeopleBrowse.Sort.NAME).first { it.id == "Q106997" }
+        assertEquals(Triple(null, null, null), Triple(actor.born, actor.died, actor.tmdbId))
+    }
 }

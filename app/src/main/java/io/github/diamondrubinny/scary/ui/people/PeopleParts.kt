@@ -22,17 +22,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -43,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import io.github.diamondrubinny.scary.R
 import io.github.diamondrubinny.scary.core.catalog.PeopleBrowse
 import io.github.diamondrubinny.scary.ui.components.CheckIcon
@@ -55,6 +62,51 @@ import io.github.diamondrubinny.scary.ui.theme.scaryLayout
 /** Test tags of the parts the people screens share. */
 const val PERSON_CARD_TAG = "personCard"
 const val PEOPLE_SORT_TAG = "peopleSort"
+const val PERSON_CARD_PHOTO_TAG = "personCardPhoto"
+const val PERSON_YEARS_TAG = "personYears"
+
+/**
+ * Where a person's photo comes from (docs/PEOPLE_PHOTOS_PLAN.md): asked by the number the people index has for them at
+ * TMDB, answered with the photo's address or null (no TMDB key on this TV, no photo, no network). The cards ask only
+ * for the people on screen.
+ */
+fun interface PersonPhotoSource {
+    suspend fun photoOf(tmdbId: Long): String?
+}
+
+/** Null where nobody can be asked (a preview, a test): every person keeps their initials. */
+val LocalPersonPhotos = staticCompositionLocalOf<PersonPhotoSource?> { null }
+
+/** The address of the photo of the person TMDB numbers [tmdbId], once it is known; null until then and when there is none. */
+@Composable
+fun rememberPersonPhoto(tmdbId: Long?): String? {
+    val source = LocalPersonPhotos.current
+    val photo by produceState<String?>(null, tmdbId, source) {
+        value = null
+        value = if (tmdbId != null && source != null) source.photoOf(tmdbId) else null
+    }
+    return photo
+}
+
+/**
+ * A person's years as a card shows them: "1939–2015" for someone who died, the year of birth alone otherwise, null
+ * when the index is sure of neither. No verb: the index does not know who is a he and who is a she, and nobody guesses.
+ * In Hebrew and Arabic the line reads from the right, so the earlier year stands on the right.
+ */
+@Composable
+fun personYears(born: Int?, died: Int?): String? = when {
+    born == null -> null
+    died != null -> stringResource(R.string.person_years, born.toString(), died.toString())
+    else -> stringResource(R.string.person_born, born.toString())
+}
+
+/** The same for a screen reader, which would read a dash as nothing: "1939 to 2015". */
+@Composable
+fun personYearsSpoken(born: Int?, died: Int?): String? = when {
+    born == null -> null
+    died != null -> stringResource(R.string.person_years_spoken, born.toString(), died.toString())
+    else -> stringResource(R.string.person_born, born.toString())
+}
 
 /** The room a person's card takes in a grid or a row. */
 val PersonCardWidth: Dp = 132.dp
@@ -63,7 +115,8 @@ private val AvatarSize = 80.dp
 private val RingGap = 4.dp
 
 /**
- * A director or an actor: a circle with their initials (the index holds no photos), the name, and how many of their
+ * A director or an actor: a circle with their photo, or with their initials when there is none to show (the index
+ * holds no photos; one comes from TMDB with the viewer's own key), the name, their years, and how many of their
  * films would open. The focus is a bone ring around the circle, as the cards were drawn (docs/PEOPLE_PLAN.md); the
  * whole card is the button, so a finger can press the name too.
  */
@@ -76,6 +129,9 @@ fun PersonCard(
     onFocused: () -> Unit = {},
 ) {
     val films = pluralStringResource(R.plurals.people_films, entry.films, entry.films)
+    val years = personYears(entry.born, entry.died)
+    val spoken = listOfNotNull(entry.name, personYearsSpoken(entry.born, entry.died), films).joinToString(", ")
+    val photo = rememberPersonPhoto(entry.tmdbId)
     FocusSurface(
         onClick = onClick,
         modifier = (if (focusRequester != null) modifier.focusRequester(focusRequester) else modifier).testTag(PERSON_CARD_TAG),
@@ -84,7 +140,7 @@ fun PersonCard(
         containerColor = Color.Transparent,
         // The ring around the circle is this card's focus mark: the outline around the whole card stays off.
         focusedBorderColor = Color.Transparent,
-        contentDescription = "${entry.name}, $films",
+        contentDescription = spoken,
         onFocusChanged = { if (it) onFocused() },
     ) { focused ->
         Column(
@@ -92,7 +148,7 @@ fun PersonCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Avatar(entry.initials, AvatarSize, focused)
+            Avatar(entry.initials, AvatarSize, focused, photoUrl = photo)
             BasicText(
                 text = entry.name,
                 // A name may be in the viewer's language or in English: its own letters decide its direction.
@@ -101,6 +157,9 @@ fun PersonCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clearAndSetSemantics { },
             )
+            if (years != null) {
+                BasicText(years, style = ScaryType.Caption, maxLines = 1, modifier = Modifier.clearAndSetSemantics { testTag = PERSON_YEARS_TAG })
+            }
             BasicText(films, style = ScaryType.Caption, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
         }
     }
@@ -126,9 +185,12 @@ fun PeopleStrip(people: List<PeopleBrowse.Entry>, onOpenPerson: (String) -> Unit
     }
 }
 
-/** The circle that stands for a person; [ringed] draws the bone ring around it, a gap away. */
+/**
+ * The circle that stands for a person; [ringed] draws the bone ring around it, a gap away. With a [photoUrl] the photo
+ * lies over the initials, which stay as they are until it has loaded and when it cannot be.
+ */
 @Composable
-fun Avatar(initials: String, size: Dp, ringed: Boolean, modifier: Modifier = Modifier) {
+fun Avatar(initials: String, size: Dp, ringed: Boolean, modifier: Modifier = Modifier, photoUrl: String? = null) {
     Box(
         modifier = modifier
             .size(size + RingGap * 2)
@@ -145,8 +207,21 @@ fun Avatar(initials: String, size: Dp, ringed: Boolean, modifier: Modifier = Mod
             maxLines = 1,
             modifier = Modifier.clearAndSetSemantics { },
         )
+        if (photoUrl != null) {
+            AsyncImage(
+                model = photoUrl,
+                // The name beside it says who this is.
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                // TMDB's portraits are taller than wide: the cut keeps the head, not the middle of the picture.
+                alignment = PhotoAlignment,
+                modifier = Modifier.matchParentSize().testTag(PERSON_CARD_PHOTO_TAG),
+            )
+        }
     }
 }
+
+private val PhotoAlignment = BiasAlignment(horizontalBias = 0f, verticalBias = -0.6f)
 
 /**
  * One of a few ways to order a list: the chosen one is filled bone with a check mark, so the choice does not rest on

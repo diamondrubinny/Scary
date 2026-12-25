@@ -30,6 +30,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -193,7 +194,7 @@ private fun Header(
     val narrow = scaryLayout.narrow
     Column(Modifier.fillMaxWidth().padding(horizontal = SidePadding).padding(top = 6.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Avatar(page.initials, if (narrow) 64.dp else PageAvatar, ringed = false)
+            Avatar(page.initials, if (narrow) 64.dp else PageAvatar, ringed = false, photoUrl = rememberPersonPhoto(page.tmdbId))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 BasicText(roles, style = ScaryType.Eyebrow)
                 BasicText(
@@ -203,6 +204,16 @@ private fun Header(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag(PERSON_PAGE_NAME_TAG).semantics { heading() },
                 )
+                val years = personYears(page.born, page.died)
+                val yearsSpoken = personYearsSpoken(page.born, page.died)
+                if (years != null && yearsSpoken != null) {
+                    BasicText(
+                        years,
+                        style = ScaryType.Caption.copy(color = ScaryColors.BoneDim),
+                        maxLines = 1,
+                        modifier = Modifier.testTag(PERSON_YEARS_TAG).semantics { contentDescription = yearsSpoken },
+                    )
+                }
                 BasicText(count, style = ScaryType.Caption, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                 BasicText(
                     stringResource(if (onMoreFromTmdb != null) R.string.person_page_note_tmdb else R.string.person_page_note),

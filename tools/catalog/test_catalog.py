@@ -45,6 +45,20 @@ def label(person, lang, name):
     return {"p": {"value": WD + person}, "label": {"xml:lang": lang, "value": name}}
 
 
+def fact(person, born=None, died=None, gone=None, tmdb=None):
+    """One row of facts_query's answer. A death with a year is a statement too, so [died] sets ?gone unless told not to."""
+    out = {"p": {"value": WD + person}}
+    if born:
+        out["born"] = {"value": born}
+    if died:
+        out["died"] = {"value": died}
+    if gone if gone is not None else bool(died):
+        out["gone"] = {"value": WD + "statement/" + person + "-death"}
+    if tmdb:
+        out["tmdb"] = {"value": tmdb}
+    return out
+
+
 def article(film, name, site=HEBREW_WIKIPEDIA):
     return {"f": {"value": WD + film}, "name": {"value": name}, "site": {"value": site}}
 
@@ -257,6 +271,84 @@ class PeopleRules(unittest.TestCase):
         with self.assertRaises(AssertionError):
             PEOPLE.check(index, feed_ids)
 
+    def test_years_are_kept_only_where_they_are_sure(self):
+        today = datetime.date(2026, 12, 25)
+        facts = PEOPLE.collect_facts([
+            fact("Q1", born="1948-01-16T00:00:00Z", tmdb="11770"),                       # living: the year of birth
+            fact("Q2", born="1939-08-02T00:00:00Z", died="2015-08-30T00:00:00Z"),        # both years
+            fact("Q3", born="1940-01-01T00:00:00Z"), fact("Q3", born="1941-01-01T00:00:00Z"),   # two years of birth: none
+            fact("Q4", born="1930-05-05T00:00:00Z", gone=True),                          # died, no usable year: no year at all
+            fact("Q5", born="1930-05-05T00:00:00Z", died="2001-01-01T00:00:00Z"),
+            fact("Q5", born="1930-05-05T00:00:00Z", died="2002-01-01T00:00:00Z"),        # two years of death: no year at all
+            fact("Q6", born="2012-03-03T00:00:00Z", tmdb="77"),                          # a child: no year, the number stays
+            fact("Q7", born="1950-01-01T00:00:00Z", died="1949-01-01T00:00:00Z"),        # died before born
+            fact("Q8", born="1850-01-01T00:00:00Z", died="1990-01-01T00:00:00Z"),        # a life of 140 years
+            fact("Q9", born="-0044-03-15T00:00:00Z"),                                    # before the common era
+            fact("Q10", died="1999-01-01T00:00:00Z"),                                    # a death and no birth
+            fact("Q11", born="1960-01-01T00:00:00Z", tmdb="5"), fact("Q11", born="1960-01-01T00:00:00Z", tmdb="6"),
+            fact("Q12", born="1970-06-01T00:00:00Z", tmdb="12; rm -rf"),                 # not a number
+            fact("Q13", born="1799-01-01T00:00:00Z"),
+            fact("Q14"),                                                                 # nothing known
+            {"p": {"value": "not an id"}, "born": {"value": "1950-01-01T00:00:00Z"}},
+        ], today)
+        self.assertEqual(facts["Q1"], {"b": 1948, "t": 11770})
+        self.assertEqual(facts["Q2"], {"b": 1939, "x": 2015})
+        for person in ("Q3", "Q4", "Q5", "Q7", "Q8", "Q9", "Q10", "Q13", "Q14"):
+            self.assertEqual(facts[person], {}, person)
+        self.assertEqual(facts["Q6"], {"t": 77})
+        self.assertEqual(facts["Q11"], {"b": 1960})      # two TMDB numbers: none
+        self.assertEqual(facts["Q12"], {"b": 1970})
+        self.assertEqual(len(facts), 14)
+        # The person turning eighteen this year gets the year; the one a year younger does not.
+        edge = PEOPLE.collect_facts([fact("Q1", born="2008-12-31T00:00:00Z"), fact("Q2", born="2009-01-01T00:00:00Z")], today)
+        self.assertEqual(edge, {"Q1": {"b": 2008}, "Q2": {}})
+
+    def test_dates_are_asked_with_their_precision(self):
+        query = PEOPLE.facts_query(["Q95008", "Q223992"])
+        self.assertIn("VALUES ?p { wd:Q95008 wd:Q223992 }", query)
+        # "Born in the 1940s" (precision 8) is not a year of birth; a year (9) or better is.
+        self.assertEqual(query.count("FILTER(?bp >= 9)"), 1)
+        self.assertEqual(query.count("FILTER(?dp >= 9)"), 1)
+        self.assertEqual(query.count("wikibase:BestRank"), 2)
+        self.assertIn("?p wdt:P4985 ?tmdb.", query)
+        self.assertEqual(query.count("{"), query.count("}"))
+
+    def test_facts_reach_the_file_and_pass_its_rules(self):
+        feed_ids = [f"tt{n:07d}" for n in range(1, 2001)]
+        today = datetime.date(2026, 12, 25)
+        kept = {f"Q{n}": {"d": feed_ids[n:n + 3], "a": []} for n in range(1, PEOPLE.MIN_PEOPLE + 6)}
+        names = {person: {"en": "Person " + person} for person in kept}
+        facts = {
+            "Q1": {"b": 1948, "t": 11770, "at": "2026-12-25"},
+            "Q2": {"b": 1939, "x": 2015, "at": "2026-12-25"},
+            "Q3": {"b": 2012, "at": "2026-12-25"},                 # a cache from before the person's age was looked at
+            "Q4": {"b": "1950", "x": True, "t": -3},               # an edited cache
+            "Q5": {"x": 2001},                                     # a death without a birth
+            "Q6": "1950",
+        }
+        index = PEOPLE.assemble(kept, names, today, facts)
+        by_id = {p["id"]: p for p in index["people"]}
+        self.assertEqual((by_id["Q1"]["b"], by_id["Q1"]["t"]), (1948, 11770))
+        self.assertNotIn("x", by_id["Q1"])
+        self.assertEqual((by_id["Q2"]["b"], by_id["Q2"]["x"]), (1939, 2015))
+        self.assertNotIn("at", by_id["Q1"])                        # when it was asked stays in the cache
+        for person in ("Q3", "Q4", "Q5", "Q6", "Q7"):
+            self.assertEqual(set(by_id[person]) - {"id", "n", "d", "a"}, set(), person)
+        PEOPLE.check(index, feed_ids)
+        self.assertEqual(PEOPLE.assemble(kept, names, today)["people"][0].get("b"), None)   # no facts: the first release's file
+        for bad in ({"b": 2012}, {"x": 2015}, {"b": 1950, "x": 1949}, {"b": "1950"}, {"t": 0}, {"b": 1850, "x": 1990}, {"photo": "x"}):
+            broken = json.loads(json.dumps(index))
+            next(p for p in broken["people"] if p["id"] == "Q10").update(bad)    # Q10 has no facts of its own
+            with self.assertRaises(AssertionError, msg=str(bad)):
+                PEOPLE.check(broken, feed_ids)
+
+    def test_a_person_is_asked_about_again_only_when_their_turn_comes(self):
+        today = datetime.date(2026, 12, 25)
+        self.assertTrue(PEOPLE.due_person("Q95008", None, today))
+        self.assertTrue(PEOPLE.due_person("Q95008", 20261224, today))
+        self.assertFalse(PEOPLE.due_person("Q95008", "2026-12-24", today))
+        self.assertTrue(PEOPLE.due_person("Q95008", "2026-09-01", today))
+
 
 class PeopleFromWikidata(unittest.TestCase):
     """fetch() against a Wikidata that is played here. The first real runs (24 and 25 Dec 2026) never got an answer."""
@@ -272,11 +364,23 @@ class PeopleFromWikidata(unittest.TestCase):
         PEOPLE.INDEX.sparql, PEOPLE.time.sleep, PEOPLE.CACHE = self.real
         self.folder.cleanup()
 
-    def play(self, credits, names=lambda query: []):
+    def play(self, credits, names=lambda query: [], facts=lambda query: []):
         def answer(query, attempts=4):
             self.asked.append(query)
+            if "P569" in query:
+                return facts(query)
             return names(query) if "rdfs:label" in query else credits(query)
         PEOPLE.INDEX.sparql = answer
+
+    def three_directors(self):
+        """A feed of three films that Q1, Q2 and Q3 directed together, so all three are kept."""
+        feed = [f"tt{n:07d}" for n in range(1, 4)]
+        def credits(query):
+            if "wdt:P57" not in query:
+                return []
+            return [{"imdb": {"value": imdb}, "p": {"value": WD + person}} for imdb in feed for person in ("Q1", "Q2", "Q3")]
+        names = lambda query: [label(person, "en", "Person " + person) for person in ("Q1", "Q2", "Q3")]
+        return feed, credits, names
 
     def cached(self):
         with open(PEOPLE.CACHE, encoding="utf-8") as handle:
@@ -302,7 +406,7 @@ class PeopleFromWikidata(unittest.TestCase):
         self.play(credits, lambda query: [label("Q95008", "en", "John Carpenter")])
         feed = ["tt0077651"] + [f"tt{n:07d}" for n in range(1, 4)]
         today = datetime.date(2026, 12, 25)
-        kept, names = PEOPLE.fetch(feed, today)
+        kept, names, facts = PEOPLE.fetch(feed, today)
         films = self.cached()["films"]
         self.assertEqual(films["tt0077651"], {"d": ["Q95008"], "a": ["Q106997"], "at": "2026-12-25"})
         # A film Wikidata lists nobody for is remembered as that.
@@ -370,6 +474,55 @@ class PeopleFromWikidata(unittest.TestCase):
         # The names that did come are kept too, so the next run asks only for the rest.
         self.assertEqual(cache["names"]["Q1"], {"en": "John Carpenter"})
         self.assertNotIn("Q240", cache["names"])
+
+    def test_years_and_tmdb_numbers_are_asked_of_the_people_kept_and_remembered(self):
+        feed, credits, names = self.three_directors()
+        answer = lambda query: [fact("Q1", born="1948-01-16T00:00:00Z", tmdb="11770"),
+                                fact("Q2", born="1939-08-02T00:00:00Z", died="2015-08-30T00:00:00Z")]
+        self.play(credits, names, answer)
+        kept, found, facts = PEOPLE.fetch(feed, datetime.date(2026, 12, 25))
+        self.assertEqual(facts["Q1"], {"b": 1948, "t": 11770, "at": "2026-12-25"})
+        self.assertEqual(facts["Q2"], {"b": 1939, "x": 2015, "at": "2026-12-25"})
+        self.assertEqual(facts["Q3"], {"at": "2026-12-25"})        # nothing known is remembered as that
+        self.assertEqual(self.cached()["facts"], facts)
+        asked = [query for query in self.asked if "P569" in query]
+        self.assertEqual(len(asked), 1)
+        self.assertIn("VALUES ?p { wd:Q1 wd:Q2 wd:Q3 }", asked[0])
+        # The next day nobody's turn has come: Wikidata is not asked about them again.
+        self.asked.clear()
+        kept, found, again = PEOPLE.fetch(feed, datetime.date(2026, 12, 26))
+        self.assertEqual([query for query in self.asked if "P569" in query], [])
+        self.assertEqual(again, facts)
+
+    def test_years_that_do_not_come_never_cost_the_index(self):
+        feed, credits, names = self.three_directors()
+        def down(query):
+            raise OSError("timed out")
+        self.play(credits, names, down)
+        kept, found, facts = PEOPLE.fetch(feed, datetime.date(2026, 12, 25))
+        self.assertEqual(set(kept), {"Q1", "Q2", "Q3"})
+        self.assertEqual(facts, {})                                # asked again by the next run
+        index = PEOPLE.assemble(kept, found, datetime.date(2026, 12, 25), facts)
+        self.assertEqual([set(p) for p in index["people"]], [{"id", "n", "d"}] * 3)
+
+    def test_what_was_known_stays_when_wikidata_does_not_answer(self):
+        feed, credits, names = self.three_directors()
+        self.play(credits, names, lambda query: [fact("Q1", born="1948-01-16T00:00:00Z")])
+        PEOPLE.fetch(feed, datetime.date(2026, 9, 1))
+        def down(query):
+            raise OSError("timed out")
+        self.play(credits, names, down)
+        kept, found, facts = PEOPLE.fetch(feed, datetime.date(2026, 12, 25))
+        self.assertEqual(facts["Q1"], {"b": 1948, "at": "2026-09-01"})
+
+    def test_a_cache_from_before_the_facts_is_still_used(self):
+        os.makedirs(os.path.dirname(PEOPLE.CACHE))
+        with open(PEOPLE.CACHE, "w", encoding="utf-8") as handle:
+            json.dump({"films": {"tt0000001": {"d": [], "a": [], "at": "2026-12-24"}}, "names": {}, "facts": ["not", "facts"]}, handle)
+        self.play(lambda query: self.fail("the film was asked for yesterday"))
+        kept, found, facts = PEOPLE.fetch(["tt0000001"], datetime.date(2026, 12, 25))
+        self.assertEqual((kept, facts), ({}, {}))
+        self.assertEqual(self.cached()["facts"], {})
 
     def test_a_cache_that_cannot_be_read_is_started_again(self):
         os.makedirs(os.path.dirname(PEOPLE.CACHE))

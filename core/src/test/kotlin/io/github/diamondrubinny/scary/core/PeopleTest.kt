@@ -94,4 +94,75 @@ class PeopleTest {
         val crowd = """{"version":1,"generated":"2026-12-19","people":[${(1..People.MAX_PEOPLE + 1).joinToString(",") { """{"id":"Q$it"}""" }}]}"""
         assertTrue("too many people", refused(crowd))
     }
+
+    /** A director of films 1 to 3 with extra keys, as the index's second release writes them. */
+    private fun withFacts(n: Int, facts: String) = """{"id":"Q$n","n":{"en":"Person $n"},"d":[${list(listOf(1, 2, 3))}],$facts}"""
+
+    @Test
+    fun `years and the TMDB number are read where they are sure`() {
+        val result = People.parse(
+            index(
+                listOf(
+                    withFacts(901, """"b":1948,"t":11770"""),
+                    withFacts(902, """"b":1939,"x":2015"""),
+                    withFacts(903, """"t":77"""),
+                ),
+            ),
+            known,
+        )
+        val living = result.person("Q901")!!
+        assertEquals(Triple(1948, null, 11770L), Triple(living.born, living.died, living.tmdbId))
+        val dead = result.person("Q902")!!
+        assertEquals(Triple(1939, 2015, null), Triple(dead.born, dead.died, dead.tmdbId))
+        val unknown = result.person("Q903")!!
+        assertEquals(Triple(null, null, 77L), Triple(unknown.born, unknown.died, unknown.tmdbId))
+        // The index's first release has none of this, and reads as it always did.
+        val plain = result.person("Q1")!!
+        assertEquals(Triple(null, null, null), Triple(plain.born, plain.died, plain.tmdbId))
+        assertEquals(0, result.dropped)
+    }
+
+    @Test
+    fun `a wrong year costs the person the years, never the person or the file`() {
+        val cases = mapOf(
+            // A death without one usable year takes the year of birth with it: the dead are not listed as living.
+            910 to """"b":1930,"x":"2001"""",
+            911 to """"b":1930,"x":1929""",
+            912 to """"b":1850,"x":1990""",
+            913 to """"b":1930,"x":2027""",
+            914 to """"b":1930,"x":true""",
+            915 to """"b":1930,"x":{"year":2001}""",
+            // A death and no birth.
+            916 to """"x":2001""",
+            // No year of birth that can be shown.
+            917 to """"b":1799""",
+            918 to """"b":2027""",
+            919 to """"b":"1948"""",
+            920 to """"b":1948.5""",
+            921 to """"b":[1948]""",
+            922 to """"b":-1948""",
+        )
+        val result = People.parse(index(cases.map { (n, facts) -> withFacts(n, facts) }), known)
+        for (n in cases.keys) {
+            val person = result.person("Q$n")
+            assertTrue("Q$n is still listed", person != null)
+            assertEquals("Q$n", null to null, person!!.born to person.died)
+        }
+        assertEquals(0, result.dropped)
+        // The edges that are fine: born in the year the index was built, died the same year, a life of 125 years.
+        val edges = People.parse(
+            index(listOf(withFacts(930, """"b":2026,"x":2026"""), withFacts(931, """"b":1800,"x":1925"""))),
+            known,
+        )
+        assertEquals(2026 to 2026, edges.person("Q930")!!.let { it.born to it.died })
+        assertEquals(1800 to 1925, edges.person("Q931")!!.let { it.born to it.died })
+    }
+
+    @Test
+    fun `a TMDB number of the wrong kind is not a number`() {
+        val cases = listOf(""""t":0""", """"t":-5""", """"t":"11770"""", """"t":1000000000""", """"t":1.5""", """"t":null""", """"t":{"id":1}""")
+        val result = People.parse(index(cases.mapIndexed { i, facts -> withFacts(940 + i, facts) }), known)
+        for (i in cases.indices) assertNull(cases[i], result.person("Q${940 + i}")!!.tmdbId)
+        assertEquals(0, result.dropped)
+    }
 }
