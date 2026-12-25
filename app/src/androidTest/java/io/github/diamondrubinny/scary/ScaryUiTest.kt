@@ -1653,6 +1653,46 @@ class ScaryUiTest {
         waitFor(heroButton and isFocused())
     }
 
+    /**
+     * Left and Right stay in the row they are pressed in (seen on a TV, 25 Dec 2026: moving along a row, the focus
+     * sometimes went to another row). The apps row is walked past both its ends, whichever way the language reads:
+     * past an end, the nearest thing further that way is a film of a neighbouring row or a button of the top bar, and
+     * the focus used to go there. It also still moves inside the row.
+     */
+    @Test
+    fun leftAndRightPastTheEndsOfARowStayInThatRow() {
+        waitForHomeFocus()
+        val container = (rule.activity.application as ScaryApplication).container
+        val viewModel = ViewModelProvider(rule.activity, HomeViewModel.factory(container))[HomeViewModel::class.java]
+        // One more than the row's tiles: "Set as home" may stand before them.
+        val tiles = viewModel.uiState.value.rows.filterIsInstance<HomeRow.Apps>().single().tiles.size + 1
+        val inApps = hasAnyAncestor(hasTestTag(rowTag("apps")))
+        val tile = inApps and SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus)
+        rule.onNodeWithTag(HOME_ROWS_TAG).performScrollToKey("apps")
+        rule.onNodeWithTag(rowTag("apps")).performScrollToIndex(0)
+        waitFor(tile)
+        rule.onAllNodes(tile)[0].performSemanticsAction(SemanticsActions.RequestFocus)
+        rule.waitForIdle()
+        fun focusedTile() = rule.onAllNodes(isFocused() and inApps).fetchSemanticsNodes().singleOrNull()
+            ?.config?.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+        assertTrue("a tile of the apps row has the focus", focusedTile() != null)
+        val visited = mutableSetOf<String>()
+        listOf(KeyEvent.KEYCODE_DPAD_RIGHT to "Right", KeyEvent.KEYCODE_DPAD_LEFT to "Left").forEach { (key, name) ->
+            repeat(tiles + 2) { press ->
+                pressKey(key)
+                val now = focusedTile()
+                if (now == null) {
+                    val focused = rule.onAllNodes(isFocused()).fetchSemanticsNodes().joinToString { it.config.toString().take(FOCUS_DESCRIPTION_CHARS) }
+                    throw AssertionError("$name, press ${press + 1} of ${tiles + 2}: the focus left the apps row for: $focused")
+                }
+                visited += now
+            }
+        }
+        // With two tiles or more on the row, the walk went through more than one of them.
+        val shown = rule.onAllNodes(tile).fetchSemanticsNodes().size
+        assertTrue("Left and Right still move along the row (tiles in view: $shown, focused on the way: $visited)", shown < 2 || visited.size >= 2)
+    }
+
     @Test
     fun goingDownAFilmPageAndBackUpBringsItsTitleBack() {
         waitForHomeFocus()

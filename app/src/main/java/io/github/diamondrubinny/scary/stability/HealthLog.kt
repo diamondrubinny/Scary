@@ -58,6 +58,12 @@ object HealthLog {
         val startup: String? = null,
         /** "02.12 15:49 · 250 ms": the moving background was held still, and how long this TV took per frame. */
         val drawing: String? = null,
+        /**
+         * "4 · 1 · 0", counted since SCARY was opened and kept nowhere: Left or Right presses stopped at the end of a
+         * home row, then how often the focus was lost on the home screen and put back on a card, or on the top film.
+         * A focus seen jumping between rows with all three at zero has another cause than these.
+         */
+        val focus: String? = null,
     )
 
     fun read(context: Context): Report {
@@ -72,7 +78,19 @@ object HealthLog {
             prefs.getString(FILM_QUALITY, null),
             startupLine(prefs.getString(STARTS, null)),
             prefs.getString(DRAWING, null),
+            focusCounts.joinToString(" · ") { it.get().toString() },
         )
+    }
+
+    /** See [Report.focus]: one count for each of [FOCUS_ROW_END], [FOCUS_BACK_TO_CARD] and [FOCUS_BACK_TO_TOP]. */
+    private val focusCounts = List(3) { java.util.concurrent.atomic.AtomicInteger(0) }
+    const val FOCUS_ROW_END = 0
+    const val FOCUS_BACK_TO_CARD = 1
+    const val FOCUS_BACK_TO_TOP = 2
+
+    /** One more of [what] happened to the focus on the home screen. Only a count, in memory. */
+    fun countFocus(what: Int) {
+        focusCounts.getOrNull(what)?.incrementAndGet()
     }
 
     fun clear(context: Context) = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit { clear() }
