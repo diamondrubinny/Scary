@@ -131,6 +131,8 @@ fun DetailsScreen(
     franchise: FranchiseUi? = null,
     onLoadFranchise: (Movie) -> Unit = {},
     onFranchiseToBucket: ((List<Movie>) -> Unit)? = null,
+    /** The page of the film's series, when the series comes from the catalog's own index (by that index's id). */
+    onOpenFilmSeries: ((String) -> Unit)? = null,
     /** OK on an actor's name: their films. Null where there is nowhere to open them. */
     onOpenPerson: ((String) -> Unit)? = null,
     /** The film's actors with their photos and its companies, from TMDB; null until it answered, or without a key. */
@@ -474,8 +476,9 @@ fun DetailsScreen(
                         }
                     }
                 }
-                // The whole series, in the order the films came out (TMDB, with the viewer's key). The film whose page
-                // this is stays in its place, so the order reads at a glance; OK on it does nothing.
+                // The whole series, in the order the films came out (TMDB with the viewer's key, else the catalog's
+                // own index). The film whose page this is stays in its place, so the order reads at a glance; OK on
+                // it does nothing.
                 if (franchise != null && franchise.movies.size >= 2 && !isLocked(movie)) {
                     BasicText(
                         text = stringResource(R.string.row_franchise, franchise.name),
@@ -484,12 +487,28 @@ fun DetailsScreen(
                             .padding(start = SidePadding, end = SidePadding, top = 20.dp)
                             .semantics { heading() },
                     )
-                    if (onFranchiseToBucket != null) {
-                        ScaryButton(
-                            text = stringResource(R.string.action_franchise_bucket),
-                            onClick = { onFranchiseToBucket(franchise.movies) },
-                            modifier = Modifier.padding(start = SidePadding, end = SidePadding, top = 8.dp).testTag(FRANCHISE_BUCKET_TAG),
-                        )
+                    val seriesId = franchise.seriesId.takeIf { onOpenFilmSeries != null }
+                    if (onFranchiseToBucket != null || seriesId != null) {
+                        FlowRow(
+                            modifier = Modifier.padding(start = SidePadding, end = SidePadding, top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (onFranchiseToBucket != null) {
+                                ScaryButton(
+                                    text = stringResource(R.string.action_franchise_bucket),
+                                    onClick = { onFranchiseToBucket(franchise.movies) },
+                                    modifier = Modifier.testTag(FRANCHISE_BUCKET_TAG),
+                                )
+                            }
+                            if (seriesId != null && onOpenFilmSeries != null) {
+                                ScaryButton(
+                                    text = stringResource(R.string.action_open_film_series),
+                                    onClick = { onOpenFilmSeries(seriesId) },
+                                    modifier = Modifier.testTag(FRANCHISE_PAGE_TAG),
+                                )
+                            }
+                        }
                     }
                     LazyRow(
                         modifier = Modifier.testTag(FRANCHISE_ROW_TAG),
@@ -547,6 +566,7 @@ private const val MAX_CAST_SHOWN = 6
 /** The film's whole series on its page, and the button that puts it in the bucket list. */
 const val FRANCHISE_ROW_TAG = "franchiseRow"
 const val FRANCHISE_BUCKET_TAG = "franchiseBucket"
+const val FRANCHISE_PAGE_TAG = "franchisePage"
 
 /** The "More from this director" row on a film's page. */
 const val BY_DIRECTOR_ROW_TAG = "byDirectorRow"

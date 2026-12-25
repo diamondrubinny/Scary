@@ -13,6 +13,7 @@ import io.github.diamondrubinny.scary.ui.browse.BROWSE_FILTER_KIND_TAG
 import io.github.diamondrubinny.scary.ui.browse.BROWSE_SCREEN_TAG
 import io.github.diamondrubinny.scary.ui.components.BROWSE_NAV_TAG
 import io.github.diamondrubinny.scary.ui.components.BUCKET_BUTTON_TAG
+import io.github.diamondrubinny.scary.ui.components.FILM_SERIES_NAV_TAG
 import io.github.diamondrubinny.scary.ui.components.MORE_NAV_TAG
 import io.github.diamondrubinny.scary.ui.components.MY_LIST_NAV_TAG
 import io.github.diamondrubinny.scary.ui.components.tabTag
@@ -72,6 +73,8 @@ import io.github.diamondrubinny.scary.ui.home.CREDIT_KEY
 import io.github.diamondrubinny.scary.ui.components.NAV_WORD_TAG
 import io.github.diamondrubinny.scary.ui.components.PEOPLE_NAV_TAG
 import io.github.diamondrubinny.scary.ui.people.PEOPLE_SCREEN_TAG
+import io.github.diamondrubinny.scary.ui.series.FILM_SERIES_SCREEN_TAG
+import io.github.diamondrubinny.scary.ui.series.FILM_SERIES_STATUS_TAG
 import io.github.diamondrubinny.scary.ui.people.PEOPLE_STATUS_TAG
 import io.github.diamondrubinny.scary.ui.settings.SETTINGS_JUMP_TAG
 import io.github.diamondrubinny.scary.ui.settings.settingsJumpTag
@@ -551,6 +554,23 @@ class ScaryUiTest {
         rule.onNode(hasTestTag(PEOPLE_NAV_TAG)).performClick()
         waitFor(hasTestTag(PEOPLE_SCREEN_TAG))
         waitFor(hasTestTag(PEOPLE_STATUS_TAG))
+        pressBack()
+        waitForHome()
+    }
+
+    /**
+     * "Film series" on the line "More" opens (docs/FILM_SERIES_PLAN.md): the list when this TV has the film series
+     * index, the offer to fetch the catalog when it has none yet. Back returns to the home screen.
+     */
+    @Test
+    fun filmSeriesOpenFromTheMoreLine() {
+        // As with "Surprise": "More" is pressed once the first focus has landed, or its line would close again.
+        waitForHomeFocus()
+        rule.onNodeWithTag(MORE_NAV_TAG).performClick()
+        waitFor(hasTestTag(FILM_SERIES_NAV_TAG))
+        rule.onNodeWithTag(FILM_SERIES_NAV_TAG).performClick()
+        waitFor(hasTestTag(FILM_SERIES_SCREEN_TAG))
+        waitFor(hasTestTag(FILM_SERIES_STATUS_TAG))
         pressBack()
         waitForHome()
     }

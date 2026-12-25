@@ -19,6 +19,7 @@ import io.github.diamondrubinny.scary.core.model.Catalog
 import io.github.diamondrubinny.scary.core.model.Language
 import io.github.diamondrubinny.scary.core.model.Movie
 import io.github.diamondrubinny.scary.core.catalog.OriginFilter
+import io.github.diamondrubinny.scary.core.catalog.FilmSeries
 import io.github.diamondrubinny.scary.core.catalog.People
 import io.github.diamondrubinny.scary.core.sync.RefreshPolicy
 import io.github.diamondrubinny.scary.core.sync.RefreshState
@@ -162,6 +163,35 @@ class CatalogRepository(
         peopleVersion = version
         peopleFilms = films
         peopleIndex = index
+        index
+    }
+
+    private val seriesMutex = Mutex()
+    private var seriesVersion: String? = null
+    private var seriesFilms: List<Movie>? = null
+    private var seriesIndex: FilmSeries.Index? = null
+
+    /**
+     * The film series the library's films belong to (core FilmSeries, docs/FILM_SERIES_PLAN.md), from the index the
+     * catalog's manifest vouched for; null until one arrived or when it is not usable, and the screens that list
+     * series then say so. Read again when a newer index or a newer library is in use.
+     */
+    suspend fun filmSeries(): FilmSeries.Index? = seriesMutex.withLock {
+        val films = loadIndex()
+        val version = feed.seriesVersion() ?: return@withLock null
+        if (version == seriesVersion && films === seriesFilms) return@withLock seriesIndex
+        val index = withContext(Dispatchers.Default) {
+            val text = feed.seriesText() ?: return@withContext null
+            try {
+                FilmSeries.parse(text, films.mapTo(HashSet()) { it.id })
+            } catch (e: CatalogException) {
+                Log.w(TAG, "The film series index is not usable: ${e.problems.take(2)}")
+                null
+            }
+        }
+        seriesVersion = version
+        seriesFilms = films
+        seriesIndex = index
         index
     }
 

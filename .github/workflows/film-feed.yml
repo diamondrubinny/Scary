@@ -73,7 +73,16 @@ jobs:
           key: catalog-people-${{ github.run_id }}
           restore-keys: catalog-people-
 
-      - name: People, and the second generation's files
+      # A cache of its own: a cache is told apart by its paths too, so a second path beside the people's file would
+      # have thrown away what is known of 10,000 films' people.
+      - name: What Wikidata said about the films' series before
+        uses: actions/cache@v4
+        with:
+          path: tools/catalog/.cache/wikidata-series.json
+          key: catalog-series-${{ github.run_id }}
+          restore-keys: catalog-series-
+
+      - name: People, film series, and the second generation's files
         continue-on-error: true
         run: |
           set -eo pipefail
@@ -85,7 +94,26 @@ jobs:
             echo "No people index was published yet."
           fi
           python3 -I tools/catalog/build_people.py --feed dist/feed.json --out dist/people.json "${previous[@]}"
-          python3 -I tools/catalog/publish.py --feed dist/feed.json --people dist/people.json --out dist/v2
+          # The film series (docs/FILM_SERIES_PLAN.md) may fail on their own: the catalog and the people then go out
+          # as before, without them, and a TV keeps the series file it has.
+          series=()
+          previous_series=()
+          if gh release download film-feed --pattern series-v1.json.gz --dir dist/previous; then
+            gunzip -kf dist/previous/series-v1.json.gz
+            previous_series=(--previous dist/previous/series-v1.json)
+          else
+            echo "No series index was published yet."
+          fi
+          if python3 -I tools/catalog/build_series.py --feed dist/feed.json --out dist/series.json "${previous_series[@]}"; then
+            series=(--series dist/series.json)
+          else
+            echo "::warning::The film series index was not built; the catalog and the people index go out without it"
+          fi
+          python3 -I tools/catalog/publish.py --feed dist/feed.json --people dist/people.json "${series[@]}" --out dist/v2
+          files=(dist/v2/catalog-v2.json.gz dist/v2/people-v1.json.gz)
+          if [ -f dist/v2/series-v1.json.gz ]; then
+            files+=(dist/v2/series-v1.json.gz)
+          fi
           # The manifest last: it never names a file that is not there yet.
-          gh release upload film-feed dist/v2/catalog-v2.json.gz dist/v2/people-v1.json.gz --clobber
+          gh release upload film-feed "${files[@]}" --clobber
           gh release upload film-feed dist/v2/manifest.json --clobber

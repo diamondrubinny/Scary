@@ -25,6 +25,7 @@ keeps its old library for good. So version 1 cannot grow, and must not change.
 | `manifest.json` | newer versions | For each file below: SHA-256, size, unpacked size and counts; the day they were built. About 400 bytes. |
 | `catalog-v2.json.gz` | newer versions | The films and rows. Today the same content as `feed.json`, marked version 2; only this file may grow past version 1's limits. |
 | `people-v1.json.gz` | newer versions | Directors and actors of the catalog's films. |
+| `series-v1.json.gz` | 0.8.6 and newer | The film series the catalog's films belong to (docs/FILM_SERIES_PLAN.md). Older versions ignore it. |
 
 The `.gz` files carry no timestamp, so the same content gives the same bytes and the same hash.
 

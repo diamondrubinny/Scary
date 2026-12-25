@@ -942,4 +942,25 @@
         <item quantity="many">%1$d títulos</item>
         <item quantity="other">%1$d títulos</item>
     </plurals>
+    <!-- Film series (docs/FILM_SERIES_PLAN.md): series of films from the catalog's own index, no key. -->
+    <string name="film_series_title">Séries de filmes</string>
+    <string name="film_series_one">Série de filmes</string>
+    <string name="film_series_loading">Lendo a lista de séries de filmes…</string>
+    <string name="film_series_sort_newest">Mais recentes</string>
+    <string name="film_series_empty_title">Nenhuma série por aqui</string>
+    <string name="film_series_empty_body">Nenhuma série tem dois filmes que possam ser abertos agora. A noite em família e os filmes marcados como \"Não é pra mim\" escondem esses filmes.</string>
+    <string name="film_series_missing_title">Ainda não há lista de séries de filmes nesta TV</string>
+    <string name="film_series_page_seen">%1$d de %2$d vistos</string>
+    <string name="film_series_page_note">Os filmes na ordem de lançamento.</string>
+    <string name="film_series_page_films">Os filmes, desde o primeiro</string>
+    <string name="film_series_page_more">A série continua</string>
+    <string name="film_series_page_range">%1$d a %2$d</string>
+    <string name="film_series_page_empty_body">Menos de dois filmes desta série podem ser abertos agora. A noite em família e os filmes marcados como \"Não é pra mim\" escondem esses filmes.</string>
+    <string name="film_series_number">Filme %1$d da série</string>
+    <string name="action_open_film_series">Página da série</string>
+    <plurals name="film_series_note">
+        <item quantity="one">%1$d série de filmes dos filmes do catálogo, na ordem de lançamento.</item>
+        <item quantity="many">%1$d séries de filmes dos filmes do catálogo, cada uma na ordem de lançamento.</item>
+        <item quantity="other">%1$d séries de filmes dos filmes do catálogo, cada uma na ordem de lançamento.</item>
+    </plurals>
 </resources>

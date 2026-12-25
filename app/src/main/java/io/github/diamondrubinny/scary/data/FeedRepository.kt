@@ -37,9 +37,9 @@ import javax.net.ssl.HttpsURLConnection
  * FilmFeed's rules and it is not older than that copy.
  *
  * Since the second generation of the files (docs/CATALOG_V2_PLAN.md) the small manifest is asked for first. It names
- * the catalog's and the people index's SHA-256 and sizes: a file is downloaded only when it is newer than what the
- * TV has, and used only when its bytes are the ones the manifest names (core CatalogFiles). When there is no manifest,
- * or its files are off, the first generation's feed.json serves as before.
+ * the SHA-256 and sizes of the catalog, of the people index and of the film series index: a file is downloaded only
+ * when it is newer than what the TV has, and used only when its bytes are the ones the manifest names (core
+ * CatalogFiles). When there is no manifest, or its files are off, the first generation's feed.json serves as before.
  */
 class FeedRepository(private val context: Context) {
     private val mutex = Mutex()
@@ -94,6 +94,7 @@ class FeedRepository(private val context: Context) {
     private val file: File get() = File(context.filesDir, FILE_NAME)
     private val secondFile: File get() = File(context.filesDir, SECOND_FILE_NAME)
     private val peopleFile: File get() = File(context.filesDir, PEOPLE_FILE_NAME)
+    private val seriesFile: File get() = File(context.filesDir, SERIES_FILE_NAME)
 
     /**
      * The people index (core People) as last downloaded and checked against its manifest; null until one arrived.
@@ -110,6 +111,23 @@ class FeedRepository(private val context: Context) {
     /** Which people index [peopleText] gives: the SHA-256 its manifest named; null until one arrived. */
     suspend fun peopleVersion(): String? = withContext(Dispatchers.IO) {
         prefs.getString(KEY_PEOPLE_HASH, null)?.takeIf { peopleFile.exists() }
+    }
+
+    /**
+     * The film series index (core FilmSeries) as last downloaded and checked against its manifest; null until one
+     * arrived. Its reader decides what in it is usable: this is the text, kept whole.
+     */
+    suspend fun seriesText(): String? = withContext(Dispatchers.IO) {
+        try {
+            seriesFile.takeIf(File::exists)?.readText()
+        } catch (e: IOException) {
+            null
+        }
+    }
+
+    /** Which film series index [seriesText] gives: the SHA-256 its manifest named; null until one arrived. */
+    suspend fun seriesVersion(): String? = withContext(Dispatchers.IO) {
+        prefs.getString(KEY_SERIES_HASH, null)?.takeIf { seriesFile.exists() }
     }
 
     /** The newest good feed on this TV; null only when neither copy can be read (the app's own would have to be broken). */
@@ -186,6 +204,7 @@ class FeedRepository(private val context: Context) {
             ?.let { CatalogFiles.parseManifest(it.toString(Charsets.UTF_8)) }
         if (manifest != null) {
             manifest.people?.let(::fetchPeople)
+            manifest.series?.let(::fetchSeries)
             if (newest != null && manifest.generated <= newest) return Fetched(served = true)
             val text = get(CATALOG_URL, manifest.catalog.size.toInt())?.let { CatalogFiles.unpack(manifest.catalog, it) }
             val feed = read("second generation", { FilmFeed.parseV2(it) }) { text }
@@ -201,6 +220,13 @@ class FeedRepository(private val context: Context) {
         if (prefs.getString(KEY_PEOPLE_HASH, null) == listed.sha256 && peopleFile.exists()) return
         val text = get(PEOPLE_URL, listed.size.toInt())?.let { CatalogFiles.unpack(listed, it) } ?: return
         if (keep(text, peopleFile)) prefs.edit { putString(KEY_PEOPLE_HASH, listed.sha256) }
+    }
+
+    /** The film series index, the same way: asked for only when the manifest names another one than the TV has. */
+    private fun fetchSeries(listed: CatalogFiles.Listed) {
+        if (prefs.getString(KEY_SERIES_HASH, null) == listed.sha256 && seriesFile.exists()) return
+        val text = get(SERIES_URL, listed.size.toInt())?.let { CatalogFiles.unpack(listed, it) } ?: return
+        if (keep(text, seriesFile)) prefs.edit { putString(KEY_SERIES_HASH, listed.sha256) }
     }
 
     /** Written whole or not at all: a file cut short is never left where the next start would read it. */
@@ -269,12 +295,15 @@ class FeedRepository(private val context: Context) {
         const val FILE_NAME = "feed.json"
         const val SECOND_FILE_NAME = "catalog-v2.json"
         const val PEOPLE_FILE_NAME = "people-v1.json"
+        const val SERIES_FILE_NAME = "series-v1.json"
         const val RELEASE_URL = "https://github.com/${Updates.OFFICIAL_REPOSITORY}/releases/download/film-feed"
         const val FEED_URL = "$RELEASE_URL/feed.json"
         const val MANIFEST_URL = "$RELEASE_URL/${CatalogFiles.MANIFEST_NAME}"
         const val CATALOG_URL = "$RELEASE_URL/${CatalogFiles.CATALOG_NAME}"
         const val PEOPLE_URL = "$RELEASE_URL/${CatalogFiles.PEOPLE_NAME}"
+        const val SERIES_URL = "$RELEASE_URL/${CatalogFiles.SERIES_NAME}"
         const val KEY_PEOPLE_HASH = "people_sha256"
+        const val KEY_SERIES_HASH = "series_sha256"
         const val KEY_TRIED = "tried_at"
         const val REFRESH_EVERY_MS = 24 * 60 * 60_000L
         const val TIMEOUT_MS = 20_000

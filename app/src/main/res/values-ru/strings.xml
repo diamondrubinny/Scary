@@ -954,4 +954,26 @@
         <item quantity="many">%1$d фильмов и сериалов</item>
         <item quantity="other">%1$d фильма и сериала</item>
     </plurals>
+    <!-- Film series (docs/FILM_SERIES_PLAN.md): series of films from the catalog's own index, no key. -->
+    <string name="film_series_title">Серии фильмов</string>
+    <string name="film_series_one">Серия фильмов</string>
+    <string name="film_series_loading">Читаем список серий фильмов…</string>
+    <string name="film_series_sort_newest">Сначала новые</string>
+    <string name="film_series_empty_title">Здесь нет серий</string>
+    <string name="film_series_empty_body">Сейчас нет серии, в которой можно открыть два фильма. Семейный вечер и фильмы с отметкой «Не моё» их скрывают.</string>
+    <string name="film_series_missing_title">На этом телевизоре пока нет списка серий фильмов</string>
+    <string name="film_series_page_seen">просмотрено: %1$d из %2$d</string>
+    <string name="film_series_page_note">Фильмы в порядке выхода.</string>
+    <string name="film_series_page_films">Фильмы, с первого</string>
+    <string name="film_series_page_more">Продолжение серии</string>
+    <string name="film_series_page_range">с %1$d по %2$d</string>
+    <string name="film_series_page_empty_body">Сейчас нельзя открыть два фильма этой серии. Семейный вечер и фильмы с отметкой «Не моё» их скрывают.</string>
+    <string name="film_series_number">Фильм %1$d в серии</string>
+    <string name="action_open_film_series">Страница серии</string>
+    <plurals name="film_series_note">
+        <item quantity="one">%1$d серия фильмов из фильмов каталога, в порядке выхода.</item>
+        <item quantity="few">%1$d серии фильмов из фильмов каталога, каждая в порядке выхода.</item>
+        <item quantity="many">%1$d серий фильмов из фильмов каталога, каждая в порядке выхода.</item>
+        <item quantity="other">%1$d серии фильмов из фильмов каталога, каждая в порядке выхода.</item>
+    </plurals>
 </resources>
