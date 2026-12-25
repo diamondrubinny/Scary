@@ -117,6 +117,8 @@ import androidx.compose.ui.res.booleanResource
 import io.github.diamondrubinny.scary.ui.remote.OtherApps
 import io.github.diamondrubinny.scary.ui.remote.PhoneRemoteScreen
 import io.github.diamondrubinny.scary.ui.search.SearchScreen
+import io.github.diamondrubinny.scary.ui.series.FilmSeriesPageScreen
+import io.github.diamondrubinny.scary.ui.series.FilmSeriesScreen
 import io.github.diamondrubinny.scary.ui.settings.AiSettingsState
 import io.github.diamondrubinny.scary.ui.settings.CountryPicker
 import io.github.diamondrubinny.scary.ui.settings.DocumentScreen
@@ -235,6 +237,14 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
     val myListGrid = rememberLazyGridState()
     var myListOpenedId by remember { mutableStateOf<String?>(null) }
     val personPages = remember { HashMap<String, PersonPageScroll>() }
+    // The film series screens (docs/FILM_SERIES_PLAN.md): the grid keeps its place across a visit to a series' page,
+    // and each series' page across a visit to one of its films.
+    val filmSeries by viewModel.filmSeries.collectAsStateWithLifecycle()
+    val filmSeriesPage by viewModel.filmSeriesPage.collectAsStateWithLifecycle()
+    val filmSeriesGrid = rememberLazyGridState()
+    var filmSeriesOpenedId by remember { mutableStateOf<String?>(null) }
+    var filmSeriesFilmId by remember { mutableStateOf<String?>(null) }
+    val filmSeriesPages = remember { HashMap<String, LazyListState>() }
     val company by viewModel.company.collectAsStateWithLifecycle()
     val studios by viewModel.studios.collectAsStateWithLifecycle()
     val filmPeople by viewModel.filmPeople.collectAsStateWithLifecycle()
@@ -361,6 +371,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
             onOpenPeople = viewModel::openPeople,
             onOpenBrowse = viewModel::openBrowse,
             onOpenMyList = viewModel::openMyList,
+            onOpenFilmSeries = viewModel::openFilmSeries,
             onOpenPersonPage = {
                 personOpenedId = null
                 viewModel.openPersonPage(it)
@@ -582,6 +593,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                     browseCurrent = place == Screen.Browse,
                     onOpenMyList = viewModel::openMyList,
                     myListCurrent = place == Screen.MyList,
+                    onOpenFilmSeries = viewModel::openFilmSeries,
                 )
             }
             val peopleTopBar: @Composable () -> Unit = { placeTopBar(Screen.People) }
@@ -756,6 +768,12 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                     franchise = franchise?.takeIf { it.movieId == details.movie.id },
                     onLoadFranchise = { viewModel.loadFranchise(it, language) },
                     onFranchiseToBucket = { viewModel.addFranchiseToBucket(it, language) },
+                    onOpenFilmSeries = {
+                        // Opened afresh: from its first film, not from where an earlier visit left it.
+                        filmSeriesFilmId = null
+                        filmSeriesPages.remove(it)
+                        viewModel.openFilmSeriesPage(it)
+                    },
                     onOpenPerson = {
                         personOpenedId = null
                         viewModel.openPerson(it)
@@ -1024,6 +1042,45 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                         null
                     },
                     topBar = peopleTopBar,
+                )
+                current == Screen.FilmSeriesList -> {
+                    // A TV that had no list of film series and was just given one shows it without being asked twice.
+                    LaunchedEffect(catalogStatus.phase) {
+                        val phase = catalogStatus.phase
+                        if (phase == CatalogStatusUi.Phase.UPDATED || phase == CatalogStatusUi.Phase.UP_TO_DATE) viewModel.loadFilmSeries()
+                    }
+                    FilmSeriesScreen(
+                        ui = filmSeries,
+                        onLoad = viewModel::loadFilmSeries,
+                        onOpenSeries = {
+                            filmSeriesOpenedId = it
+                            filmSeriesFilmId = null
+                            filmSeriesPages.remove(it)
+                            viewModel.openFilmSeriesPage(it)
+                        },
+                        onUpdateCatalog = viewModel::updateCatalogNow,
+                        updating = catalogStatus.phase == CatalogStatusUi.Phase.UPDATING,
+                        isLocked = state::isLocked,
+                        gridState = filmSeriesGrid,
+                        returnTo = filmSeriesOpenedId,
+                        topBar = { placeTopBar(Screen.FilmSeriesList) },
+                    )
+                }
+                current is Screen.FilmSeriesPage -> FilmSeriesPageScreen(
+                    id = current.id,
+                    ui = filmSeriesPage,
+                    onLoad = { viewModel.loadFilmSeriesPage(current.id) },
+                    onOpenMovie = {
+                        filmSeriesFilmId = it.id
+                        viewModel.openDetails(it.id)
+                    },
+                    onAddAllToBucket = { viewModel.addFranchiseToBucket(it, language) },
+                    language = language,
+                    isLocked = state::isLocked,
+                    isWatched = state::isWatched,
+                    listState = filmSeriesPages.getOrPut(current.id) { LazyListState() },
+                    returnTo = filmSeriesFilmId,
+                    topBar = { placeTopBar(Screen.FilmSeriesList) },
                 )
                 current is Screen.Person -> PersonScreen(
                     name = current.name,

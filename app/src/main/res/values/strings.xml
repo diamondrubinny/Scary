@@ -932,4 +932,24 @@
         <item quantity="one">%1$d title</item>
         <item quantity="other">%1$d titles</item>
     </plurals>
+    <!-- Film series (docs/FILM_SERIES_PLAN.md): series of films from the catalog's own index, no key. -->
+    <string name="film_series_title">Film series</string>
+    <string name="film_series_one">Film series</string>
+    <string name="film_series_loading">Reading the list of film series…</string>
+    <string name="film_series_sort_newest">Newest</string>
+    <string name="film_series_empty_title">No series here</string>
+    <string name="film_series_empty_body">No series has two films that can be opened right now. Family night and films marked \"Not for me\" hide them.</string>
+    <string name="film_series_missing_title">No list of film series on this TV yet</string>
+    <string name="film_series_page_seen">%1$d of %2$d watched</string>
+    <string name="film_series_page_note">The films in the order they came out.</string>
+    <string name="film_series_page_films">The films, from the first</string>
+    <string name="film_series_page_more">The series goes on</string>
+    <string name="film_series_page_range">%1$d to %2$d</string>
+    <string name="film_series_page_empty_body">Fewer than two films of this series can be opened right now. Family night and films marked \"Not for me\" hide them.</string>
+    <string name="film_series_number">Film %1$d of the series</string>
+    <string name="action_open_film_series">The series\' page</string>
+    <plurals name="film_series_note">
+        <item quantity="one">%1$d film series from the films of the catalog, in the order its films came out.</item>
+        <item quantity="other">%1$d film series from the films of the catalog, each in the order its films came out.</item>
+    </plurals>
 </resources>

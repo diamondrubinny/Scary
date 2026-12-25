@@ -183,6 +183,8 @@ class HomeActions(
     val onOpenBrowse: () -> Unit = {},
     /** The top bar's "My list" word. */
     val onOpenMyList: () -> Unit = {},
+    /** "Film series" on the top bar's second line. */
+    val onOpenFilmSeries: () -> Unit = {},
     /** OK on a director or an actor in a row of the home screen: their page, by the people index's id. */
     val onOpenPersonPage: (String) -> Unit = {},
     /** A "Continue watching" card: plays the file from where the viewer stopped (or the spot last marked). */
@@ -374,6 +376,7 @@ fun HomeScreen(
             onOpenPeople = actions.onOpenPeople,
             onOpenBrowse = actions.onOpenBrowse,
             onOpenMyList = actions.onOpenMyList,
+            onOpenFilmSeries = actions.onOpenFilmSeries,
         )
         // On a tablet or phone the hero scrolls away with the rows (first item below), so the rows get the room.
         val heroInRows = scaryLayout.narrow

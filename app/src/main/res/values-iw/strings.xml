@@ -942,4 +942,25 @@
         <item quantity="two">שני כותרים</item>
         <item quantity="other">%1$d כותרים</item>
     </plurals>
+    <!-- Film series (docs/FILM_SERIES_PLAN.md): series of films from the catalog's own index, no key. -->
+    <string name="film_series_title">סדרות סרטים</string>
+    <string name="film_series_one">סדרת סרטים</string>
+    <string name="film_series_loading">קוראים את רשימת סדרות הסרטים…</string>
+    <string name="film_series_sort_newest">הכי חדשות</string>
+    <string name="film_series_empty_title">אין כאן אף סדרה</string>
+    <string name="film_series_empty_body">אין כרגע סדרה עם שני סרטים שאפשר לפתוח. ערב משפחתי וסרטים שסומנו ״לא בשבילי״ מסתירים אותם.</string>
+    <string name="film_series_missing_title">עוד אין רשימת סדרות סרטים בטלוויזיה הזו</string>
+    <string name="film_series_page_seen">נצפו %1$d מתוך %2$d</string>
+    <string name="film_series_page_note">הסרטים לפי סדר היציאה.</string>
+    <string name="film_series_page_films">הסרטים, מהראשון</string>
+    <string name="film_series_page_more">המשך הסדרה</string>
+    <string name="film_series_page_range">%1$d עד %2$d</string>
+    <string name="film_series_page_empty_body">אי אפשר לפתוח כרגע שני סרטים מהסדרה הזו. ערב משפחתי וסרטים שסומנו ״לא בשבילי״ מסתירים אותם.</string>
+    <string name="film_series_number">סרט %1$d בסדרה</string>
+    <string name="action_open_film_series">לעמוד הסדרה</string>
+    <plurals name="film_series_note">
+        <item quantity="one">סדרת סרטים אחת מתוך סרטי המאגר, לפי סדר היציאה.</item>
+        <item quantity="two">שתי סדרות סרטים מתוך סרטי המאגר, כל אחת לפי סדר היציאה.</item>
+        <item quantity="other">%1$d סדרות סרטים מתוך סרטי המאגר, כל אחת לפי סדר היציאה.</item>
+    </plurals>
 </resources>

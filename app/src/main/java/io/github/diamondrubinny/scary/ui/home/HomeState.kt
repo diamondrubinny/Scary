@@ -8,6 +8,7 @@ import io.github.diamondrubinny.scary.core.model.Language
 import io.github.diamondrubinny.scary.core.security.ParentalGate
 import androidx.annotation.StringRes
 import io.github.diamondrubinny.scary.core.catalog.Mood
+import io.github.diamondrubinny.scary.core.catalog.FilmSeriesBrowse
 import io.github.diamondrubinny.scary.core.catalog.PeopleBrowse
 import io.github.diamondrubinny.scary.core.catalog.Season
 import io.github.diamondrubinny.scary.core.model.Movie
@@ -95,8 +96,18 @@ data class HomeUiState(
  */
 data class PersonUi(val name: String, val movies: List<Movie>, val loading: Boolean, val fromTmdb: Boolean)
 
-/** The whole series a film belongs to, its films in the order they came out (TMDB, with the viewer's key). */
-data class FranchiseUi(val movieId: String, val name: String, val movies: List<Movie>, val language: Language? = null)
+/**
+ * The whole series a film belongs to, its films in the order they came out: from TMDB with the viewer's key, or,
+ * when TMDB is not asked or knows none, from the catalog's own film series index ([seriesId] is then that series'
+ * id, and its page can be opened).
+ */
+data class FranchiseUi(
+    val movieId: String,
+    val name: String,
+    val movies: List<Movie>,
+    val language: Language? = null,
+    val seriesId: String? = null,
+)
 
 /** Web search under the library results: [loading] while waiting, [failed] when Cinemeta could not be reached. */
 data class WebSearchState(
@@ -307,6 +318,18 @@ data class PeopleUi(
 /** A person's page as asked for: [page] is null while it is worked out ([loading]) and when none of their films would open. */
 data class PersonPageUi(val id: String, val sort: PeopleBrowse.FilmSort, val page: PeopleBrowse.Page?, val loading: Boolean = false)
 
+/** The film series screen: the order asked for, and the series it gives. */
+data class FilmSeriesUi(
+    val sort: FilmSeriesBrowse.Sort = FilmSeriesBrowse.Sort.MOST_FILMS,
+    val entries: List<FilmSeriesBrowse.Entry> = emptyList(),
+    val loading: Boolean = true,
+    /** No film series index on this TV yet: it arrives with the film catalog's next download. */
+    val missing: Boolean = false,
+)
+
+/** A film series' page as asked for: [page] is null while it is worked out ([loading]) and when fewer than two of its films would open. */
+data class FilmSeriesPageUi(val id: String, val page: FilmSeriesBrowse.Page?, val loading: Boolean = false)
+
 /** The film catalog on this TV, for Settings: the day it was built, what it holds, and how asking for a newer one went. */
 data class CatalogStatusUi(val generated: String? = null, val films: Int = 0, val people: Int = 0, val phase: Phase = Phase.IDLE) {
     enum class Phase { IDLE, UPDATING, UPDATED, UP_TO_DATE, FAILED }
@@ -346,6 +369,10 @@ sealed interface Screen {
      * called them by, when the viewer came from one: films whose cast list says that name are on the page too.
      */
     data class PersonPage(val id: String, val knownAs: String? = null) : Screen
+    /** "Film series": the series the catalog's films belong to, from the film series index (docs/FILM_SERIES_PLAN.md). */
+    data object FilmSeriesList : Screen
+    /** One film series' page, by the id the film series index gives it. */
+    data class FilmSeriesPage(val id: String) : Screen
     /** "Horror from <company>", opened from a film's page or the studios row (TMDB, with the viewer's key). */
     data class Company(val id: Long, val name: String) : Screen
     /** "Ask SCARY": suggestions, or ([chat]) the open conversation. */

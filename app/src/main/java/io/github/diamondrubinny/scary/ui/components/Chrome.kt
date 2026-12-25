@@ -78,12 +78,13 @@ const val BROWSE_NAV_TAG = "browseNav"
 const val MY_LIST_NAV_TAG = "myListNav"
 const val MORE_NAV_TAG = "moreNav"
 const val MORE_ROW_TAG = "moreRow"
+const val FILM_SERIES_NAV_TAG = "filmSeriesNav"
 
 /**
  * The top bar (Noir 2, docs/NOIR2_PLAN.md): one line. Beside the logo, the places as words (films, series, people,
  * browse, my list, the viewer's own files); at the far end, the tools as round buttons that say their name under them while
  * the remote is on them (search, Ask SCARY, who is watching, settings) and the clock. What is asked for less often
- * (surprise, the bucket list, brother night) is one press away, on a line "More" opens under the places.
+ * (surprise, the bucket list, brother night, film series) is one press away, on a line "More" opens under the places.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -119,6 +120,8 @@ fun TopBar(
     /** "My list": the films the viewer kept, as a place of its own; none when null. */
     onOpenMyList: (() -> Unit)? = null,
     myListCurrent: Boolean = false,
+    /** "Film series": the series the catalog's films belong to (docs/FILM_SERIES_PLAN.md); none when null. */
+    onOpenFilmSeries: (() -> Unit)? = null,
 ) {
     // "More" is open: its line shows, and the remote goes to its first word.
     var more by remember { mutableStateOf(false) }
@@ -210,6 +213,11 @@ fun TopBar(
             // Brother night: a friend's code, to watch their film together (docs/BROTHER_NIGHT_PLAN.md).
             if (onTogether != null) {
                 NavWord(stringResource(R.string.together_button), stringResource(R.string.together_join_title), onTogether, Modifier.testTag(TOGETHER_NAV_TAG))
+            }
+            // The catalog by its film series. Last on the line: the words before it stay where a remote knows them.
+            if (onOpenFilmSeries != null) {
+                val filmSeries = stringResource(R.string.film_series_title)
+                NavWord(filmSeries, filmSeries, onOpenFilmSeries, Modifier.testTag(FILM_SERIES_NAV_TAG))
             }
         }
     }

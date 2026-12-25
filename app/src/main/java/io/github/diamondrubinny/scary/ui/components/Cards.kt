@@ -110,6 +110,8 @@ fun PosterCard(
     locked: Boolean = false,
     watched: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    /** Said before the film's name by a screen reader: where the card stands ("Film 3 of the series"). */
+    spokenNote: String? = null,
 ) {
     val lockedLabel = stringResource(R.string.locked_badge)
     val watchedLabel = stringResource(R.string.watched_badge)
@@ -122,7 +124,7 @@ fun PosterCard(
         modifier = (if (focusRequester != null) modifier.focusRequester(focusRequester) else modifier)
             .width(width)
             .aspectRatio(2f / 3f),
-        contentDescription = (listOfNotNull("${movie.title}, ${movie.yearsLabel}", comingLabel, watchedLabel.takeIf { watched }, lockedLabel.takeIf { locked }) + extras.labels)
+        contentDescription = (listOfNotNull(spokenNote, "${movie.title}, ${movie.yearsLabel}", comingLabel, watchedLabel.takeIf { watched }, lockedLabel.takeIf { locked }) + extras.labels)
             .joinToString(", "),
         borderColor = Color.Transparent,
         focusedScale = 1.08f,

@@ -3,9 +3,9 @@
 # Powered by SCARY · Open source · https://github.com/diamondrubinny/Scary
 # Copyright 2026 diamondrubinny. See the LICENSE and NOTICE files.
 """
-Checks of the catalog tools that need no network: the people index's rules (build_people.py), the second
-generation's files (publish.py), against the feed packed with the app, and where a film's Hebrew name comes from
-(build_index.py).
+Checks of the catalog tools that need no network: the people index's rules (build_people.py), the film series
+index's (build_series.py), the second generation's files (publish.py), against the feed packed with the app, and
+where a film's Hebrew name comes from (build_index.py).
 
     python3 -I tools/catalog/test_catalog.py
 """
@@ -31,6 +31,7 @@ def load(name):
 
 
 PEOPLE = load("build_people")
+SERIES = load("build_series")
 PUBLISH = load("publish")
 INDEX = load("build_index")
 WD = "http://www.wikidata.org/entity/"
@@ -541,6 +542,215 @@ class PeopleFromWikidata(unittest.TestCase):
         self.assertEqual(list(self.cached()["films"]), ["tt0000001"])
 
 
+def part(imdb, series):
+    """One row of series_query's answer."""
+    return {"imdb": {"value": imdb}, "s": {"value": WD + series}}
+
+
+def series_label(series, lang, name):
+    return {"s": {"value": WD + series}, "label": {"xml:lang": lang, "value": name}}
+
+
+def feed_film(number, year, released=None):
+    film = {"imdb": f"tt{number:07d}", "y": year}
+    if released:
+        film["rel"] = released
+    return film
+
+
+class FilmSeriesRules(unittest.TestCase):
+    """build_series.py's rules, on answers written by hand."""
+
+    def test_the_question_is_plain_and_asks_only_for_the_series(self):
+        query = SERIES.series_query(["tt0000001", "tt0000002"])
+        self.assertIn('VALUES ?imdb { "tt0000001" "tt0000002" }', query)
+        self.assertIn("wdt:P345 ?imdb", query)
+        self.assertIn("wdt:P179 ?s", query)
+        for word in ("UNION", "OPTIONAL", "BIND", "SERVICE", "P31"):
+            self.assertNotIn(word, query)
+
+    def test_rows_that_are_not_what_was_asked_for_are_dropped(self):
+        rows = [part("tt0000001", "Q10"), part("tt0000001", "Q10"), part("nm0000001", "Q10"), part("tt0000002", "P179"),
+                {"imdb": {"value": "tt0000003"}}, part("tt0000002", "Q11")]
+        self.assertEqual(SERIES.collect(rows), {"tt0000001": ["Q10"], "tt0000002": ["Q11"]})
+
+    def test_a_film_is_in_a_few_series_at_most(self):
+        rows = [part("tt0000001", f"Q{n}") for n in range(10, 20)]
+        self.assertEqual(len(SERIES.collect(rows)["tt0000001"]), SERIES.MAX_FILM_SERIES)
+
+    def test_films_stand_in_the_order_they_came_out(self):
+        feed = [feed_film(1, 2007), feed_film(2, 1978), feed_film(3, 1981, "1981-10-30"), feed_film(4, 1981, "1981-01-02"),
+                feed_film(5, 1981), feed_film(6, 1990)]
+        memberships = {f["imdb"]: ["Q10"] for f in feed[:5]}
+        kept = SERIES.select(memberships, feed)
+        # 1978, then 1981 by the day where there is one, a film with no day after those, then 2007.
+        self.assertEqual(kept, {"Q10": ["tt0000002", "tt0000004", "tt0000003", "tt0000005", "tt0000001"]})
+
+    def test_one_film_is_no_series_and_too_many_are_something_else(self):
+        feed = [feed_film(n, 1950 + n) for n in range(1, SERIES.MAX_FILMS + 4)]
+        memberships = {f["imdb"]: ["Q20"] for f in feed}
+        memberships[feed[0]["imdb"]] = ["Q20", "Q21"]
+        memberships[feed[1]["imdb"]] = ["Q20", "Q22"]
+        memberships[feed[2]["imdb"]] = ["Q20", "Q22"]
+        self.assertEqual(SERIES.select(memberships, feed), {"Q22": ["tt0000002", "tt0000003"]})
+
+    def test_a_film_the_feed_lacks_counts_for_nothing(self):
+        feed = [feed_film(1, 1990), feed_film(2, 1991)]
+        memberships = {"tt0000001": ["Q30"], "tt0000009": ["Q30"], "tt0000002": ["Q31"], "tt0000008": ["Q31"]}
+        self.assertEqual(SERIES.select(memberships, feed), {})
+
+    def test_two_series_with_the_same_films_are_one_and_the_older_entry_stays(self):
+        feed = [feed_film(1, 1990), feed_film(2, 1991), feed_film(3, 1992)]
+        memberships = {"tt0000001": ["Q500", "Q40"], "tt0000002": ["Q40", "Q500"], "tt0000003": ["Q41"]}
+        self.assertEqual(SERIES.select(memberships, feed), {"Q40": ["tt0000001", "tt0000002"]})
+
+    def test_what_overrides_keeps_out_stays_out(self):
+        feed = [feed_film(1, 1990), feed_film(2, 1991)]
+        memberships = {"tt0000001": ["Q40"], "tt0000002": ["Q40"]}
+        self.assertEqual(SERIES.select(memberships, feed, {"Q40"}), {})
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "overrides.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump({"excludeSeries": ["Q40", "tt0000001", 7, "Q0"], "excludePeople": ["Q99"]}, handle)
+            self.assertEqual(SERIES.left_out(path), {"Q40"})
+        self.assertEqual(SERIES.left_out(os.path.join(folder, "none.json")), set())
+
+    def test_names_are_cleaned_and_held_to_their_script(self):
+        rows = [series_label("Q10", "en", "  Halloween  "), series_label("Q10", "he", "Halloween"), series_label("Q10", "he", "ליל המסכות"),
+                series_label("Q10", "fr", "Halloween"), series_label("Q11", "en", "Q11"), series_label("Q12", "en", "x" * 200),
+                series_label("Q13", "ru", "Пила"), series_label("nope", "en", "Saw")]
+        self.assertEqual(SERIES.collect_names(rows), {"Q10": {"en": "Halloween", "he": "ליל המסכות"}, "Q13": {"ru": "Пила"}})
+
+    def test_the_file_holds_only_named_series_and_the_largest_first(self):
+        kept = {"Q10": ["tt0000001", "tt0000002"], "Q11": ["tt0000003", "tt0000004", "tt0000005"], "Q12": ["tt0000006", "tt0000007"]}
+        names = {"Q10": {"en": "Saw", "he": "המסור"}, "Q11": {"en": "Halloween"}, "Q12": {"he": "בלי שם באנגלית"}}
+        index = SERIES.assemble(kept, names, datetime.date(2026, 12, 26))
+        self.assertEqual(index["version"], 1)
+        self.assertEqual(index["generated"], "2026-12-26")
+        self.assertEqual(index["series"], [
+            {"id": "Q11", "n": {"en": "Halloween"}, "f": ["tt0000003", "tt0000004", "tt0000005"]},
+            {"id": "Q10", "n": {"en": "Saw", "he": "המסור"}, "f": ["tt0000001", "tt0000002"]},
+        ])
+
+    def index(self, count=SERIES.MIN_SERIES):
+        return {"version": 1, "source": "test", "generated": "2026-12-26",
+                "series": [{"id": f"Q{n}", "n": {"en": f"Series {n}"}, "f": [f"tt{n:07d}", f"tt{n + 1000:07d}"]} for n in range(1, count + 1)]}
+
+    def feed_ids(self, count=SERIES.MIN_SERIES):
+        return [f"tt{n:07d}" for n in range(1, count + 1)] + [f"tt{n + 1000:07d}" for n in range(1, count + 1)]
+
+    def test_a_good_file_passes_and_each_broken_rule_is_caught(self):
+        SERIES.check(self.index(), self.feed_ids())
+        def broken(change):
+            index = self.index()
+            change(index)
+            with self.assertRaises(AssertionError):
+                SERIES.check(index, self.feed_ids())
+        broken(lambda i: i.update(version=2))
+        broken(lambda i: i.update(generated="yesterday"))
+        broken(lambda i: i.update(series=i["series"][:SERIES.MIN_SERIES - 1]))
+        broken(lambda i: i["series"][0].update(id="tt0000001"))
+        broken(lambda i: i["series"][1].update(id=i["series"][0]["id"]))
+        broken(lambda i: i["series"][0].update(n={"he": "בלי אנגלית"}))
+        broken(lambda i: i["series"][0].update(n={"en": "Fine", "fr": "Non"}))
+        broken(lambda i: i["series"][0].update(n={"en": " spaced "}))
+        broken(lambda i: i["series"][0].update(f=["tt0000001"]))
+        broken(lambda i: i["series"][0].update(f=["tt0000001", "tt0000001"]))
+        broken(lambda i: i["series"][0].update(f=["tt0000001", "tt9999999"]))
+        broken(lambda i: i["series"][0].update(extra=1))
+
+
+class FilmSeriesFromWikidata(unittest.TestCase):
+    """fetch(): what is asked, what is kept between runs, and what a failing Wikidata costs. No network: sparql is played."""
+
+    def setUp(self):
+        self.real = (SERIES.INDEX.sparql, SERIES.time.sleep, SERIES.CACHE)
+        SERIES.time.sleep = lambda seconds: None
+        self.folder = tempfile.TemporaryDirectory()
+        SERIES.CACHE = os.path.join(self.folder.name, "cache", "series.json")
+        self.asked = []
+
+    def tearDown(self):
+        SERIES.INDEX.sparql, SERIES.time.sleep, SERIES.CACHE = self.real
+        self.folder.cleanup()
+
+    def play(self, parts, names=lambda query: []):
+        def answer(query, attempts=4):
+            self.asked.append(query)
+            return names(query) if "rdfs:label" in query else parts(query)
+        SERIES.INDEX.sparql = answer
+
+    def cached(self):
+        with open(SERIES.CACHE, encoding="utf-8") as handle:
+            return json.load(handle)
+
+    def feed(self):
+        return [feed_film(1, 1978), feed_film(2, 1981), feed_film(3, 2004), feed_film(4, 1999)]
+
+    def halloween(self, query):
+        return [part("tt0000002", "Q10"), part("tt0000001", "Q10"), part("tt0000003", "Q11")]
+
+    def test_films_are_asked_once_and_remembered(self):
+        today = datetime.date(2026, 12, 26)
+        self.play(self.halloween, lambda query: [series_label("Q10", "en", "Halloween")])
+        kept, names = SERIES.fetch(self.feed(), today)
+        self.assertEqual(kept, {"Q10": ["tt0000001", "tt0000002"]})
+        self.assertEqual(names, {"Q10": {"en": "Halloween"}})
+        self.assertEqual(len(self.asked), 2)   # one batch of films, one of names
+        # A film in no series is remembered as that.
+        self.assertEqual(self.cached()["films"]["tt0000004"], {"s": [], "at": "2026-12-26"})
+        self.asked.clear()
+        again, names_again = SERIES.fetch(self.feed(), today + datetime.timedelta(days=1))
+        self.assertEqual((again, names_again), (kept, names))
+        self.assertEqual(self.asked, [])
+
+    def test_a_film_is_asked_about_again_after_a_month(self):
+        today = datetime.date(2026, 12, 26)
+        self.play(self.halloween, lambda query: [series_label("Q10", "en", "Halloween")])
+        SERIES.fetch(self.feed(), today)
+        self.asked.clear()
+        SERIES.fetch(self.feed(), today + datetime.timedelta(days=SERIES.REFRESH_DAYS * 2))
+        self.assertEqual(len([q for q in self.asked if "P179" in q]), 1)
+
+    def test_a_batch_wikidata_does_not_answer_is_asked_again_next_time(self):
+        today = datetime.date(2026, 12, 26)
+        def down(query):
+            raise OSError("timed out")
+        self.play(down)
+        kept, names = SERIES.fetch(self.feed(), today)
+        self.assertEqual((kept, names), ({}, {}))
+        self.assertEqual(self.cached()["films"], {})
+        self.play(self.halloween, lambda query: [series_label("Q10", "en", "Halloween")])
+        kept, names = SERIES.fetch(self.feed(), today)
+        self.assertEqual(kept, {"Q10": ["tt0000001", "tt0000002"]})
+
+    def test_no_names_means_no_file_and_what_was_learned_is_kept(self):
+        today = datetime.date(2026, 12, 26)
+        def down(query):
+            raise OSError("timed out")
+        self.play(self.halloween, down)
+        with self.assertRaises(SystemExit):
+            SERIES.fetch(self.feed(), today)
+        self.assertEqual(self.cached()["films"]["tt0000001"]["s"], ["Q10"])
+
+    def test_a_cache_cut_short_or_edited_is_read_as_untrusted(self):
+        today = datetime.date(2026, 12, 26)
+        os.makedirs(os.path.dirname(SERIES.CACHE))
+        with open(SERIES.CACHE, "w", encoding="utf-8") as handle:
+            handle.write('{"films": {"tt00')
+        self.play(self.halloween, lambda query: [series_label("Q10", "en", "Halloween")])
+        kept, _ = SERIES.fetch(self.feed(), today)
+        self.assertEqual(kept, {"Q10": ["tt0000001", "tt0000002"]})
+        with open(SERIES.CACHE, "w", encoding="utf-8") as handle:
+            json.dump({"films": {"tt0000001": {"s": ["Q10", "not an id", 5], "at": "2026-12-26"}, "tt0000002": {"s": "Q10", "at": "2026-12-26"},
+                                 "tt0000003": ["Q10"], "tt0000004": {"s": ["Q10"], "at": "2026-12-26"}}, "names": {"Q10": {"en": "Halloween"}}}, handle)
+        self.asked.clear()
+        self.play(lambda query: [], lambda query: [])
+        kept, _ = SERIES.fetch(self.feed(), today)
+        # tt0000002's entry is not a list and tt0000003's is not an entry: only what reads as ids counts.
+        self.assertEqual(kept, {"Q10": ["tt0000001", "tt0000004"]})
+
+
 class SecondGenerationFiles(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -590,6 +800,45 @@ class SecondGenerationFiles(unittest.TestCase):
                 handle.write(bytes(data))
             with self.assertRaises(AssertionError):
                 PUBLISH.check(folder)
+
+    def series(self):
+        films = [film["imdb"] for film in self.feed["films"]]
+        return {"version": 1, "source": "test", "generated": self.feed["generated"],
+                "series": [{"id": f"Q{n}", "n": {"en": f"Series {n}"}, "f": films[n:n + 3]} for n in range(1, 41)]}
+
+    def test_the_series_file_is_listed_beside_the_others_and_checked(self):
+        files = PUBLISH.build(self.feed, self.people(), self.series())
+        self.assertEqual(sorted(files), ["catalog-v2.json.gz", "manifest.json", "people-v1.json.gz", "series-v1.json.gz"])
+        self.assertEqual(files, PUBLISH.build(self.feed, self.people(), self.series()))   # no time in the bytes
+        listed = json.loads(files["manifest.json"])["files"]["series-v1.json.gz"]
+        self.assertEqual(listed["sha256"], hashlib.sha256(files["series-v1.json.gz"]).hexdigest())
+        self.assertEqual(listed["series"], 40)
+        self.assertEqual(json.loads(gzip.decompress(files["series-v1.json.gz"])), self.series())
+        with tempfile.TemporaryDirectory() as folder:
+            for name, data in files.items():
+                with open(os.path.join(folder, name), "wb") as handle:
+                    handle.write(data)
+            PUBLISH.check(folder)
+            path = os.path.join(folder, "series-v1.json.gz")
+            with open(path, "rb") as handle:
+                data = bytearray(handle.read())
+            data[-1] ^= 1
+            with open(path, "wb") as handle:
+                handle.write(bytes(data))
+            with self.assertRaises(AssertionError):
+                PUBLISH.check(folder)
+
+    def test_series_without_people_and_people_without_series(self):
+        only_series = json.loads(PUBLISH.build(self.feed, None, self.series())["manifest.json"])["files"]
+        self.assertEqual(sorted(only_series), ["catalog-v2.json.gz", "series-v1.json.gz"])
+        only_people = json.loads(PUBLISH.build(self.feed, self.people())["manifest.json"])["files"]
+        self.assertEqual(sorted(only_people), ["catalog-v2.json.gz", "people-v1.json.gz"])
+
+    def test_series_must_name_films_of_the_catalog(self):
+        series = self.series()
+        series["series"][0]["f"] = ["tt9999999", "tt9999998"]
+        with self.assertRaises(AssertionError):
+            PUBLISH.build(self.feed, None, series)
 
     def test_without_people_only_the_catalog_is_listed(self):
         files = PUBLISH.build(self.feed)

@@ -5,7 +5,7 @@
 """
 Packs what the "film-feed" release serves beside feed.json: the second generation of SCARY's catalog files.
 
-    python3 -I tools/catalog/publish.py --feed dist/feed.json --people dist/people.json --out dist/v2
+    python3 -I tools/catalog/publish.py --feed dist/feed.json --people dist/people.json --series dist/series.json --out dist/v2
     python3 -I tools/catalog/publish.py --check dist/v2          # the files there agree with their manifest
 
 Why a second generation. feed.json (version 1) is read by every SCARY up to 0.6.x, whose reader refuses the whole
@@ -15,6 +15,7 @@ is, for those TVs, and newer versions of the app read these files instead:
 
   catalog-v2.json.gz   the films and rows (today the same as feed.json, marked version 2; its reader has higher limits)
   people-v1.json.gz    the directors and actors of those films (build_people.py), when there is one
+  series-v1.json.gz    the film series those films belong to (build_series.py), when there is one
   manifest.json        each file's SHA-256, size and counts, and the day they were built
 
 The TV asks for the small manifest first, downloads a file only when its hash changed, and uses it only when its
@@ -33,6 +34,7 @@ MANIFEST_VERSION = 1
 CATALOG_VERSION = 2
 CATALOG_NAME = "catalog-v2.json.gz"
 PEOPLE_NAME = "people-v1.json.gz"
+SERIES_NAME = "series-v1.json.gz"
 MANIFEST_NAME = "manifest.json"
 # What every SCARY up to 0.6.x accepts in feed.json (core FilmFeed of that version). Never raise these: they describe
 # apps already installed.
@@ -85,7 +87,7 @@ def entry(packed, raw, **counts):
     return {"sha256": hashlib.sha256(packed).hexdigest(), "size": len(packed), "rawSize": len(raw), **counts}
 
 
-def build(feed, people=None):
+def build(feed, people=None, series=None):
     """{file name: bytes} for the release, the manifest among them."""
     assert DATE.match(feed.get("generated", "")), "feed without a date"
     files = {}
@@ -100,6 +102,13 @@ def build(feed, people=None):
         raw = compact(people)
         files[PEOPLE_NAME] = gz(raw)
         listed[PEOPLE_NAME] = entry(files[PEOPLE_NAME], raw, people=len(people["people"]))
+    if series is not None:
+        known = {film["imdb"] for film in feed["films"]}
+        for one in series["series"]:
+            assert set(one.get("f", [])) <= known, f"{one['id']} names a film the catalog lacks"
+        raw = compact(series)
+        files[SERIES_NAME] = gz(raw)
+        listed[SERIES_NAME] = entry(files[SERIES_NAME], raw, series=len(series["series"]))
     manifest = {"version": MANIFEST_VERSION, "generated": feed["generated"], "files": listed}
     files[MANIFEST_NAME] = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     return files
@@ -110,7 +119,7 @@ def check(folder):
     with open(os.path.join(folder, MANIFEST_NAME), encoding="utf-8") as handle:
         manifest = json.load(handle)
     assert manifest["version"] == MANIFEST_VERSION and DATE.match(manifest["generated"]), "manifest head"
-    assert CATALOG_NAME in manifest["files"] and set(manifest["files"]) <= {CATALOG_NAME, PEOPLE_NAME}, sorted(manifest["files"])
+    assert CATALOG_NAME in manifest["files"] and set(manifest["files"]) <= {CATALOG_NAME, PEOPLE_NAME, SERIES_NAME}, sorted(manifest["files"])
     for name, listed in manifest["files"].items():
         with open(os.path.join(folder, name), "rb") as handle:
             packed = handle.read()
@@ -122,8 +131,10 @@ def check(folder):
         if name == CATALOG_NAME:
             assert content["version"] == CATALOG_VERSION and content["generated"] == manifest["generated"], name
             assert len(content["films"]) == listed["films"] and len(content["rows"]) == listed["rows"], name
-        else:
+        elif name == PEOPLE_NAME:
             assert len(content["people"]) == listed["people"], name
+        else:
+            assert len(content["series"]) == listed["series"], name
     print("OK: " + ", ".join(f"{name} {listed['size'] // 1024} KB" for name, listed in manifest["files"].items()), file=sys.stderr)
 
 
@@ -137,7 +148,7 @@ def main():
         return
     feed_path, out = argument("--feed"), argument("--out")
     if not feed_path or not out:
-        sys.exit("Give --feed FEED.json and --out FOLDER (and --people PEOPLE.json when there is one).")
+        sys.exit("Give --feed FEED.json and --out FOLDER (and --people PEOPLE.json, --series SERIES.json when there are any).")
     with open(feed_path, encoding="utf-8") as handle:
         text = handle.read()
     feed = json.loads(text)
@@ -151,7 +162,12 @@ def main():
     if people_path and os.path.exists(people_path):
         with open(people_path, encoding="utf-8") as handle:
             people = json.load(handle)
-    files = build(feed, people)
+    series = None
+    series_path = argument("--series")
+    if series_path and os.path.exists(series_path):
+        with open(series_path, encoding="utf-8") as handle:
+            series = json.load(handle)
+    files = build(feed, people, series)
     os.makedirs(out, exist_ok=True)
     for name, data in files.items():
         with open(os.path.join(out, name), "wb") as handle:

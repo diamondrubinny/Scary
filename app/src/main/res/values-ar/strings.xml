@@ -979,4 +979,28 @@
         <item quantity="many">%1$d عنوانًا</item>
         <item quantity="other">%1$d عنوان</item>
     </plurals>
+    <!-- Film series (docs/FILM_SERIES_PLAN.md): series of films from the catalog's own index, no key. -->
+    <string name="film_series_title">سلاسل الأفلام</string>
+    <string name="film_series_one">سلسلة أفلام</string>
+    <string name="film_series_loading">جارٍ قراءة قائمة سلاسل الأفلام…</string>
+    <string name="film_series_sort_newest">الأحدث</string>
+    <string name="film_series_empty_title">لا سلاسل هنا</string>
+    <string name="film_series_empty_body">لا توجد الآن سلسلة فيها فيلمان يمكن فتحهما. السهرة العائلية والأفلام المعلَّمة «ليس لي» تخفيها.</string>
+    <string name="film_series_missing_title">لا توجد قائمة سلاسل أفلام على هذا التلفاز بعد</string>
+    <string name="film_series_page_seen">شوهد %1$d من %2$d</string>
+    <string name="film_series_page_note">الأفلام بترتيب صدورها.</string>
+    <string name="film_series_page_films">الأفلام، من الأول</string>
+    <string name="film_series_page_more">تتمة السلسلة</string>
+    <string name="film_series_page_range">من %1$d إلى %2$d</string>
+    <string name="film_series_page_empty_body">لا يمكن الآن فتح فيلمين من هذه السلسلة. السهرة العائلية والأفلام المعلَّمة «ليس لي» تخفيها.</string>
+    <string name="film_series_number">الفيلم %1$d في السلسلة</string>
+    <string name="action_open_film_series">صفحة السلسلة</string>
+    <plurals name="film_series_note">
+        <item quantity="zero">لا سلاسل أفلام من أفلام الكتالوج.</item>
+        <item quantity="one">سلسلة أفلام واحدة من أفلام الكتالوج، بترتيب الصدور.</item>
+        <item quantity="two">سلسلتا أفلام من أفلام الكتالوج، كلٌّ بترتيب الصدور.</item>
+        <item quantity="few">%1$d سلاسل أفلام من أفلام الكتالوج، كلٌّ بترتيب الصدور.</item>
+        <item quantity="many">%1$d سلسلة أفلام من أفلام الكتالوج، كلٌّ بترتيب الصدور.</item>
+        <item quantity="other">%1$d سلسلة أفلام من أفلام الكتالوج، كلٌّ بترتيب الصدور.</item>
+    </plurals>
 </resources>

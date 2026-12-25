@@ -53,6 +53,18 @@ class CatalogFilesTest {
     }
 
     @Test
+    fun `a manifest names the film series when there are any, and one that is off costs the series alone`() {
+        val good = """"catalog-v2.json.gz":${entry(packed, rawSize)},"people-v1.json.gz":${entry(packed, rawSize)}"""
+        val all = CatalogFiles.parseManifest(manifest("""$good,"series-v1.json.gz":${entry(packed, rawSize)}"""))
+        assertEquals(CatalogFiles.SERIES_NAME, all!!.series!!.name)
+        assertEquals(CatalogFiles.sha256(packed), all.series!!.sha256)
+        assertNull("A catalog published without the series has none", CatalogFiles.parseManifest(manifest(good))!!.series)
+        val half = CatalogFiles.parseManifest(manifest("""$good,"series-v1.json.gz":{"sha256":"zz","size":1,"rawSize":1}"""))
+        assertNull(half!!.series)
+        assertNotNull(half.people)
+    }
+
+    @Test
     fun `a manifest that is off in any way is no manifest`() {
         val good = """"catalog-v2.json.gz":${entry(packed, rawSize)}"""
         assertNull("not json", CatalogFiles.parseManifest("<html>"))

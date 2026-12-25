@@ -36,6 +36,7 @@ import io.github.diamondrubinny.scary.core.catalog.PendingWatch
 import io.github.diamondrubinny.scary.core.catalog.HomeRowChoices
 import io.github.diamondrubinny.scary.core.catalog.OriginFilter
 import io.github.diamondrubinny.scary.core.catalog.CatalogBrowse
+import io.github.diamondrubinny.scary.core.catalog.FilmSeriesBrowse
 import io.github.diamondrubinny.scary.core.catalog.PeopleBrowse
 import io.github.diamondrubinny.scary.core.catalog.Personalize
 import io.github.diamondrubinny.scary.core.catalog.Recommender
@@ -788,6 +789,69 @@ class HomeViewModel(
         }
     }
 
+    // Film series (docs/FILM_SERIES_PLAN.md): the series the catalog's films belong to, cut to the films this viewer may see.
+
+    private val _filmSeries = MutableStateFlow(FilmSeriesUi())
+    private var filmSeriesJob: Job? = null
+
+    /** The film series screen's list; [FilmSeriesUi.loading] until the index was read once. */
+    val filmSeries: StateFlow<FilmSeriesUi> = _filmSeries.asStateFlow()
+
+    /** "Film series" on the top bar's second line. */
+    fun openFilmSeries() = pushPlace(Screen.FilmSeriesList)
+
+    /**
+     * Works out the film series screen's list: when it opens, and again when the order asked for changes. A film the
+     * viewer may not see (family night, a film turned away) is in no series, and a series left with one film is none.
+     */
+    fun loadFilmSeries(sort: FilmSeriesBrowse.Sort = _filmSeries.value.sort) {
+        _filmSeries.update { it.copy(sort = sort) }
+        filmSeriesJob?.cancel()
+        filmSeriesJob = viewModelScope.launch {
+            val index = catalogRepository.filmSeries()
+            if (index == null) {
+                _filmSeries.update { it.copy(entries = emptyList(), loading = false, missing = true) }
+                return@launch
+            }
+            val prefs = settings.prefs.first()
+            val shown = visibleCatalog()
+            val spoken = language.value
+            val entries = withContext(Dispatchers.Default) {
+                FilmSeriesBrowse.entries(index, spoken, filmFinder(shown, prefs.dislikedIds.toHashSet()), sort)
+            }
+            _filmSeries.update { it.copy(entries = entries, loading = false, missing = false) }
+        }
+    }
+
+    private val _filmSeriesPage = MutableStateFlow<FilmSeriesPageUi?>(null)
+    private var filmSeriesPageJob: Job? = null
+
+    /** The page of the film series whose screen is open; null until asked for. */
+    val filmSeriesPage: StateFlow<FilmSeriesPageUi?> = _filmSeriesPage.asStateFlow()
+
+    /** OK on a series' card. [id] is the film series index's own (a Wikidata id): anything else opens nothing. */
+    fun openFilmSeriesPage(id: String) {
+        if (PERSON_ID.matches(id)) push(Screen.FilmSeriesPage(id))
+    }
+
+    /** The series' films for its page, in the order they came out; the page asks again when it comes back to the front. */
+    fun loadFilmSeriesPage(id: String) {
+        val before = _filmSeriesPage.value?.takeIf { it.id == id }
+        filmSeriesPageJob?.cancel()
+        _filmSeriesPage.value = FilmSeriesPageUi(id, before?.page, loading = true)
+        filmSeriesPageJob = viewModelScope.launch {
+            val series = catalogRepository.filmSeries()?.series(id)
+            val prefs = settings.prefs.first()
+            val shown = visibleCatalog()
+            val watched = prefs.watchedIds.toHashSet()
+            val spoken = language.value
+            val page = if (series == null) null else withContext(Dispatchers.Default) {
+                FilmSeriesBrowse.page(series, spoken, filmFinder(shown, prefs.dislikedIds.toHashSet())) { it in watched }
+            }
+            _filmSeriesPage.value = FilmSeriesPageUi(id, page, loading = false)
+        }
+    }
+
     private val _catalogStatus = MutableStateFlow(CatalogStatusUi())
 
     /** The film catalog on this TV and how the last "update now" went, for Settings. */
@@ -879,29 +943,46 @@ class HomeViewModel(
     val franchise: StateFlow<FranchiseUi?> = _franchise.asStateFlow()
 
     /**
-     * Asks TMDB for the series the film belongs to (films only, with the viewer's key and online data on; not on
-     * family night, where only the library is shown). The page calls it again when the key or online data change.
+     * The series the film belongs to (films only). TMDB is asked first, with the viewer's key and online data on, and
+     * not on family night, where only the library is shown. Where TMDB is not asked, or knows no series, the catalog's
+     * own film series index answers (docs/FILM_SERIES_PLAN.md): nothing is asked of anyone, and only films this
+     * viewer may see are in it. The page calls it again when the key or online data change.
      */
     fun loadFranchise(movie: Movie, language: Language) {
         val prefs = latestPrefs
-        // Whether it may show at all comes first: a series loaded earlier must not stay on family night, with online
-        // data off or after the key is removed.
-        if (movie.isSeries || prefs == null || !prefs.onlineEnabled || prefs.familyNight || tmdb.keyMask.value == null) {
+        if (movie.isSeries || prefs == null) {
             franchiseJob?.cancel()
             _franchise.value = null
             return
         }
-        if (_franchise.value?.let { it.movieId == movie.id && it.language == language } == true) return
+        val online = prefs.onlineEnabled && !prefs.familyNight && tmdb.keyMask.value != null
+        // What may show comes first: a series TMDB gave must not stay on family night, with online data off or
+        // after the key is removed, so it is kept only while TMDB may still be asked. One from the catalog's index is
+        // worked out again each time the page opens: family night or a film turned away since then changes what
+        // is in it, and the index is already in memory.
+        if (_franchise.value?.let { it.movieId == movie.id && it.language == language && it.seriesId == null && online } == true) return
         franchiseJob?.cancel()
         _franchise.value = null
+        val disliked = prefs.dislikedIds.toHashSet()
         franchiseJob = viewModelScope.launch {
-            val found = tmdb.franchise(movie.imdbId, language) ?: return@launch
-            val known = visibleCatalog()?.movies.orEmpty().associateBy { it.imdbId }
-            // A film the library holds is shown as the library has it; the others as TMDB describes them.
-            val movies = found.films.mapNotNull { meta -> known[meta.imdbId] ?: Cinemeta.toMovie(meta) }
-            if (movies.size < 2) return@launch
-            webMovies = webMovies + movies.filter { it.imdbId !in known }.associateBy { it.id }
-            _franchise.value = FranchiseUi(movie.id, found.name, movies, language)
+            val shown = visibleCatalog()
+            if (online) {
+                val found = tmdb.franchise(movie.imdbId, language)
+                val known = shown?.movies.orEmpty().associateBy { it.imdbId }
+                // A film the library holds is shown as the library has it; the others as TMDB describes them.
+                val movies = found?.films.orEmpty().mapNotNull { meta -> known[meta.imdbId] ?: Cinemeta.toMovie(meta) }
+                if (found != null && movies.size >= 2) {
+                    webMovies = webMovies + movies.filter { it.imdbId !in known }.associateBy { it.id }
+                    _franchise.value = FranchiseUi(movie.id, found.name, movies, language)
+                    return@launch
+                }
+            }
+            val index = catalogRepository.filmSeries() ?: return@launch
+            val entry = withContext(Dispatchers.Default) {
+                // The index names films by their IMDb number, whatever id the library gives this one.
+                FilmSeriesBrowse.of(index, Cinemeta.ID_PREFIX + movie.imdbId, language, filmFinder(shown, disliked))
+            } ?: return@launch
+            _franchise.value = FranchiseUi(movie.id, entry.name, entry.films, language, seriesId = entry.id)
         }
     }
 
@@ -3558,7 +3639,7 @@ class HomeViewModel(
         private const val TAG = "HomeViewModel"
 
         /** The top bar's places that are screens of their own: see [pushPlace]. */
-        private val BAR_PLACES: Set<Screen> = setOf(Screen.People, Screen.Browse, Screen.MyList)
+        private val BAR_PLACES: Set<Screen> = setOf(Screen.People, Screen.Browse, Screen.MyList, Screen.FilmSeriesList)
         /** Off unless "setprop log.tag.ScaryKeys DEBUG", as in FocusSurface: lets a failed UI test show what happened. */
         private const val KEY_LOG_TAG = "ScaryKeys"
         private const val STOP_TIMEOUT_MS = 5_000L

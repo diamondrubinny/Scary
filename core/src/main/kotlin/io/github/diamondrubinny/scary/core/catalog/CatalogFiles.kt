@@ -25,6 +25,7 @@ object CatalogFiles {
     const val MANIFEST_NAME = "manifest.json"
     const val CATALOG_NAME = "catalog-v2.json.gz"
     const val PEOPLE_NAME = "people-v1.json.gz"
+    const val SERIES_NAME = "series-v1.json.gz"
     const val SUPPORTED_VERSION = 1
 
     /** A manifest is a few hundred characters; one far longer is something else. */
@@ -41,8 +42,8 @@ object CatalogFiles {
     /** One file as the manifest names it: the packed bytes' SHA-256 (lower-case hex) and size, and the size unpacked. */
     data class Listed(val name: String, val sha256: String, val size: Long, val rawSize: Long)
 
-    /** The day the files were built (ISO), the catalog, and the people index when one was published. */
-    data class Manifest(val generated: String, val catalog: Listed, val people: Listed?)
+    /** The day the files were built (ISO), the catalog, and the people and film series indexes when they were published. */
+    data class Manifest(val generated: String, val catalog: Listed, val people: Listed?, val series: Listed? = null)
 
     @Serializable
     private data class ManifestFile(val version: Int = 0, val generated: String = "", val files: Map<String, Entry> = emptyMap())
@@ -50,7 +51,7 @@ object CatalogFiles {
     @Serializable
     private data class Entry(val sha256: String = "", val size: Long = 0, val rawSize: Long = 0)
 
-    /** The manifest in [text]; null when it is not one this version can use. A file it names beyond the two known is ignored. */
+    /** The manifest in [text]; null when it is not one this version can use. A file it names beyond the three known is ignored. */
     fun parseManifest(text: String): Manifest? {
         if (text.length > MAX_MANIFEST_CHARS) return null
         val file = try {
@@ -62,7 +63,9 @@ object CatalogFiles {
         val catalog = file.files[CATALOG_NAME]?.let { listed(CATALOG_NAME, it) } ?: return null
         // A people entry that is off costs the people, not the catalog.
         val people = file.files[PEOPLE_NAME]?.let { listed(PEOPLE_NAME, it) }
-        return Manifest(file.generated, catalog, people)
+        // The same for the film series: an entry that is off costs the series alone.
+        val series = file.files[SERIES_NAME]?.let { listed(SERIES_NAME, it) }
+        return Manifest(file.generated, catalog, people, series)
     }
 
     private fun listed(name: String, entry: Entry): Listed? {
