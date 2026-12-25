@@ -10,8 +10,8 @@ machine, never on the TV:
     python3 -I tools/catalog/build_people.py --feed dist/feed.json --out dist/people.json
     python3 -I tools/catalog/build_people.py --feed dist/feed.json --out dist/people.json --check   # only check the file
 
-For every film of the feed Wikidata is asked for its directors (P57) and cast members (P161) that are people (P31
-human), by the film's IMDb id. A person is kept with at least MIN_DIRECTED films directed or MIN_ACTED films acted in,
+For every film of the feed Wikidata is asked for its directors (P57) and cast members (P161), by the film's IMDb id;
+that each is a person (P31 human) is asked later, of the people kept only (see credits_query). A person is kept with at least MIN_DIRECTED films directed or MIN_ACTED films acted in,
 among the feed's films: fewer makes a page with nothing to browse. Each person has Wikidata's id (two people of the same
 name stay two people), the name in SCARY's five languages where Wikidata has one, and the feed's films they directed
 and acted in. Public facts about public work only: no photo, no birth date, nothing else about the person.
@@ -21,6 +21,7 @@ film's credits, so the index says who was in a film, not who starred in it.
 
 What a film's people were is kept between runs (tools/catalog/.cache, not committed) and asked again after
 REFRESH_DAYS, a part of the films each day, so one run stays short and Wikidata is not asked for everything daily.
+It is written down as the run goes, so a run Wikidata cuts short is carried on by the next one, not started again.
 """
 import datetime
 import importlib.util
@@ -51,6 +52,10 @@ MAX_DROP = 0.10
 REFRESH_DAYS = 30
 BATCH = 120
 ROLES = ("d", "a")
+PROPERTIES = {"d": "P57", "a": "P161"}
+# A batch Wikidata does not answer for is passed over and asked again by the next run; after more than this many in
+# one run Wikidata is taken to be down, and the run stops with what it learned kept.
+MAX_FAILED_BATCHES = 5
 
 
 def load_index_tools():
@@ -64,23 +69,38 @@ def load_index_tools():
 INDEX = load_index_tools()
 
 
-def credits_query(imdb_ids):
+def credits_query(imdb_ids, role):
+    """
+    One role of a batch of films, asked as plainly as build_index.by_imdb asks for the films themselves. The first
+    shape asked both roles in one question (a UNION with BIND) and "is a human" of every cast member: on 24 and 25 Dec
+    2026, its first real runs, Wikidata cut the first batch off at its 60-second limit every time, so no people index
+    was ever published. Who is a person is asked in names_query instead, of the people kept only.
+    """
     values = " ".join(f'"{i}"' for i in imdb_ids)
     return f"""
-        SELECT ?imdb ?p ?role WHERE {{
+        SELECT ?imdb ?p WHERE {{
           VALUES ?imdb {{ {values} }}
           ?f wdt:P345 ?imdb.
-          {{ ?f wdt:P57 ?p. BIND("d" AS ?role) }} UNION {{ ?f wdt:P161 ?p. BIND("a" AS ?role) }}
-          ?p wdt:P31 wd:Q5.
+          ?f wdt:{PROPERTIES[role]} ?p.
         }}"""
 
 
+def credits_of(imdb_ids):
+    """Both roles of a batch, as collect() reads them: each answer's rows with the role they were asked for."""
+    rows = []
+    for role in ROLES:
+        rows += [{**row, "role": {"value": role}} for row in INDEX.sparql(credits_query(imdb_ids, role), attempts=2)]
+    return collect(rows)
+
+
 def names_query(qids):
+    """The names of people only (P31 human): a band or a character listed as a cast member gets none, and is left out."""
     values = " ".join("wd:" + q for q in qids)
     langs = ", ".join(f'"{lang}"' for lang in LANGS)
     return f"""
         SELECT ?p ?label WHERE {{
           VALUES ?p {{ {values} }}
+          ?p wdt:P31 wd:Q5.
           ?p rdfs:label ?label.
           FILTER(LANG(?label) IN ({langs}))
         }}"""
@@ -210,34 +230,72 @@ def check(index, feed_ids):
 
 def fetch(feed_ids, today):
     """Every film's people, from the cache where it is fresh and from Wikidata where it is not."""
-    cache = {}
-    if os.path.exists(CACHE):
-        with open(CACHE, encoding="utf-8") as handle:
-            cache = json.load(handle)
+    cache = read_cache()
     films = cache.get("films", {})
     asked = [imdb for imdb in feed_ids if due(imdb, films.get(imdb, {}).get("at"), today)]
     print(f"Wikidata people: {len(feed_ids) - len(asked)} films kept from before, {len(asked)} to ask", file=sys.stderr)
+    failed = 0
     for done, batch in enumerate(INDEX.chunks(asked, BATCH), 1):
-        answer = collect(INDEX.sparql(credits_query(batch)))
+        try:
+            answer = credits_of(batch)
+        except Exception as error:
+            # Not marked as asked: the next run asks for these films again.
+            failed += 1
+            print(f"  no answer for {len(batch)} films ({error}); they are asked again by the next run", file=sys.stderr)
+            if failed > MAX_FAILED_BATCHES:
+                save(films, cache.get("names", {}), feed_ids)
+                sys.exit(f"Wikidata did not answer for {failed} batches. What was learned is kept; the next run carries on.")
+            time.sleep(1)
+            continue
         for imdb in batch:
             # A film with no people on Wikidata is remembered as that, and not asked again tomorrow.
             films[imdb] = {**answer.get(imdb, {"d": [], "a": []}), "at": today.isoformat()}
         if done % 10 == 0:
             print(f"  {done * BATCH}/{len(asked)}", file=sys.stderr)
+            save(films, cache.get("names", {}), feed_ids)
         time.sleep(1)
+    # Before the names are asked for: a run that stops there has still learned every film's people.
+    save(films, cache.get("names", {}), feed_ids)
+    if failed:
+        # Said where a person looks (the job's summary): the index goes out without these films' people today.
+        print(f"::warning::Wikidata gave no answer for {failed} batches of up to {BATCH} films; their people are asked again by the next run")
     credits = {imdb: films[imdb] for imdb in feed_ids if imdb in films}
     kept = select(credits, feed_ids, left_out())
     names = {q: n for q, n in cache.get("names", {}).items() if q in kept}
     missing = [q for q in kept if q not in names]
     for batch in INDEX.chunks(missing, 200):
-        found = collect_names(INDEX.sparql(names_query(batch)))
+        try:
+            found = collect_names(INDEX.sparql(names_query(batch)))
+        except Exception as error:
+            # No index without everyone's name; the names that did come are kept, so the next run asks for the rest.
+            save(films, names, feed_ids)
+            sys.exit(f"Wikidata did not give the people's names ({error}). What was learned is kept; the next run carries on.")
         for person in batch:
             names[person] = found.get(person, {})
         time.sleep(1)
-    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-    with open(CACHE, "w", encoding="utf-8") as handle:
-        json.dump({"films": {i: films[i] for i in feed_ids if i in films}, "names": names}, handle)
+    save(films, names, feed_ids)
     return kept, names
+
+
+def read_cache():
+    """What earlier runs kept, or nothing when there is no file or it cannot be read (a run cut off while writing)."""
+    try:
+        with open(CACHE, encoding="utf-8") as handle:
+            cache = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(cache, dict) or not isinstance(cache.get("films", {}), dict) or not isinstance(cache.get("names", {}), dict):
+        return {}
+    return cache
+
+
+def save(films, names, feed_ids):
+    """What Wikidata said so far, for the next run: the feed's films only, and the names already known."""
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    # Written beside the file and put in its place whole: it is written many times a run, and half a file is no cache.
+    with open(CACHE + ".part", "w", encoding="utf-8") as handle:
+        json.dump({"films": {i: films[i] for i in feed_ids if i in films}, "names": names}, handle)
+    os.replace(CACHE + ".part", CACHE)
 
 
 def argument(name):

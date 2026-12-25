@@ -417,10 +417,14 @@ class HomeViewModel(
         viewModelScope.launch {
             // Only the TMDB key and the films kept from online rows are needed before the catalog; the accounts (each an
             // encrypted read from the Keystore, slow on some TVs) load alongside instead of holding the rows back.
+            // Where a start's seconds go, for Diagnostics (HealthLog.mark): this is where SCARY's own loading begins.
+            io.github.diamondrubinny.scary.stability.HealthLog.mark(io.github.diamondrubinny.scary.stability.HealthLog.MARK_APP)
             // Before any row is built: whether Arab and Indian films stay hidden (the viewer's choice in Settings).
             OriginFilter.enabled = settings.prefs.first().hideOrigins
+            io.github.diamondrubinny.scary.stability.HealthLog.mark(io.github.diamondrubinny.scary.stability.HealthLog.MARK_SETTINGS)
             tmdb.load()
             savedMovies.load()
+            io.github.diamondrubinny.scary.stability.HealthLog.mark(io.github.diamondrubinny.scary.stability.HealthLog.MARK_KEYS)
             launch {
                 tmdbAccount?.load()
                 watchTmdbAccount()
@@ -466,7 +470,10 @@ class HomeViewModel(
                     }
                     catalog.value = CatalogState.Error
                 }
-                .collect { catalog.value = CatalogState.Ready(it) }
+                .collect {
+                    io.github.diamondrubinny.scary.stability.HealthLog.mark(io.github.diamondrubinny.scary.stability.HealthLog.MARK_ROWS)
+                    catalog.value = CatalogState.Ready(it)
+                }
         }
     }
 

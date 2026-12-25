@@ -133,6 +133,128 @@ class PeopleRules(unittest.TestCase):
             PEOPLE.check(index, feed_ids)
 
 
+class PeopleFromWikidata(unittest.TestCase):
+    """fetch() against a Wikidata that is played here. The first real runs (24 and 25 Dec 2026) never got an answer."""
+
+    def setUp(self):
+        self.real = (PEOPLE.INDEX.sparql, PEOPLE.time.sleep, PEOPLE.CACHE)
+        PEOPLE.time.sleep = lambda seconds: None
+        self.folder = tempfile.TemporaryDirectory()
+        PEOPLE.CACHE = os.path.join(self.folder.name, "cache", "people.json")
+        self.asked = []
+
+    def tearDown(self):
+        PEOPLE.INDEX.sparql, PEOPLE.time.sleep, PEOPLE.CACHE = self.real
+        self.folder.cleanup()
+
+    def play(self, credits, names=lambda query: []):
+        def answer(query, attempts=4):
+            self.asked.append(query)
+            return names(query) if "rdfs:label" in query else credits(query)
+        PEOPLE.INDEX.sparql = answer
+
+    def cached(self):
+        with open(PEOPLE.CACHE, encoding="utf-8") as handle:
+            return json.load(handle)
+
+    def test_each_role_is_asked_for_plainly(self):
+        # One plain question a role, the shape build_index.by_imdb asks every day. The first shape (a UNION with
+        # BIND, and "is a human" for every cast member) ran into Wikidata's 60-second limit on its first batch.
+        for role, property_id in (("d", "wdt:P57"), ("a", "wdt:P161")):
+            query = PEOPLE.credits_query(["tt0077651", "tt0078748"], role)
+            self.assertIn('VALUES ?imdb { "tt0077651" "tt0078748" }', query)
+            self.assertIn("?f wdt:P345 ?imdb.", query)
+            self.assertIn(f"?f {property_id} ?p.", query)
+            for slow in ("UNION", "BIND", "P31"):
+                self.assertNotIn(slow, query)
+        # Who is a person is asked where it is cheap: of the few thousand people kept, not of every cast member.
+        self.assertIn("?p wdt:P31 wd:Q5.", PEOPLE.names_query(["Q95008"]))
+
+    def test_directors_and_actors_come_from_their_own_answers(self):
+        def credits(query):
+            person = "Q95008" if "wdt:P57" in query else "Q106997"
+            return [{"imdb": {"value": "tt0077651"}, "p": {"value": WD + person}}]
+        self.play(credits, lambda query: [label("Q95008", "en", "John Carpenter")])
+        feed = ["tt0077651"] + [f"tt{n:07d}" for n in range(1, 4)]
+        today = datetime.date(2026, 12, 25)
+        kept, names = PEOPLE.fetch(feed, today)
+        films = self.cached()["films"]
+        self.assertEqual(films["tt0077651"], {"d": ["Q95008"], "a": ["Q106997"], "at": "2026-12-25"})
+        # A film Wikidata lists nobody for is remembered as that.
+        self.assertEqual(films["tt0000001"], {"d": [], "a": [], "at": "2026-12-25"})
+        self.assertEqual(kept, {})   # one film is not enough for a page
+
+    def test_a_batch_wikidata_does_not_answer_for_is_asked_again_another_day(self):
+        feed = [f"tt{n:07d}" for n in range(1, 3 * PEOPLE.BATCH + 1)]
+        def credits(query):
+            if '"tt0000001"' in query:
+                raise OSError("timed out")
+            return []
+        self.play(credits)
+        PEOPLE.fetch(feed, datetime.date(2026, 12, 25))
+        films = self.cached()["films"]
+        self.assertNotIn("tt0000001", films)                       # not marked as asked
+        self.assertIn(f"tt{PEOPLE.BATCH + 1:07d}", films)          # the batches after it were
+        self.assertEqual(len(films), 2 * PEOPLE.BATCH)
+
+    def test_a_wikidata_that_is_down_stops_the_run_but_keeps_what_was_learned(self):
+        feed = [f"tt{n:07d}" for n in range(1, 30 * PEOPLE.BATCH + 1)]
+        def credits(query):
+            if f'"tt{13 * PEOPLE.BATCH + 1:07d}"' in query or len(self.failed) > 0:
+                self.failed.append(query)
+                raise OSError("down")
+            return []
+        self.failed = []
+        self.play(credits)
+        with self.assertRaises(SystemExit):
+            PEOPLE.fetch(feed, datetime.date(2026, 12, 25))
+        # The thirteen batches answered before it went down are in the cache for the next run.
+        self.assertEqual(len(self.cached()["films"]), 13 * PEOPLE.BATCH)
+        self.assertEqual(len(self.failed), PEOPLE.MAX_FAILED_BATCHES + 1)
+
+    def test_a_run_that_is_killed_keeps_what_it_wrote_down_on_the_way(self):
+        class Killed(BaseException):
+            """What a cancelled job looks like: nothing in fetch() catches it."""
+        feed = [f"tt{n:07d}" for n in range(1, 20 * PEOPLE.BATCH + 1)]
+        def credits(query):
+            if f'"tt{12 * PEOPLE.BATCH + 1:07d}"' in query:
+                raise Killed()
+            return []
+        self.play(credits)
+        with self.assertRaises(Killed):
+            PEOPLE.fetch(feed, datetime.date(2026, 12, 25))
+        self.assertEqual(len(self.cached()["films"]), 10 * PEOPLE.BATCH)
+
+    def test_names_that_do_not_come_do_not_cost_the_films_that_did(self):
+        # Four groups of three films, each group directed by its own sixty people: 240 people, two batches of names.
+        feed = [f"tt{n:07d}" for n in range(1, 13)]
+        def credits(query):
+            if "wdt:P57" not in query:
+                return []
+            return [{"imdb": {"value": imdb}, "p": {"value": f"{WD}Q{group * 60 + n}"}}
+                    for index, imdb in enumerate(feed) for group in [index // 3] for n in range(1, 61) if f'"{imdb}"' in query]
+        def names(query):
+            if "wd:Q240 " in query + " ":
+                raise OSError("timed out")
+            return [label("Q1", "en", "John Carpenter")]
+        self.play(credits, names)
+        with self.assertRaises(SystemExit):
+            PEOPLE.fetch(feed, datetime.date(2026, 12, 25))
+        cache = self.cached()
+        self.assertEqual(len(cache["films"]), 12)
+        # The names that did come are kept too, so the next run asks only for the rest.
+        self.assertEqual(cache["names"]["Q1"], {"en": "John Carpenter"})
+        self.assertNotIn("Q240", cache["names"])
+
+    def test_a_cache_that_cannot_be_read_is_started_again(self):
+        os.makedirs(os.path.dirname(PEOPLE.CACHE))
+        with open(PEOPLE.CACHE, "w", encoding="utf-8") as handle:
+            handle.write('{"films": {"tt00')
+        self.play(lambda query: [])
+        PEOPLE.fetch(["tt0000001"], datetime.date(2026, 12, 25))
+        self.assertEqual(list(self.cached()["films"]), ["tt0000001"])
+
+
 class SecondGenerationFiles(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
