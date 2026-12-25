@@ -32,8 +32,10 @@ The `.gz` files carry no timestamp, so the same content gives the same bytes and
 - **Source:** Wikidata (CC0), by each film's IMDb id: directors (P57) and cast members (P161) that are people (P31 human).
 - **Who is in:** at least 3 films directed, or 4 acted in, among the catalog's films. Fewer makes a page with nothing to browse.
 - **What is kept about a person:** Wikidata's id (two people of one name stay two), the name in SCARY's five languages
-  where Wikidata has one in that language's script, and the catalog's films they directed and acted in. No photo, no
-  birth date, nothing else. Public facts about public work.
+  where Wikidata has one in that language's script, and the catalog's films they directed and acted in. Since 0.8.5
+  (docs/PEOPLE_PHOTOS_PLAN.md) also, where Wikidata is sure of them: the year of birth, the year of death, and the
+  person's number at TMDB. Years only, never a day or a month, and none for a person under 18. No photo and no address
+  of one: with the viewer's own TMDB key the TV asks TMDB for the photo itself. Public facts about public work.
 - **Limits read as untrusted:** ids by pattern, names cleaned and capped at 80 characters, at most 60 people a film
   and role, 250 films a person, 8,000 people; every film named must be in the catalog.
 - **Not known:** Wikidata keeps no order of credits. The index says who was in a film, not who starred in it.

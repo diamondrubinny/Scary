@@ -123,9 +123,11 @@ import io.github.diamondrubinny.scary.ui.settings.DocumentScreen
 import io.github.diamondrubinny.scary.ui.settings.LanguageDialog
 import io.github.diamondrubinny.scary.ui.settings.SettingsActions
 import io.github.diamondrubinny.scary.ui.browse.BrowseScreen
+import io.github.diamondrubinny.scary.ui.people.LocalPersonPhotos
 import io.github.diamondrubinny.scary.ui.people.PeopleScreen
 import io.github.diamondrubinny.scary.ui.people.PersonPageScreen
 import io.github.diamondrubinny.scary.ui.people.PersonPageScroll
+import io.github.diamondrubinny.scary.ui.people.PersonPhotoSource
 import io.github.diamondrubinny.scary.ui.person.PersonScreen
 import io.github.diamondrubinny.scary.ui.settings.HomeRowsScreen
 import io.github.diamondrubinny.scary.ui.settings.SettingsScreen
@@ -159,7 +161,20 @@ fun ScaryRoot(viewModel: HomeViewModel) {
     // The remote's search or microphone key: the text field on screen (Ask SCARY, search) starts dictation.
     val voiceRequested by viewModel.voiceRequested.collectAsStateWithLifecycle()
     val voiceRequest = remember(voiceRequested) { VoiceRequest(voiceRequested, viewModel::voiceHandled) }
-    CompositionLocalProvider(LocalTrailerPool provides trailerPool, LocalVoiceRequest provides voiceRequest) {
+    // People's photos, asked of TMDB with the viewer's own key for the cards on screen (docs/PEOPLE_PHOTOS_PLAN.md).
+    // Through the view model, which knows whether online data is on and whether it is family night.
+    val personPhotos = remember(viewModel) {
+        object : PersonPhotoSource {
+            override suspend fun photoOf(tmdbId: Long): String? = viewModel.personPhotoOf(tmdbId)
+
+            override fun known(tmdbId: Long): String? = viewModel.knownPersonPhoto(tmdbId)
+        }
+    }
+    CompositionLocalProvider(
+        LocalTrailerPool provides trailerPool,
+        LocalVoiceRequest provides voiceRequest,
+        LocalPersonPhotos provides personPhotos,
+    ) {
         ScaryScreens(viewModel)
     }
 }

@@ -104,6 +104,60 @@ class TmdbPeopleTest {
     }
 
     @Test
+    fun `a person's photo is asked for by number and taken only in the image host's shape`() {
+        assertEquals("https://api.themoviedb.org/3/person/11770", TmdbPeople.personUrl(11770))
+        for (bad in listOf(0L, -1L)) {
+            try {
+                TmdbPeople.personUrl(bad)
+                throw AssertionError("expected a refusal")
+            } catch (e: IllegalArgumentException) {
+                // refused, as it should be
+            }
+        }
+        val photo = TmdbPeople.parsePersonPhoto("""{"adult":false,"id":11770,"name":"John Carpenter","profile_path":"/pxOXCmWpyYCUZZtZqTKRJ7C0kMC.jpg","biography":"..."}""", 11770)
+        assertEquals(TmdbPeople.PersonPhoto.Path("/pxOXCmWpyYCUZZtZqTKRJ7C0kMC.jpg"), photo)
+        // Known to TMDB, nothing to show: no photo, one that is an address, or an adult-flagged entry.
+        for (none in listOf(
+            """{"id":11770,"profile_path":null}""",
+            """{"id":11770}""",
+            """{"id":11770,"profile_path":"https://evil.example/x.jpg"}""",
+            """{"id":11770,"profile_path":"/../../etc/passwd"}""",
+            """{"id":11770,"profile_path":5}""",
+            """{"adult":true,"id":11770,"profile_path":"/pxOXCmWpyYCUZZtZqTKRJ7C0kMC.jpg"}""",
+        )) {
+            assertEquals(none, TmdbPeople.PersonPhoto.None, TmdbPeople.parsePersonPhoto(none, 11770))
+        }
+        // Not this person's details at all: nothing is learned, so it is asked for again.
+        for (junk in listOf("junk", "[]", """{"success":false,"status_code":34}""", """{"id":"11770","profile_path":"/pxOXCmWpyYCUZZtZqTKRJ7C0kMC.jpg"}""", """{"id":5,"profile_path":"/pxOXCmWpyYCUZZtZqTKRJ7C0kMC.jpg"}""")) {
+            assertNull(junk, TmdbPeople.parsePersonPhoto(junk, 11770))
+        }
+    }
+
+    @Test
+    fun `photo paths are kept for a while and read back as untrusted`() {
+        val now = 1_800_000_000_000L
+        val day = 24L * 60 * 60 * 1000
+        val known = mapOf(
+            11770L to TmdbPeople.KnownPhoto("/pxOXCmWpyYCUZZtZqTKRJ7C0kMC.jpg", now),
+            5L to TmdbPeople.KnownPhoto(null, now),
+        )
+        assertEquals(known, TmdbPeople.decodePhotos(TmdbPeople.encodePhotos(known)))
+        assertEquals("https://image.tmdb.org/t/p/w185/pxOXCmWpyYCUZZtZqTKRJ7C0kMC.jpg", known.getValue(11770).url)
+        assertNull(known.getValue(5).url)
+        // A photo is asked for again after thirty days, "no photo" after seven; a time in the future is not fresh.
+        assertTrue(known.getValue(11770).isFresh(now + 29 * day))
+        assertTrue(!known.getValue(11770).isFresh(now + 30 * day))
+        assertTrue(known.getValue(5).isFresh(now + 6 * day))
+        assertTrue(!known.getValue(5).isFresh(now + 7 * day))
+        assertTrue(!known.getValue(11770).isFresh(now - 1))
+        val damaged = """{"11770":"$now:https://evil.example/x.jpg","0":"$now:","x":"$now:","7":"soon:","8":5,"9":"$now:/../x.jpg","10":"$now:"}"""
+        assertEquals(mapOf(10L to TmdbPeople.KnownPhoto(null, now)), TmdbPeople.decodePhotos(damaged))
+        assertTrue(TmdbPeople.decodePhotos("junk").isEmpty())
+        val crowd = (1..TmdbPeople.MAX_PERSON_PHOTOS + 50).associate { it.toLong() to TmdbPeople.KnownPhoto(null, now) }
+        assertEquals(TmdbPeople.MAX_PERSON_PHOTOS, TmdbPeople.decodePhotos(TmdbPeople.encodePhotos(crowd)).size)
+    }
+
+    @Test
     fun `the studio list has no doubles`() {
         assertEquals(TmdbPeople.STUDIOS.size, TmdbPeople.STUDIOS.map { it.query }.toSet().size)
         assertEquals(TmdbPeople.STUDIOS.size, TmdbPeople.STUDIOS.map { it.label }.toSet().size)

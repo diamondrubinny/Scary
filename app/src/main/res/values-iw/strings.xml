@@ -891,7 +891,10 @@
     <string name="person_page_sort_year">לפי שנה</string>
     <string name="person_page_sort_rating">לפי דירוג</string>
     <string name="person_page_more_tmdb">עוד מ־TMDB</string>
-    <string name="person_page_note">מתוך הסרטים ש־SCARY מחזיקה. עם מפתח TMDB בהגדרות אפשר לפתוח מכאן גם סרטים שמחוץ למאגר.</string>
+    <string name="person_page_note">מתוך הסרטים ש־SCARY מחזיקה. עם מפתח TMDB בהגדרות מוצגת תמונה, ואפשר לפתוח מכאן גם סרטים שמחוץ למאגר.</string>
+    <string name="person_born">שנת לידה %1$s</string>
+    <string name="person_years">%1$s–%2$s</string>
+    <string name="person_years_spoken">%1$s עד %2$s</string>
     <string name="person_page_note_tmdb">מתוך הסרטים ש־SCARY מחזיקה. ״עוד מ־TMDB״ מציג גם סרטים שמחוץ למאגר.</string>
     <string name="person_page_empty_title">אין מה להציג</string>
     <string name="person_page_empty_body">אי אפשר לפתוח כרגע אף סרט של האדם הזה. ערב משפחתי וסרטים שסומנו ״לא בשבילי״ מסתירים אותם.</string>

@@ -899,7 +899,10 @@
     <string name="person_page_sort_year">По году</string>
     <string name="person_page_sort_rating">По рейтингу</string>
     <string name="person_page_more_tmdb">Ещё из TMDB</string>
-    <string name="person_page_note">Из фильмов, которые есть в SCARY. С ключом TMDB в настройках отсюда открываются и фильмы вне каталога.</string>
+    <string name="person_page_note">Из фильмов, которые есть в SCARY. С ключом TMDB в настройках показывается фото, и отсюда открываются и фильмы вне каталога.</string>
+    <string name="person_born">Год рождения: %1$s</string>
+    <string name="person_years">%1$s–%2$s</string>
+    <string name="person_years_spoken">с %1$s по %2$s</string>
     <string name="person_page_note_tmdb">Из фильмов, которые есть в SCARY. «Ещё из TMDB» показывает и фильмы вне каталога.</string>
     <string name="person_page_empty_title">Нечего показать</string>
     <string name="person_page_empty_body">Сейчас нельзя открыть ни один фильм этого человека. Семейный вечер и фильмы с отметкой «Не моё» их скрывают.</string>

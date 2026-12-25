@@ -93,6 +93,16 @@ class TmdbRepository(context: Context, private val secrets: SecretStore) {
         synchronized(filmPeople) { filmPeople.clear() }
         synchronized(companyFilms) { companyFilms.clear() }
         auth = null
+        // After the key is gone, so an answer still on its way is neither remembered nor written (see personPhoto).
+        synchronized(photos) {
+            photos.clear()
+            photosLoaded = true
+            photosUnsaved = 0
+        }
+        synchronized(photosFile) {
+            photosFile.delete()
+            File(photosFile.parentFile, photosFile.name + ".tmp").delete()
+        }
         _keyMask.value = null
     }
 
@@ -329,6 +339,105 @@ class TmdbRepository(context: Context, private val secrets: SecretStore) {
         // Kept only when both answered: a half that failed is asked for again on the next visit.
         if (cast != null && companies != null) synchronized(filmPeople) { filmPeople[tmdbId] = result }
         result
+    }
+
+    // People's photos (docs/PEOPLE_PHOTOS_PLAN.md) ---------------------------------------------------------------------
+
+    private val photosFile = File(context.filesDir, "tmdb_person_photos.json")
+
+    /** By TMDB person number, the one asked for longest ago first. Guarded by itself. */
+    private val photos = LinkedHashMap<Long, TmdbPeople.KnownPhoto>(64, 0.75f, true)
+    @Volatile
+    private var photosLoaded = false
+    private var photosUnsaved = 0
+    private var photosSavedAtMillis = 0L
+    private val photoPool = Semaphore(PARALLEL_REQUESTS)
+
+    /**
+     * The address of a person's photo on TMDB's image host, by the number the people index has for them, or null:
+     * without a key, when TMDB has no photo of them, or when it cannot be reached and none is remembered. Asked for
+     * with the viewer's own key, a few people at a time, and only the person's number is sent. What TMDB said (a path,
+     * or "no photo") is kept on the TV for a while (TmdbPeople.KnownPhoto), so a person is not asked about every time
+     * their card comes on screen; the picture itself is the image loader's to keep. Never throws.
+     */
+    suspend fun personPhoto(tmdbId: Long, nowMillis: Long = System.currentTimeMillis()): String? = withContext(Dispatchers.IO) {
+        val key = auth ?: return@withContext null
+        if (tmdbId <= 0) return@withContext null
+        freshPhoto(tmdbId, nowMillis)?.let { return@withContext it.url }
+        photoPool.withPermit {
+            // Another card may have asked about the same person while this one waited its turn.
+            freshPhoto(tmdbId, nowMillis)?.let { return@withPermit it.url }
+            val answer = get(TmdbPeople.personUrl(tmdbId), key)
+            val found = when {
+                answer == null -> null
+                answer.ok -> answer.body?.let { TmdbPeople.parsePersonPhoto(it, tmdbId) }
+                answer.code == HttpURLConnection.HTTP_NOT_FOUND -> TmdbPeople.PersonPhoto.None
+                else -> null
+            }
+            // Nothing learned (no network, a busy TMDB): what was known before, even an old photo, is still shown.
+                ?: return@withPermit synchronized(photos) { photos[tmdbId] }?.url
+            val known = TmdbPeople.KnownPhoto((found as? TmdbPeople.PersonPhoto.Path)?.path, nowMillis)
+            val toSave = synchronized(photos) {
+                // The key may have been removed while TMDB answered: nothing of TMDB's is kept then.
+                if (auth == null) return@withPermit null
+                photos[tmdbId] = known
+                while (photos.size > TmdbPeople.MAX_PERSON_PHOTOS) photos.remove(photos.keys.first())
+                photosUnsaved++
+                if (photosUnsaved >= PHOTOS_SAVED_EVERY || nowMillis - photosSavedAtMillis >= PHOTOS_SAVED_AFTER_MS) {
+                    photosUnsaved = 0
+                    photosSavedAtMillis = nowMillis
+                    TmdbPeople.encodePhotos(photos)
+                } else {
+                    null
+                }
+            }
+            // Written outside the lock, and not after every answer: a screen of cards is a dozen answers in a second.
+            if (toSave != null) savePhotos(toSave)
+            known.url
+        }
+    }
+
+    /**
+     * The photo already remembered and still fresh, without reading a file or asking TMDB: for the first frame of a
+     * card that comes back on screen, so it is not bare for a moment. Null without a key, and until [personPhoto] has
+     * read what the TV kept.
+     */
+    fun knownPersonPhoto(tmdbId: Long, nowMillis: Long = System.currentTimeMillis()): String? {
+        if (auth == null || !photosLoaded) return null
+        return synchronized(photos) { photos[tmdbId]?.takeIf { it.isFresh(nowMillis) } }?.url
+    }
+
+    private fun freshPhoto(tmdbId: Long, nowMillis: Long): TmdbPeople.KnownPhoto? {
+        if (!photosLoaded) {
+            // Read outside the lock, which a card on the main thread peeks under ([knownPersonPhoto]).
+            val kept = runCatching {
+                photosFile.takeIf { it.exists() && it.length() <= MAX_BODY_BYTES }?.readText()?.let(TmdbPeople::decodePhotos)
+            }.getOrNull().orEmpty()
+            synchronized(photos) {
+                // Not when the key was removed meanwhile (clearKey marks the list as read), and only once.
+                if (!photosLoaded) {
+                    kept.forEach { (id, photo) -> if (id !in photos) photos[id] = photo }
+                    photosLoaded = true
+                }
+            }
+        }
+        return synchronized(photos) { photos[tmdbId]?.takeIf { it.isFresh(nowMillis) } }
+    }
+
+    private fun savePhotos(text: String) {
+        synchronized(photosFile) {
+            // Removing the key deletes the file under this lock: nothing is written back after it.
+            if (auth != null) {
+                runCatching {
+                    val tmp = File(photosFile.parentFile, photosFile.name + ".tmp")
+                    tmp.writeText(text)
+                    if (!tmp.renameTo(photosFile)) tmp.delete()
+                }.onFailure {
+                    File(photosFile.parentFile, photosFile.name + ".tmp").delete()
+                    Log.w(TAG, "Could not save people's photo paths: ${it.javaClass.simpleName}")
+                }
+            }
+        }
     }
 
     /** A company's horror films by its id and language. In memory only. */
@@ -593,6 +702,8 @@ class TmdbRepository(context: Context, private val secrets: SecretStore) {
         const val FRANCHISES_KEPT = 40
         const val PEOPLE_KEPT = 40
         const val COMPANIES_KEPT = 12
+        const val PHOTOS_SAVED_EVERY = 8
+        const val PHOTOS_SAVED_AFTER_MS = 20_000L
         const val COMPANY_PAGES = 3
         const val DISCOVER_PAGE_SIZE = 20
         const val PROVIDERS_MAX_AGE_MS = 24L * 60 * 60 * 1000

@@ -837,6 +837,17 @@ class HomeViewModel(
     /** The horror films of the company whose screen is open ([PersonUi.name] is "<id>": the screen's own key); null until worked out. */
     val company: StateFlow<PersonUi?> = _company.asStateFlow()
 
+    /**
+     * A person's photo for their card and page (docs/PEOPLE_PHOTOS_PLAN.md), asked of TMDB like everything else from
+     * it: only with online data on, never on family night, and only with the viewer's own key (the repository's check).
+     */
+    suspend fun personPhotoOf(tmdbId: Long): String? = if (mayShowPersonPhotos()) tmdb.personPhoto(tmdbId) else null
+
+    /** The same photo when the TV already remembers it, without asking anyone; null under the same conditions. */
+    fun knownPersonPhoto(tmdbId: Long): String? = if (mayShowPersonPhotos()) tmdb.knownPersonPhoto(tmdbId) else null
+
+    private fun mayShowPersonPhotos(): Boolean = latestPrefs?.let { it.onlineEnabled && !it.familyNight } == true
+
     /** OK on a company on a film's page, or on a studio of the home row. */
     fun openCompany(id: Long, name: String) {
         if (latestPrefs?.familyNight == true || id <= 0) return
