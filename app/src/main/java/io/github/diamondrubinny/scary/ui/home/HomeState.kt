@@ -99,7 +99,7 @@ data class PersonUi(val name: String, val movies: List<Movie>, val loading: Bool
 /**
  * The whole series a film belongs to, its films in the order they came out: from TMDB with the viewer's key, or,
  * when TMDB is not asked or knows none, from the catalog's own film series index ([seriesId] is then that series'
- * id, and its page can be opened). [online]: whether TMDB could be asked when this was worked out.
+ * id, and its page can be opened).
  */
 data class FranchiseUi(
     val movieId: String,
@@ -107,7 +107,6 @@ data class FranchiseUi(
     val movies: List<Movie>,
     val language: Language? = null,
     val seriesId: String? = null,
-    val online: Boolean = true,
 )
 
 /** Web search under the library results: [loading] while waiting, [failed] when Cinemeta could not be reached. */

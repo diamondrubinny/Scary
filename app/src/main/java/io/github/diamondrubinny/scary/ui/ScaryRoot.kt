@@ -769,7 +769,9 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                     onLoadFranchise = { viewModel.loadFranchise(it, language) },
                     onFranchiseToBucket = { viewModel.addFranchiseToBucket(it, language) },
                     onOpenFilmSeries = {
+                        // Opened afresh: from its first film, not from where an earlier visit left it.
                         filmSeriesFilmId = null
+                        filmSeriesPages.remove(it)
                         viewModel.openFilmSeriesPage(it)
                     },
                     onOpenPerson = {
@@ -1053,6 +1055,7 @@ private fun ScaryScreens(viewModel: HomeViewModel) {
                         onOpenSeries = {
                             filmSeriesOpenedId = it
                             filmSeriesFilmId = null
+                            filmSeriesPages.remove(it)
                             viewModel.openFilmSeriesPage(it)
                         },
                         onUpdateCatalog = viewModel::updateCatalogNow,

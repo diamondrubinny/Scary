@@ -98,18 +98,23 @@ jobs:
           # as before, without them, and a TV keeps the series file it has.
           series=()
           previous_series=()
-          if gh release download film-feed --pattern series-v1.json.gz --dir dist/previous; then
-            gunzip -kf dist/previous/series-v1.json.gz
+          if gh release download film-feed --pattern series-v1.json.gz --dir dist/previous && gunzip -kf dist/previous/series-v1.json.gz; then
             previous_series=(--previous dist/previous/series-v1.json)
           else
-            echo "No series index was published yet."
+            echo "No series index was published yet, or the published one does not unpack."
           fi
           if python3 -I tools/catalog/build_series.py --feed dist/feed.json --out dist/series.json "${previous_series[@]}"; then
             series=(--series dist/series.json)
           else
             echo "::warning::The film series index was not built; the catalog and the people index go out without it"
           fi
-          python3 -I tools/catalog/publish.py --feed dist/feed.json --people dist/people.json "${series[@]}" --out dist/v2
+          if ! python3 -I tools/catalog/publish.py --feed dist/feed.json --people dist/people.json "${series[@]}" --out dist/v2; then
+            # Without the series there is nothing left to leave out: the fault is the catalog's or the people's.
+            if [ "${#series[@]}" -eq 0 ]; then exit 1; fi
+            echo "::warning::The files could not be packed with the film series; they go out without them"
+            rm -rf dist/v2
+            python3 -I tools/catalog/publish.py --feed dist/feed.json --people dist/people.json --out dist/v2
+          fi
           files=(dist/v2/catalog-v2.json.gz dist/v2/people-v1.json.gz)
           if [ -f dist/v2/series-v1.json.gz ]; then
             files+=(dist/v2/series-v1.json.gz)

@@ -957,8 +957,10 @@ class HomeViewModel(
         }
         val online = prefs.onlineEnabled && !prefs.familyNight && tmdb.keyMask.value != null
         // What may show comes first: a series TMDB gave must not stay on family night, with online data off or
-        // after the key is removed, so one worked out under other terms is worked out again.
-        if (_franchise.value?.let { it.movieId == movie.id && it.language == language && it.online == online } == true) return
+        // after the key is removed, so it is kept only while TMDB may still be asked. One from the catalog's index is
+        // worked out again each time the page opens: family night or a film turned away since then changes what
+        // is in it, and the index is already in memory.
+        if (_franchise.value?.let { it.movieId == movie.id && it.language == language && it.seriesId == null && online } == true) return
         franchiseJob?.cancel()
         _franchise.value = null
         val disliked = prefs.dislikedIds.toHashSet()
@@ -980,7 +982,7 @@ class HomeViewModel(
                 // The index names films by their IMDb number, whatever id the library gives this one.
                 FilmSeriesBrowse.of(index, Cinemeta.ID_PREFIX + movie.imdbId, language, filmFinder(shown, disliked))
             } ?: return@launch
-            _franchise.value = FranchiseUi(movie.id, entry.name, entry.films, language, seriesId = entry.id, online = online)
+            _franchise.value = FranchiseUi(movie.id, entry.name, entry.films, language, seriesId = entry.id)
         }
     }
 

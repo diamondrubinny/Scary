@@ -26,7 +26,7 @@ object FilmSeries {
     const val SUPPORTED_VERSION = 1
 
     /** Many times the size a few hundred series come to: growth is not refused, a runaway file is. */
-    const val MAX_CHARS = 2_000_000
+    const val MAX_CHARS = 4_000_000
     const val MIN_SERIES = 10
     const val MAX_SERIES = 3_000
 
