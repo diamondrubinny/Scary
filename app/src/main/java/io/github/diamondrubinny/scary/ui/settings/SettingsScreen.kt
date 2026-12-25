@@ -1017,6 +1017,7 @@ private fun Diagnostics() {
     report.filmQuality?.let { BasicText(stringResource(R.string.diag_film_quality, it), style = code) }
     report.startup?.let { BasicText(stringResource(R.string.diag_startup, it), style = code) }
     report.drawing?.let { BasicText(stringResource(R.string.diag_drawing, it), style = code) }
+    report.focus?.let { BasicText(stringResource(R.string.diag_focus, it), style = code) }
     // Why titles do or do not move: SCARY's own switch, and the TV's animation scale (0 removes every animation).
     val scale = remember { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }
     BasicText(stringResource(R.string.diag_motion, scale.toString()), style = code)

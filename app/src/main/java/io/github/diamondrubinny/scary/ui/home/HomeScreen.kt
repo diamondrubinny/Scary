@@ -105,6 +105,7 @@ import io.github.diamondrubinny.scary.ui.components.PosterCard
 import io.github.diamondrubinny.scary.ui.components.ScaryButton
 import io.github.diamondrubinny.scary.ui.components.TopBar
 import io.github.diamondrubinny.scary.ui.components.WideMovieCard
+import io.github.diamondrubinny.scary.ui.components.sidewaysFocusStaysInside
 import io.github.diamondrubinny.scary.ui.components.tryRequestFocus
 import io.github.diamondrubinny.scary.ui.people.PersonCard
 import io.github.diamondrubinny.scary.ui.people.PersonCardWidth
@@ -303,6 +304,10 @@ fun HomeScreen(
         repeat(FOCUS_LOSS_FRAMES) { withFrameNanos { } }
         val toCard = restoreFocus.tryRequestFocus()
         val toHero = !toCard && heroFocus.tryRequestFocus()
+        // Counted for Diagnostics: a focus put back on a card lands on the last film card it was on, which can be in
+        // another row than the chip or tile it was lost from.
+        if (toCard) io.github.diamondrubinny.scary.stability.HealthLog.countFocus(io.github.diamondrubinny.scary.stability.HealthLog.FOCUS_BACK_TO_CARD)
+        if (toHero) io.github.diamondrubinny.scary.stability.HealthLog.countFocus(io.github.diamondrubinny.scary.stability.HealthLog.FOCUS_BACK_TO_TOP)
         // Why the focus was lost is not known yet: what is seen here, on a device set to log it (the UI tests are),
         // is the trace to find out from. Nothing personal: a row's key and a film's id from the library.
         if (android.util.Log.isLoggable(FOCUS_LOG_TAG, android.util.Log.DEBUG)) {
@@ -486,7 +491,7 @@ private fun PeopleRowView(
         }
         LazyRow(
             state = rowState,
-            modifier = Modifier.testTag(rowTag(row.key)),
+            modifier = Modifier.testTag(rowTag(row.key)).sidewaysFocusStaysInside(),
             contentPadding = PaddingValues(horizontal = SidePadding, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -829,7 +834,7 @@ private fun HomeRowView(
         }
         LazyRow(
             state = rowState,
-            modifier = Modifier.testTag(rowTag(row.key)).onFocusChanged { rowFocused = it.hasFocus },
+            modifier = Modifier.testTag(rowTag(row.key)).onFocusChanged { rowFocused = it.hasFocus }.sidewaysFocusStaysInside(),
             // Vertical padding leaves room for the focused card to grow without clipping.
             contentPadding = PaddingValues(horizontal = SidePadding, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1072,6 +1077,7 @@ private fun MoodsRowView(
         )
         LazyRow(
             state = chipState,
+            modifier = Modifier.sidewaysFocusStaysInside(),
             contentPadding = PaddingValues(horizontal = SidePadding, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -1093,6 +1099,7 @@ private fun MoodsRowView(
                 modifier = Modifier.padding(horizontal = SidePadding),
             )
             LazyRow(
+                modifier = Modifier.sidewaysFocusStaysInside(),
                 contentPadding = PaddingValues(horizontal = SidePadding, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -1119,7 +1126,7 @@ private fun MoodsRowView(
             LazyRow(
                 contentPadding = PaddingValues(horizontal = SidePadding, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.testTag(STUDIOS_ROW_TAG),
+                modifier = Modifier.testTag(STUDIOS_ROW_TAG).sidewaysFocusStaysInside(),
             ) {
                 items(studios, key = { it.second }) { (studio, id) ->
                     val key = "${row.key}:studio:$id"
@@ -1145,6 +1152,7 @@ private fun MoodsRowView(
         if (anyChosen && row.movies.isNotEmpty()) {
             LazyRow(
                 state = movieState,
+                modifier = Modifier.sidewaysFocusStaysInside(),
                 contentPadding = PaddingValues(horizontal = SidePadding, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -1192,6 +1200,7 @@ private fun TimePlanRowView(
         )
         LazyRow(
             state = chipState,
+            modifier = Modifier.sidewaysFocusStaysInside(),
             contentPadding = PaddingValues(horizontal = SidePadding, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -1223,6 +1232,7 @@ private fun TimePlanRowView(
             }
             LazyRow(
                 state = movieState,
+                modifier = Modifier.sidewaysFocusStaysInside(),
                 contentPadding = PaddingValues(horizontal = SidePadding, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -1275,6 +1285,7 @@ private fun AskAiRowView(
         }
         LazyRow(
             state = chipState,
+            modifier = Modifier.sidewaysFocusStaysInside(),
             contentPadding = PaddingValues(horizontal = SidePadding, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -1326,7 +1337,7 @@ private fun TasteInviteView(
     ) {
         BasicText(stringResource(R.string.taste_title), style = ScaryType.RowTitle, modifier = Modifier.semantics { heading() })
         BasicText(stringResource(R.string.taste_invite_body), style = ScaryType.Body)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 6.dp).sidewaysFocusStaysInside()) {
             ScaryButton(
                 text = stringResource(R.string.taste_invite_pick),
                 onClick = actions.onOpenTastePicker,
