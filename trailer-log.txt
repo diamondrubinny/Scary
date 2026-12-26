@@ -1,0 +1,29 @@
+--------- beginning of main
+--------- beginning of system
+12-26 16:01:44.764 10747 10747 I ScaryTrailer: WebView 90.0.4430.91: loading
+12-26 16:01:45.125 10747 10747 D ScaryTrailer: console: Unrecognized feature: 'picture-in-picture'.
+12-26 16:01:45.125 10747 10747 D ScaryTrailer: console: Unrecognized feature: 'web-share'.
+12-26 16:01:45.319 10747 10747 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-bitness'.
+12-26 16:01:45.320 10747 10747 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-full-version-list'.
+12-26 16:01:45.320 10747 10747 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-wow64'.
+12-26 16:01:45.320 10747 10747 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-form-factors'.
+12-26 16:01:45.676 10747 10747 I ScaryTrailer: WebView 90.0.4430.91: trailer 1/3 BNxsaFCzqxc nocookie: YouTube player ready
+12-26 16:01:45.864 10747 10747 I ScaryTrailer: WebView 90.0.4430.91: trailer 1/3 BNxsaFCzqxc nocookie: YouTube error 150
+12-26 16:01:45.873 10747 10747 I ScaryTrailer: WebView 90.0.4430.91: loading
+12-26 16:01:46.163 10747 10747 D ScaryTrailer: console: Unrecognized feature: 'picture-in-picture'.
+12-26 16:01:46.163 10747 10747 D ScaryTrailer: console: Unrecognized feature: 'web-share'.
+12-26 16:01:46.276 10747 10747 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-bitness'.
+12-26 16:01:46.276 10747 10747 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-full-version-list'.
+12-26 16:01:46.276 10747 10747 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-wow64'.
+12-26 16:01:46.276 10747 10747 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-form-factors'.
+12-26 16:01:46.558 10747 10747 I ScaryTrailer: WebView 90.0.4430.91: trailer 2/3 QTgFPFWxmFM nocookie: YouTube player ready
+12-26 16:01:46.712 10747 10747 I ScaryTrailer: WebView 90.0.4430.91: trailer 2/3 QTgFPFWxmFM nocookie: YouTube error 150
+12-26 16:01:46.719 10747 10747 I ScaryTrailer: WebView 90.0.4430.91: loading
+12-26 16:01:47.005 10747 10747 D ScaryTrailer: console: Unrecognized feature: 'picture-in-picture'.
+12-26 16:01:47.005 10747 10747 D ScaryTrailer: console: Unrecognized feature: 'web-share'.
+12-26 16:01:47.110 10747 10747 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-bitness'.
+12-26 16:01:47.110 10747 10747 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-full-version-list'.
+12-26 16:01:47.110 10747 10747 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-wow64'.
+12-26 16:01:47.111 10747 10747 D ScaryTrailer: console: Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-form-factors'.
+12-26 16:01:47.382 10747 10747 I ScaryTrailer: WebView 90.0.4430.91: trailer 3/3 BNxsaFCzqxc youtube: YouTube player ready
+12-26 16:01:47.584 10747 10747 I ScaryTrailer: WebView 90.0.4430.91: trailer 3/3 BNxsaFCzqxc youtube: YouTube error 150
