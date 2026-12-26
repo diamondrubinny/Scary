@@ -65,5 +65,17 @@ Published as `series-v1.json.gz`, named in `manifest.json` with its SHA-256 and 
 
 - Checked here: the builder's rules and the publisher (offline tests in `tools/catalog/test_catalog.py`), and by
   reading: the reader's and the list's rules (`core` `FilmSeriesTest`), three screen tests and one test from the top bar.
-- Not checked until the first runs: the question to Wikidata has never run, so how many series there are and how
-  clean they are is not known; nothing was seen on a real TV or in Hebrew on the emulator.
+- The first run (2026-12-26) found 120 series holding 522 films, 21 series with a Hebrew name.
+- Not checked: nothing was seen on a real TV or in Hebrew on the emulator.
+
+## After the first run (0.8.7)
+
+- Three entries that are no series of films are in `excludeSeries`: a BBC list of films, an article about Batman films,
+  and the films from Edgar Wallace's books.
+- A name loses the brackets that only say what kind of entry it is ("(film series)", "(זיכיון)"), in every language;
+  other brackets stay, since they may tell two series apart. The name of a list is no name. Both are applied when the
+  file is written, so the names an earlier run kept are cleaned too.
+- Films that a person would look for in a series are missing from it (the first Psycho, The Conjuring and its sequel),
+  and some series are missing whole (Jaws, Hellraiser). No batch of films was lost in that run, so the reason lies in
+  what Wikidata says about those films: it names no series for them, or one that is not listed (no other film of the
+  catalog, or no English name). Which it is, is not known yet; every run now prints it for the best known of them. Nothing is added to a series by guess.
