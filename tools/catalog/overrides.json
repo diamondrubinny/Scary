@@ -34,6 +34,10 @@
   "notInRowNames": "slashers: Mindhunters; zombies: The Cabin in the Woods",
   "excludePeople": [],
   "excludePeopleNames": "",
-  "excludeSeries": [],
-  "excludeSeriesNames": ""
+  "excludeSeries": [
+    "Q26705935",
+    "Q2111133",
+    "Q1283730"
+  ],
+  "excludeSeriesNames": "BBC's 100 Greatest Films of the 21st Century (a list); Batman in film (an article about films); Films based on works by Edgar Wallace"
 }

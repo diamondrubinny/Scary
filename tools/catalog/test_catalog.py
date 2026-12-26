@@ -9,10 +9,12 @@ where a film's Hebrew name comes from (build_index.py).
 
     python3 -I tools/catalog/test_catalog.py
 """
+import contextlib
 import datetime
 import gzip
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import tempfile
@@ -621,6 +623,47 @@ class FilmSeriesRules(unittest.TestCase):
                 series_label("Q13", "ru", "Пила"), series_label("nope", "en", "Saw")]
         self.assertEqual(SERIES.collect_names(rows), {"Q10": {"en": "Halloween", "he": "ליל המסכות"}, "Q13": {"ru": "Пила"}})
 
+    def test_what_overrides_json_leaves_out_today(self):
+        # A BBC list of films, an article about Batman films, and the films from one writer's books: no film series.
+        self.assertEqual(SERIES.left_out(), {"Q26705935", "Q2111133", "Q1283730"})
+
+    def test_a_name_loses_what_kind_of_entry_it_is(self):
+        for label, name in {
+            "האויב שבפנים (סדרת סרטים)": "האויב שבפנים", "מוות אכזרי (זיכיון)": "מוות אכזרי",
+            "Пиранья (серия фильмов)": "Пиранья", "Фантазм (франшиза)": "Фантазм", "Призрак (телесериал, 2018)": "Призрак",
+            "سجين (سلسلة أفلام)": "سجين", "المفترس (امتياز)": "المفترس", "في الظلام (مسلسل)": "في الظلام",
+            "It (film series)": "It", "Pânico (série de filmes)": "Pânico", "Saw (franchise) (film series)": "Saw",
+            # Brackets that say something else may tell two series apart, and a name that is only brackets stays.
+            "Halloween (Rob Zombie)": "Halloween (Rob Zombie)", "[REC]": "[REC]", "(film series)": "(film series)",
+            "Psycho tetralogy": "Psycho tetralogy", "The Vengeance Trilogy": "The Vengeance Trilogy",
+        }.items():
+            self.assertEqual(SERIES.series_name(label), name)
+
+    def test_the_name_of_a_list_is_no_name(self):
+        self.assertIsNone(SERIES.series_name("Lista de personagens de I Know What You Did Last Summer"))
+        self.assertIsNone(SERIES.series_name("List of Saw films"))
+        self.assertEqual(SERIES.series_name("Listen"), "Listen")
+        # The series stays under its other names; in the language of the list it has none.
+        self.assertEqual(SERIES.series_names({"en": "Saw", "pt": "Lista de filmes"}), {"en": "Saw"})
+
+    def test_a_language_left_without_a_letter_of_its_own_has_no_name(self):
+        self.assertEqual(SERIES.series_names({"en": "REC", "he": "REC (סדרת סרטים)", "ru": "Репортаж (франшиза)"}), {"en": "REC", "ru": "Репортаж"})
+
+    def test_names_kept_by_an_earlier_run_are_cleaned_too(self):
+        kept = {"Q10": ["tt0000001", "tt0000002"]}
+        index = SERIES.assemble(kept, {"Q10": {"en": "Piranha", "he": "פיראניה (סדרת סרטים)"}}, datetime.date(2026, 12, 27))
+        self.assertEqual(index["series"][0]["n"], {"en": "Piranha", "he": "פיראניה"})
+
+    def test_films_that_look_like_a_part_of_a_series_are_told_with_why(self):
+        def film(n, title, year=1990):
+            return {"imdb": f"tt{n:07d}", "t": {"en": title}, "y": year}
+        feed = [film(1, "Psycho", 1960), film(2, "Psycho II", 1983), film(3, "Psycho III: More", 1986), film(4, "Alone"),
+                film(5, "Twin"), film(6, "Twin"), film(7, "Hellraiser"), film(8, "Hellraiser: Part 2"), {"imdb": "tt0000009", "t": {"he": "בלי"}, "y": 1990}]
+        memberships = {"tt0000001": [], "tt0000002": ["Q10"], "tt0000003": ["Q10"], "tt0000007": ["Q20"], "tt0000004": ["Q30"]}
+        found = SERIES.without_a_series(memberships, {"Q10": ["tt0000002", "tt0000003"]}, feed)
+        # Two films of one name with no number (Twin) are two films; one film alone (Alone) misses nothing.
+        self.assertEqual([(f["imdb"], why) for f, why in found], [("tt0000001", []), ("tt0000007", ["Q20"]), ("tt0000008", [])])
+
     def test_the_file_holds_only_named_series_and_the_largest_first(self):
         kept = {"Q10": ["tt0000001", "tt0000002"], "Q11": ["tt0000003", "tt0000004", "tt0000005"], "Q12": ["tt0000006", "tt0000007"]}
         names = {"Q10": {"en": "Saw", "he": "המסור"}, "Q11": {"en": "Halloween"}, "Q12": {"he": "בלי שם באנגלית"}}
@@ -654,6 +697,7 @@ class FilmSeriesRules(unittest.TestCase):
         broken(lambda i: i["series"][0].update(n={"he": "בלי אנגלית"}))
         broken(lambda i: i["series"][0].update(n={"en": "Fine", "fr": "Non"}))
         broken(lambda i: i["series"][0].update(n={"en": " spaced "}))
+        broken(lambda i: i["series"][0].update(n={"en": "Saw (film series)"}))
         broken(lambda i: i["series"][0].update(f=["tt0000001"]))
         broken(lambda i: i["series"][0].update(f=["tt0000001", "tt0000001"]))
         broken(lambda i: i["series"][0].update(f=["tt0000001", "tt9999999"]))
@@ -703,6 +747,21 @@ class FilmSeriesFromWikidata(unittest.TestCase):
         again, names_again = SERIES.fetch(self.feed(), today + datetime.timedelta(days=1))
         self.assertEqual((again, names_again), (kept, names))
         self.assertEqual(self.asked, [])
+
+    def test_the_log_tells_why_a_film_is_in_no_series(self):
+        feed = [{**feed_film(n, 1980 + n), "t": {"en": title}} for n, title in
+                enumerate(["Psycho", "Psycho II", "Jaws", "Jaws 2", "Saw", "Saw II"], 1)]
+        self.play(lambda query: [part("tt0000001", "Q10"), part("tt0000005", "Q12"), part("tt0000006", "Q12"), part("tt0000003", "Q11"), part("tt0000004", "Q11")],
+                  lambda query: [series_label("Q12", "en", "Saw"), series_label("Q11", "ru", "Челюсти")])
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            SERIES.fetch(feed, datetime.date(2026, 12, 27))
+        # Psycho's series holds no other film, Jaws' has no English name, Psycho II is in none; Saw is where it belongs.
+        self.assertIn("in none: 4; Wikidata names no series for 1, and for 3 one that is not listed", said.getvalue())
+        self.assertIn("Psycho (1981, tt0000001): Q10", said.getvalue())
+        self.assertIn("Psycho II (1982, tt0000002): no series", said.getvalue())
+        self.assertIn("Jaws 2 (1984, tt0000004): Q11", said.getvalue())
+        self.assertNotIn("Saw", said.getvalue())
 
     def test_a_film_is_asked_about_again_after_a_month(self):
         today = datetime.date(2026, 12, 26)

@@ -20,7 +20,8 @@ feed's release date where it has one). Two series holding exactly the same films
 Facts only, never made up: a film Wikidata puts in no series is in none here, and the order is the order of
 release, not the order of a story. P179 can also name things that are no series of films; the limits above, the
 names printed at the end of a run (the largest series, for a person to look at) and 'excludeSeries' in
-overrides.json are what keeps those out.
+overrides.json are what keeps those out. A run also prints the films that look like a part of a series and are in
+none, with what Wikidata said about each.
 
 What Wikidata said about a film is kept between runs (tools/catalog/.cache, not committed) and asked again after
 REFRESH_DAYS, a part of the films each day, so one run stays short. It is written down as the run goes, so a run
@@ -53,10 +54,20 @@ MAX_SERIES = 3_000
 MIN_SERIES = 20
 # How far the file may shrink from the one published before it without a person looking first.
 MAX_DROP = 0.25
+# What a label ends with in brackets to tell entries apart: what kind of entry it is ("Resident Evil (film series)",
+# "מוות אכזרי (זיכיון)"), never part of the series' name. Other brackets stay: they may tell two series apart.
+KIND_OF_ENTRY = re.compile(
+    r"\s*\([^()]*(?:\b(?:films?|movies?|series|franchise|trilogy|filmes?|série|franquia|trilogia)\b"
+    r"|סדרת|סדרה|סרטים|זיכיון|זכיינות|фильм|франшиза|сери[яи]|сериал|سلسلة|أفلام|فيلم|امتياز|مسلسل)[^()]*\)$",
+    re.IGNORECASE)
+# A list is no series, whatever entry its name was filed under ("Lista de personagens de ...").
+LIST_OF = re.compile(r"^(?:list of|lista de)\b", re.IGNORECASE)
+# "Psycho II", "Child's Play 2", "Prom Night III: The Last Kiss", "Fear Street Part 1: 1994": the name before the number.
+NUMBERED = re.compile(r"^(.{2,}?\S)[\s:,–-]+(?:(?:part|chapter)\s+)?(?:\d{1,2}|I{1,3}|IV|VI{0,3}|IX|XI{0,3})(?=$|[\s:,–-])", re.IGNORECASE)
 REFRESH_DAYS = 30
 BATCH = 120
 MAX_FAILED_BATCHES = 5
-# How many of the largest series a run names in its log, for a person to look over.
+# How many of the largest series, and of the films left out of one, a run names in its log for a person to look over.
 NAMED_IN_LOG = 30
 
 
@@ -127,6 +138,28 @@ def collect_names(rows):
             continue
         names.setdefault(series, {})[lang] = name
     return names
+
+
+def series_name(text):
+    """A series' name without what only tells Wikidata's entries apart, or None when it is the name of a list."""
+    name = text
+    while KIND_OF_ENTRY.search(name):
+        shorter = KIND_OF_ENTRY.sub("", name).strip()
+        if not shorter:
+            break
+        name = shorter
+    return None if LIST_OF.match(name) else name
+
+
+def series_names(names):
+    """One series' names, each as [series_name] leaves it; a language left with no name of its own has none."""
+    kept = {}
+    for lang, text in names.items():
+        name = series_name(text)
+        script = INDEX.SCRIPTS.get(lang)
+        if name and not INDEX.NOT_A_NAME.match(name) and (not script or script.search(name)):
+            kept[lang] = name
+    return kept
 
 
 def due(imdb, fetched, today):
@@ -208,11 +241,48 @@ def select(memberships, feed_films, excluded=frozenset()):
     return kept
 
 
+def without_a_series(memberships, kept, feed_films):
+    """
+    The films a person would look for in a series and not find: in none of [kept], while another film of the feed has
+    the same name before its number ("Psycho" beside "Psycho II"). Each with why: [] when Wikidata names no series for
+    it, or the series it names, which are not in the file: no second film of the feed, no English name, or kept out.
+    For the log only: a remake or a film that happens to share a name is listed too, so nothing is added to a series from this.
+    """
+    placed = {imdb for films in kept.values() for imdb in films}
+    names = {}
+    for film in feed_films:
+        title = (film.get("t") or {}).get("en") or ""
+        numbered = NUMBERED.match(title)
+        names[film["imdb"]] = ((numbered.group(1) if numbered else title).casefold(), bool(numbered))
+    # A name counts once a film with a number after it carries it.
+    counted = {}
+    for name, numbered in names.values():
+        total, any_number = counted.get(name, (0, False))
+        counted[name] = (total + 1, any_number or numbered)
+    found = []
+    for film in feed_films:
+        imdb = film["imdb"]
+        total, any_number = counted[names[imdb][0]]
+        if imdb not in placed and total > 1 and any_number:
+            found.append((film, memberships.get(imdb, [])))
+    return found
+
+
+def tell_without_a_series(found):
+    """[without_a_series] in the log: how many of each kind, and the best known by name (the feed's order)."""
+    unnamed = sum(not series for _, series in found)
+    print(f"Films that look like a part of a series and are in none: {len(found)}; Wikidata names no series for {unnamed}, "
+          f"and for {len(found) - unnamed} one that is not listed (no other film here, no English name, or kept out)", file=sys.stderr)
+    for film, series in found[:NAMED_IN_LOG]:
+        print(f"  {film['t']['en']} ({film.get('y')}, {film['imdb']}): {', '.join(series) or 'no series'}", file=sys.stderr)
+
+
 def assemble(kept, names, today):
     """The file: series with an English name, the ones with the most films first, at most MAX_SERIES."""
     series = []
     for qid, films in kept.items():
-        name = names.get(qid, {})
+        # Here and not where the names come in: the names an earlier run kept are cleaned by today's rules too.
+        name = series_names(names.get(qid, {}))
         if not name.get("en"):
             continue
         series.append({"id": qid, "n": {lang: name[lang] for lang in LANGS if lang in name}, "f": films})
@@ -233,7 +303,7 @@ def check(index, feed_ids):
         seen.add(sid)
         assert set(one) == {"id", "n", "f"}, sid
         assert set(one["n"]) <= set(LANGS) and one["n"].get("en"), sid
-        assert all(INDEX.clean(n, MAX_NAME) == n for n in one["n"].values()), sid
+        assert all(INDEX.clean(n, MAX_NAME) == n and series_name(n) == n for n in one["n"].values()), sid
         films = one["f"]
         assert MIN_FILMS <= len(films) <= MAX_FILMS and len(set(films)) == len(films) and set(films) <= known, sid
     in_a_series = len({imdb for one in series for imdb in one["f"]})
@@ -289,6 +359,9 @@ def fetch(feed_films, today):
             names[qid] = found.get(qid, {})
         time.sleep(1)
     save(films, names, feed_ids)
+    # The series the file will hold: assemble() leaves out one with no English name.
+    listed = {q: one for q, one in kept.items() if series_names(names.get(q, {})).get("en")}
+    tell_without_a_series(without_a_series(memberships, listed, feed_films))
     return kept, names
 
 
