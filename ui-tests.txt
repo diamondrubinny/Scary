@@ -1,0 +1,5 @@
+In the app drawer: yes
+Phone upright:
+OK (6 tests)
+Tablet upright:
+OK (6 tests)
