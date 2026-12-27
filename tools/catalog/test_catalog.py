@@ -623,6 +623,101 @@ class FilmSeriesRules(unittest.TestCase):
                 series_label("Q13", "ru", "Пила"), series_label("nope", "en", "Saw")]
         self.assertEqual(SERIES.collect_names(rows), {"Q10": {"en": "Halloween", "he": "ליל המסכות"}, "Q13": {"ru": "Пила"}})
 
+    def titled(self, *titles):
+        return [{"imdb": f"tt{n:07d}", "t": {"en": title}, "y": 1970 + n} for n, title in enumerate(titles, 1)]
+
+    def ids(self, *numbers):
+        return [f"tt{n:07d}" for n in numbers]
+
+    def test_the_franchise_question_is_as_plain(self):
+        query = SERIES.franchise_query(["tt0000001"])
+        self.assertIn("wdt:P8345 ?s", query)
+        self.assertNotIn("P179", query)
+        for word in ("UNION", "OPTIONAL", "BIND", "SERVICE"):
+            self.assertNotIn(word, query)
+        self.assertIn('"mul"', SERIES.names_query(["Q10"]))
+
+    def test_the_name_for_all_languages_stands_in_for_english_only(self):
+        self.assertEqual(SERIES.collect_names([series_label("Q10", "mul", "Jaws")]), {"Q10": {"mul": "Jaws"}})
+        self.assertEqual(SERIES.series_names({"mul": "Jaws", "ru": "Челюсти"}), {"en": "Jaws", "ru": "Челюсти"})
+        self.assertEqual(SERIES.series_names({"mul": "Jaws (film series)"}), {"en": "Jaws"})
+        self.assertEqual(SERIES.series_names({"en": "Halloween", "mul": "Something"}), {"en": "Halloween"})
+        # Not Latin letters: no English name is made of it. And the file never holds "mul".
+        self.assertEqual(SERIES.series_names({"mul": "リング"}), {})
+
+    def test_a_title_carries_a_name(self):
+        for title, name, carries in [("Hellraiser: Inferno", "Hellraiser", True), ("The Conjuring 2", "The Conjuring Universe", True),
+                                     ("Conjuring Tales", "The Conjuring", True), ("Psycho", "Psycho tetralogy", True),
+                                     ("American Psycho", "Psycho", False), ("Italian Ghosts", "It", False), ("It", "It", True),
+                                     ("Annabelle", "The Conjuring Universe", False)]:
+            self.assertEqual(SERIES.carries_name({"t": {"en": title}}, name), carries, (title, name))
+        self.assertFalse(SERIES.carries_name({"imdb": "tt0000001"}, "It"))
+
+    def test_a_franchise_completes_the_series_it_is(self):
+        feed = self.titled("Psycho", "Psycho II", "Psycho III", "Psycho IV", "A Making Of")
+        kept = {"Q10": self.ids(2, 3, 4)}
+        series, told = SERIES.with_franchises(kept, {"Q90": self.ids(1, 2, 3, 4, 5)}, {"Q10": {"en": "Psycho tetralogy"}, "Q90": {"en": "Psycho"}}, feed)
+        # The first film joins, in its place by year; a film without the name does not; no second Psycho is listed.
+        self.assertEqual(series, {"Q10": self.ids(1, 2, 3, 4)})
+        self.assertEqual(told, [("joined", "Q10", self.ids(1))])
+        self.assertEqual(kept, {"Q10": self.ids(2, 3, 4)})
+
+    def test_a_franchise_that_is_a_series_already_brings_its_films(self):
+        feed = self.titled("The Conjuring", "The Conjuring 2", "Annabelle", "The Conjuring: Last Rites", "Annabelle 2")
+        kept = {"Q10": self.ids(4, 5), "Q11": self.ids(3, 5)}
+        series, _ = SERIES.with_franchises(kept, {"Q10": self.ids(1, 2, 3, 4)}, {"Q10": {"en": "The Conjuring Universe"}, "Q11": {"en": "Annabelle"}}, feed)
+        self.assertEqual(series, {"Q10": self.ids(1, 2, 3, 4, 5), "Q11": self.ids(3, 5)})
+
+    def test_a_franchise_with_no_series_is_listed_when_its_films_carry_its_name(self):
+        feed = self.titled("Hellraiser", "Hellbound: Hellraiser II", "Hellraiser III", "Hellraiser: Inferno")
+        names = {"Q90": {"mul": "Hellraiser"}}
+        series, told = SERIES.with_franchises({}, {"Q90": self.ids(1, 2, 3, 4)}, names, feed)
+        self.assertEqual(series, {"Q90": self.ids(1, 2, 3, 4)})
+        self.assertEqual(told[0][0], "listed")
+        # With no name at all it is not.
+        self.assertEqual(SERIES.with_franchises({}, {"Q90": self.ids(1, 2, 3, 4)}, {}, feed)[0], {})
+
+    def test_a_wide_franchise_completes_the_only_series_of_its_name(self):
+        feed = self.titled("The Conjuring", "The Conjuring 2", "The Conjuring 3", "The Conjuring 4", "Annabelle", "The Nun", "The Nun II")
+        kept = {"Q10": self.ids(3, 4)}
+        names = {"Q10": {"en": "The Conjuring"}, "Q90": {"en": "The Conjuring Universe"}}
+        series, _ = SERIES.with_franchises(kept, {"Q90": self.ids(1, 2, 3, 4, 5, 6, 7)}, names, feed)
+        self.assertEqual(series, {"Q10": self.ids(1, 2, 3, 4)})
+        # A film of the series outside the franchise: they are not one thing, and there is no second one of the name.
+        self.assertEqual(SERIES.with_franchises(kept, {"Q90": self.ids(1, 2, 3, 5, 6, 7)}, names, feed)[0], kept)
+
+    def test_a_subject_filmed_many_times_is_no_third_series_of_its_name(self):
+        feed = self.titled(*["Dracula"] * 20)
+        kept = {"Q10": self.ids(1, 2, 3), "Q11": self.ids(4, 5, 6)}
+        names = {"Q10": {"en": "Dracula"}, "Q11": {"en": "Dracula"}, "Q90": {"en": "Dracula"}}
+        self.assertEqual(SERIES.with_franchises(kept, {"Q90": self.ids(*range(1, 21))}, names, feed)[0], kept)
+
+    def test_a_franchise_of_films_that_have_their_series_is_not_listed_beside_them(self):
+        feed = self.titled("Saw", "Saw II", "Saw: Jigsaw", "Saw: Spiral", "Saw Again")
+        kept = {"Q10": self.ids(1, 2), "Q11": self.ids(3, 4)}
+        names = {"Q10": {"en": "The First Two"}, "Q11": {"en": "The Later Ones"}, "Q90": {"en": "Saw"}}
+        self.assertEqual(SERIES.with_franchises(kept, {"Q90": self.ids(1, 2, 3, 4, 5)}, names, feed)[0], kept)
+
+    def test_what_is_no_series_does_not_come_back_as_a_franchise(self):
+        feed = self.titled("Memento", "Mulholland Drive", "The Dark Knight", "The Dark Knight Rises", "The Batman", "Frankenstein", "Frankenstein II",
+                           "Frankenstein's Curse", "Frankenstein's Revenge", "Frankenstein Now", "Batman")
+        kept = {"Q10": self.ids(3, 4), "Q11": self.ids(6, 7), "Q12": self.ids(8, 9)}
+        names = {"Q10": {"en": "The Dark Knight trilogy"}, "Q11": {"en": "Frankenstein"}, "Q12": {"en": "Frankenstein"}, "Q90": {"en": "100 Greatest Films"},
+                 "Q91": {"en": "Batman"}, "Q92": {"en": "Frankenstein"}, "Q93": {"en": "List of films"}}
+        wide = {"Q90": self.ids(1, 2, 3), "Q91": self.ids(3, 4, 5), "Q92": self.ids(6, 7, 8, 9, 10), "Q93": self.ids(1, 2)}
+        series, told = SERIES.with_franchises(kept, wide, names, feed)
+        # A list, a wider subject around a trilogy, two series of one name under one franchise: nothing changes.
+        self.assertEqual(series, kept)
+        self.assertEqual({what for what, _, _ in told}, {"left out"})
+        # And an id a person took out stays out: select() is what makes the franchises too.
+        self.assertEqual(SERIES.select({i: ["Q2111133"] for i in self.ids(3, 4)}, feed, SERIES.left_out()), {})
+
+    def test_a_series_never_grows_past_its_limit(self):
+        feed = self.titled(*["Saw"] * (SERIES.MAX_FILMS + 1))
+        kept = {"Q10": self.ids(*range(1, SERIES.MAX_FILMS + 1))}
+        series, _ = SERIES.with_franchises(kept, {"Q10": self.ids(1, SERIES.MAX_FILMS + 1)}, {"Q10": {"en": "Saw"}}, feed)
+        self.assertEqual(series, kept)
+
     def test_what_overrides_json_leaves_out_today(self):
         # A BBC list of films, an article about Batman films, and the films from one writer's books: no film series.
         self.assertEqual(SERIES.left_out(), {"Q26705935", "Q2111133", "Q1283730"})
@@ -718,9 +813,11 @@ class FilmSeriesFromWikidata(unittest.TestCase):
         SERIES.INDEX.sparql, SERIES.time.sleep, SERIES.CACHE = self.real
         self.folder.cleanup()
 
-    def play(self, parts, names=lambda query: []):
+    def play(self, parts, names=lambda query: [], franchises=lambda query: []):
         def answer(query, attempts=4):
             self.asked.append(query)
+            if "P8345" in query:
+                return franchises(query)
             return names(query) if "rdfs:label" in query else parts(query)
         SERIES.INDEX.sparql = answer
 
@@ -740,9 +837,9 @@ class FilmSeriesFromWikidata(unittest.TestCase):
         kept, names = SERIES.fetch(self.feed(), today)
         self.assertEqual(kept, {"Q10": ["tt0000001", "tt0000002"]})
         self.assertEqual(names, {"Q10": {"en": "Halloween"}})
-        self.assertEqual(len(self.asked), 2)   # one batch of films, one of names
+        self.assertEqual(len(self.asked), 3)   # one batch of films for the series, one for the franchises, one of names
         # A film in no series is remembered as that.
-        self.assertEqual(self.cached()["films"]["tt0000004"], {"s": [], "at": "2026-12-26"})
+        self.assertEqual(self.cached()["films"]["tt0000004"], {"s": [], "at": "2026-12-26", "w": [], "wat": "2026-12-26"})
         self.asked.clear()
         again, names_again = SERIES.fetch(self.feed(), today + datetime.timedelta(days=1))
         self.assertEqual((again, names_again), (kept, names))
@@ -763,6 +860,46 @@ class FilmSeriesFromWikidata(unittest.TestCase):
         self.assertIn("Jaws 2 (1984, tt0000004): Q11", said.getvalue())
         self.assertNotIn("Saw", said.getvalue())
 
+    def franchise_feed(self):
+        return [{**feed_film(n, 1980 + n), "t": {"en": title}} for n, title in enumerate(["Psycho", "Psycho II", "Psycho III", "Jaws", "Jaws 2"], 1)]
+
+    def test_a_first_film_joins_and_a_series_with_one_name_for_all_languages_is_listed(self):
+        parts = lambda query: [part("tt0000002", "Q10"), part("tt0000003", "Q10"), part("tt0000004", "Q11"), part("tt0000005", "Q11")]
+        names = lambda query: [series_label("Q10", "en", "Psycho tetralogy"), series_label("Q11", "mul", "Jaws"), series_label("Q90", "mul", "Psycho")]
+        self.play(parts, names, lambda query: [part(f"tt000000{n}", "Q90") for n in (1, 2, 3)])
+        today = datetime.date(2026, 12, 28)
+        kept, found = SERIES.fetch(self.franchise_feed(), today)
+        self.assertEqual(kept, {"Q10": ["tt0000001", "tt0000002", "tt0000003"], "Q11": ["tt0000004", "tt0000005"]})
+        index = SERIES.assemble(kept, found, today)
+        self.assertEqual([s["n"] for s in index["series"]], [{"en": "Psycho tetralogy"}, {"en": "Jaws"}])
+        # All of it is remembered, names too: the next day asks nothing.
+        self.asked.clear()
+        self.assertEqual(SERIES.fetch(self.franchise_feed(), today + datetime.timedelta(days=1))[0], kept)
+        self.assertEqual(self.asked, [])
+
+    def test_the_cache_of_the_version_before_is_carried_on(self):
+        """0.8.7 kept no franchises, and an empty name for a series it found no English one for."""
+        os.makedirs(os.path.dirname(SERIES.CACHE))
+        with open(SERIES.CACHE, "w", encoding="utf-8") as handle:
+            json.dump({"films": {f"tt000000{n}": {"s": ["Q11"] if n > 3 else [], "at": "2026-12-27"} for n in range(1, 6)}, "names": {"Q11": {}}}, handle)
+        self.play(lambda query: self.fail("the series are known"), lambda query: [series_label("Q11", "mul", "Jaws")])
+        kept, _ = SERIES.fetch(self.franchise_feed(), datetime.date(2026, 12, 28))
+        self.assertEqual(kept, {"Q11": ["tt0000004", "tt0000005"]})
+        self.assertEqual(len(self.asked), 2)
+
+    def test_the_series_go_out_when_the_franchises_do_not_come(self):
+        def down(query):
+            raise OSError("timed out")
+        parts = lambda query: [part("tt0000002", "Q10"), part("tt0000003", "Q10")]
+        self.play(parts, lambda query: [series_label("Q10", "en", "Psycho tetralogy")], down)
+        kept, _ = SERIES.fetch(self.franchise_feed(), datetime.date(2026, 12, 28))
+        self.assertEqual(kept, {"Q10": ["tt0000002", "tt0000003"]})
+        self.assertNotIn("wat", self.cached()["films"]["tt0000001"])
+        # The franchises come the next day, their names do not: the series still go out.
+        self.play(parts, down, lambda query: [part(f"tt000000{n}", "Q90") for n in (4, 5)])
+        kept, _ = SERIES.fetch(self.franchise_feed(), datetime.date(2026, 12, 29))
+        self.assertEqual(kept, {"Q10": ["tt0000002", "tt0000003"]})
+
     def test_a_film_is_asked_about_again_after_a_month(self):
         today = datetime.date(2026, 12, 26)
         self.play(self.halloween, lambda query: [series_label("Q10", "en", "Halloween")])
@@ -775,7 +912,7 @@ class FilmSeriesFromWikidata(unittest.TestCase):
         today = datetime.date(2026, 12, 26)
         def down(query):
             raise OSError("timed out")
-        self.play(down)
+        self.play(down, franchises=down)
         kept, names = SERIES.fetch(self.feed(), today)
         self.assertEqual((kept, names), ({}, {}))
         self.assertEqual(self.cached()["films"], {})

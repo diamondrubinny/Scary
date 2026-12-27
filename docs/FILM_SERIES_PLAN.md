@@ -77,5 +77,21 @@ Published as `series-v1.json.gz`, named in `manifest.json` with its SHA-256 and 
   file is written, so the names an earlier run kept are cleaned too.
 - Films that a person would look for in a series are missing from it (the first Psycho, The Conjuring and its sequel),
   and some series are missing whole (Jaws, Hellraiser). No batch of films was lost in that run, so the reason lies in
-  what Wikidata says about those films: it names no series for them, or one that is not listed (no other film of the
-  catalog, or no English name). Which it is, is not known yet; every run now prints it for the best known of them. Nothing is added to a series by guess.
+  what Wikidata says about those films; every run prints it for the best known of them. Nothing is added to a series
+  by guess.
+
+## After the second run (0.8.8)
+
+- The run of 2026-12-27 listed 118 series with 510 films, and told why films are missing: Wikidata names no series for
+  502 look-alikes (Psycho, The Conjuring, Hellraiser), and for 8 one that was not listed. Jaws is one of those; by the
+  builder's rules it has no English name, which is inferred and not seen.
+- **A name for all languages** (`mul`) stands in for a missing English name, when it is written in Latin letters. A
+  series with no English name is asked about again by every run.
+- **The franchise of a film** (P8345) is asked for in a question of its own. A franchise is not a series: its films are
+  taken only when it is a series the list has already (the same entry, or more than half of the films of each are the
+  same, or it holds all the films of the only series of its name; and then only films that carry that name), or when
+  half its films are in no series and a third of them, two at least, carry its name, which no series has. `excludeSeries` and the rule against lists hold for franchises too. A run prints what
+  joined, what was listed and what was left out.
+- Franchises that do not come cost nothing else: the series go out as before.
+- **Not checked:** no run has asked Wikidata this yet, so what P8345 answers, how many films it completes and how clean
+  that is are not known. The property's meaning is to be checked against Wikidata's own documentation.

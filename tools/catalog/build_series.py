@@ -17,7 +17,11 @@ and more than MAX_FILMS is something other than a series of films. Each series h
 SCARY's five languages where Wikidata has one, and its films in the order they came out (the feed's year, then the
 feed's release date where it has one). Two series holding exactly the same films are one: the older entry is kept.
 
-Facts only, never made up: a film Wikidata puts in no series is in none here, and the order is the order of
+Wikidata names no series for many well-known films (Psycho, Hellraiser) but does name the franchise they belong to
+(P8345, "media franchise"), so that is asked too, in a question of its own. A franchise is wider than a series and is
+never taken as one just because it is there: [with_franchises] says when its films join a series and when it is listed.
+
+Facts only, never made up: a film Wikidata puts in no series and no franchise is in none here, and the order is the order of
 release, not the order of a story. P179 can also name things that are no series of films; the limits above, the
 names printed at the end of a run (the largest series, for a person to look at) and 'excludeSeries' in
 overrides.json are what keeps those out. A run also prints the films that look like a part of a series and are in
@@ -41,6 +45,8 @@ OVERRIDES = os.path.join(HERE, "overrides.json")
 VERSION = 1
 SOURCE = "Wikidata (CC0 1.0), https://www.wikidata.org"
 LANGS = ["en", "he", "ru", "pt", "ar"]
+# Wikidata's one name for all languages ("default values"). An entry may have it and no English name.
+ANY_LANGUAGE = "mul"
 IMDB = re.compile(r"^tt\d{7,8}$")
 QID = re.compile(r"^Q[1-9]\d{0,11}$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -67,6 +73,12 @@ NUMBERED = re.compile(r"^(.{2,}?\S)[\s:,–-]+(?:(?:part|chapter)\s+)?(?:\d{1,2}
 REFRESH_DAYS = 30
 BATCH = 120
 MAX_FAILED_BATCHES = 5
+# After this many batches Wikidata did not answer for, a run stops asking about franchises; the series go out without.
+FRANCHISE_FAILURES = 3
+# A franchise is listed on its own only when this part of its films, and two at least, carry its name.
+NAMED_AFTER_IT = 1 / 3
+# What the name of a franchise or a series says beside the films' own ("The Conjuring Universe", "Psycho tetralogy").
+KIND_OF_FRANCHISE = re.compile(r"\s+(?:(?:cinematic |shared )?universe|(?:media )?franchise|(?:film )?series|films|trilogy|tetralogy)$", re.IGNORECASE)
 # How many of the largest series, and of the films left out of one, a run names in its log for a person to look over.
 NAMED_IN_LOG = 30
 
@@ -93,10 +105,21 @@ def series_query(imdb_ids):
         }}"""
 
 
+def franchise_query(imdb_ids):
+    """The franchise each film of a batch belongs to, in the shape of [series_query]."""
+    values = " ".join(f'"{i}"' for i in imdb_ids)
+    return f"""
+        SELECT ?imdb ?s WHERE {{
+          VALUES ?imdb {{ {values} }}
+          ?f wdt:P345 ?imdb.
+          ?f wdt:P8345 ?s.
+        }}"""
+
+
 def names_query(qids):
-    """The names of the series kept, in SCARY's languages."""
+    """The names of the series kept, in SCARY's languages, and the one for all languages."""
     values = " ".join("wd:" + q for q in qids)
-    langs = ", ".join(f'"{lang}"' for lang in LANGS)
+    langs = ", ".join(f'"{lang}"' for lang in LANGS + [ANY_LANGUAGE])
     return f"""
         SELECT ?s ?label WHERE {{
           VALUES ?s {{ {values} }}
@@ -130,7 +153,7 @@ def collect_names(rows):
         label = row.get("label") or {}
         lang = label.get("xml:lang", "")
         name = INDEX.clean(label.get("value", ""), MAX_NAME)
-        if not QID.match(series) or lang not in LANGS or not name or INDEX.NOT_A_NAME.match(name):
+        if not QID.match(series) or lang not in LANGS + [ANY_LANGUAGE] or not name or INDEX.NOT_A_NAME.match(name):
             continue
         script = INDEX.SCRIPTS.get(lang)
         # "he": "Halloween" is the English name filed under Hebrew, not a Hebrew name.
@@ -152,9 +175,17 @@ def series_name(text):
 
 
 def series_names(names):
-    """One series' names, each as [series_name] leaves it; a language left with no name of its own has none."""
+    """
+    One series' names, each as [series_name] leaves it; a language left with no name of its own has none. The name for
+    all languages stands in for a missing English one when it is written in Latin letters, and for nothing else.
+    """
     kept = {}
+    spare = names.get(ANY_LANGUAGE)
+    if not names.get("en") and spare and INDEX.LATIN.search(spare):
+        names = {**names, "en": spare}
     for lang, text in names.items():
+        if lang not in LANGS:
+            continue
         name = series_name(text)
         script = INDEX.SCRIPTS.get(lang)
         if name and not INDEX.NOT_A_NAME.match(name) and (not script or script.search(name)):
@@ -179,9 +210,12 @@ def known(entry):
     return entry if isinstance(entry, dict) else {}
 
 
-def series_of(entry):
-    """The series a cached entry names; the cache is a file, so what it holds is checked like an answer."""
-    listed = known(entry).get("s", [])
+def series_of(entry, field="s"):
+    """
+    The series ("s") or the franchises ("w") a cached entry names; the cache is a file, so what it holds is checked
+    like an answer.
+    """
+    listed = known(entry).get(field, [])
     if not isinstance(listed, list):
         return []
     return [q for q in listed if isinstance(q, str) and QID.match(q)][:MAX_FILM_SERIES]
@@ -241,11 +275,90 @@ def select(memberships, feed_films, excluded=frozenset()):
     return kept
 
 
+def plain_name(text):
+    """A name or a title for comparing: "The Conjuring Universe" and "Conjuring" are one."""
+    return re.sub(r"^the\s+", "", KIND_OF_FRANCHISE.sub("", text).casefold())
+
+
+def carries_name(film, name):
+    """Whether a film's English title starts with a franchise's name: "Hellraiser: Inferno", "The Conjuring 2"."""
+    title = re.sub(r"^the\s+", "", ((film.get("t") or {}).get("en") or "").casefold())
+    start = plain_name(name)
+    return bool(start) and re.match(re.escape(start) + r"(?!\w)", title) is not None
+
+
+def with_franchises(kept, franchises, names, feed_films):
+    """
+    [kept] with what the franchises ({qid: [imdb, ...]}, from [select]) add, and what was done with each, for the log.
+    A franchise can hold more than one series of films, and things that are none, so its films are taken only when:
+
+    - it is itself one of the series kept: its films join it;
+    - it is one of the series kept under another entry (more than half of the films of each are the same, or it holds
+      all the films of the only series of its name): its films that are in no series yet and carry that series' name
+      join it ("Psycho" beside "Psycho II" and "Psycho III", but not "The Batman" in the Dark Knight trilogy);
+    - it is a series Wikidata has no other entry for: half its films or more are in no series, and NAMED_AFTER_IT of
+      them, two at least, carry its name ("Hellraiser"), which no series has. It is then listed itself.
+
+    Any other franchise is left out.
+    """
+    place = {film["imdb"]: n for n, film in enumerate(feed_films)}
+    by_id = {film["imdb"]: film for film in feed_films}
+    series = {qid: list(films) for qid, films in kept.items()}
+    placed = {imdb for films in kept.values() for imdb in films}
+    called = {qid: series_names(names.get(qid, {})).get("en") for qid in {**kept, **franchises}}
+    told = []
+
+    def put(qid, films):
+        series[qid] = sorted(films, key=lambda imdb: release_key(by_id[imdb], place[imdb]))
+        placed.update(films)
+
+    for qid in sorted(franchises, key=lambda q: (q not in kept, -len(franchises[q]), int(q[1:]))):
+        films = franchises[qid]
+        loose = [imdb for imdb in films if imdb not in placed]
+        name = called[qid]
+        # Dracula is two series here, one of each studio, and one subject: a franchise of that name is neither.
+        namesakes = [q for q in kept if name and called[q] and plain_name(called[q]) == plain_name(name)]
+        if qid in kept:
+            alike, new = qid, [imdb for imdb in films if imdb not in series[qid]]
+        else:
+            def same(other):
+                return len(set(kept[other]) & set(films))
+            alike = max(kept, key=lambda q: (same(q), -int(q[1:])), default=None)
+            if alike and not (same(alike) * 2 > len(films) and same(alike) * 2 > len(kept[alike])):
+                alike = namesakes[0] if len(namesakes) == 1 and set(kept[namesakes[0]]) <= set(films) else None
+            new = [imdb for imdb in loose if alike and called[alike] and carries_name(by_id[imdb], called[alike])]
+        if alike:
+            if new and len(series[alike]) + len(new) <= MAX_FILMS:
+                put(alike, series[alike] + new)
+                told.append(("joined", alike, new))
+            continue
+        named = sum(carries_name(by_id[imdb], name) for imdb in films) if name and not namesakes else 0
+        if len(loose) * 2 >= len(films) and named >= max(MIN_FILMS, len(films) * NAMED_AFTER_IT):
+            put(qid, films)
+            told.append(("listed", qid, films))
+        else:
+            told.append(("left out", qid, films))
+    return series, told
+
+
+def tell_franchises(told, names, feed_films):
+    """What [with_franchises] did, in the log, for a person to look over: a wrong one goes into 'excludeSeries'."""
+    titles = {film["imdb"]: (film.get("t") or {}).get("en") or film["imdb"] for film in feed_films}
+    for what in ("joined", "listed", "left out"):
+        some = [(qid, films) for done, qid, films in told if done == what]
+        print(f"Franchises {what}: {len(some)}; films: {sum(len(films) for _, films in some)}", file=sys.stderr)
+        for qid, films in some[:NAMED_IN_LOG]:
+            name = series_names(names.get(qid, {})).get("en") or "no name"
+            more = f" and {len(films) - 4} more" if len(films) > 4 else ""
+            print(f"  {name} ({qid}): {'; '.join(titles[imdb] for imdb in films[:4])}{more}", file=sys.stderr)
+
+
 def without_a_series(memberships, kept, feed_films):
     """
     The films a person would look for in a series and not find: in none of [kept], while another film of the feed has
     the same name before its number ("Psycho" beside "Psycho II"). Each with why: [] when Wikidata names no series for
-    it, or the series it names, which are not in the file: no second film of the feed, no English name, or kept out.
+    it, or the series and franchises it names, which do not list the film: no second film of the feed, no English name, left out
+    by [with_franchises], or kept out.
     For the log only: a remake or a film that happens to share a name is listed too, so nothing is added to a series from this.
     """
     placed = {imdb for films in kept.values() for imdb in films}
@@ -272,7 +385,7 @@ def tell_without_a_series(found):
     """[without_a_series] in the log: how many of each kind, and the best known by name (the feed's order)."""
     unnamed = sum(not series for _, series in found)
     print(f"Films that look like a part of a series and are in none: {len(found)}; Wikidata names no series for {unnamed}, "
-          f"and for {len(found) - unnamed} one that is not listed (no other film here, no English name, or kept out)", file=sys.stderr)
+          f"and for {len(found) - unnamed} one that is not listed (no other film here, no English name, a franchise left out, or kept out)", file=sys.stderr)
     for film, series in found[:NAMED_IN_LOG]:
         print(f"  {film['t']['en']} ({film.get('y')}, {film['imdb']}): {', '.join(series) or 'no series'}", file=sys.stderr)
 
@@ -334,7 +447,7 @@ def fetch(feed_films, today):
             continue
         for imdb in batch:
             # A film in no series is remembered as that, and not asked about again tomorrow.
-            films[imdb] = {"s": answer.get(imdb, []), "at": today.isoformat()}
+            films[imdb] = {**known(films.get(imdb)), "s": answer.get(imdb, []), "at": today.isoformat()}
         if done % 10 == 0:
             print(f"  {done * BATCH}/{len(asked)}", file=sys.stderr)
             save(films, cache.get("names", {}), feed_ids)
@@ -344,14 +457,24 @@ def fetch(feed_films, today):
     if failed:
         # Said where a person looks (the job's summary): the index goes out without these films today.
         print(f"::warning::Wikidata gave no answer for {failed} batches of up to {BATCH} films; their series are asked for again by the next run")
+    fetch_franchises(films, cache.get("names", {}), feed_ids, today)
     memberships = {imdb: series_of(films.get(imdb)) for imdb in feed_ids}
-    kept = select(memberships, feed_films, left_out())
-    names = {q: n for q, n in cache.get("names", {}).items() if q in kept}
-    missing = [q for q in kept if q not in names]
+    franchises = {imdb: series_of(films.get(imdb), "w") for imdb in feed_ids}
+    excluded = left_out()
+    kept = select(memberships, feed_films, excluded)
+    wide = select(franchises, feed_films, excluded)
+    wanted = {**kept, **wide}
+    names = {q: n for q, n in cache.get("names", {}).items() if q in wanted}
+    # One with no English name is asked about every time: it is not listed until it has one.
+    missing = [q for q in wanted if not series_names(names.get(q, {})).get("en")]
     for batch in INDEX.chunks(missing, 200):
         try:
             found = collect_names(INDEX.sparql(names_query(batch)))
         except Exception as error:
+            if not any(qid in kept and qid not in names for qid in batch):
+                # Only franchises, and series that had no English name before: the index can go out without them.
+                print(f"  no names for {len(batch)} franchises ({error}); they are asked for again by the next run", file=sys.stderr)
+                continue
             # No index without every series' name; the names that did come are kept, so the next run asks for the rest.
             save(films, names, feed_ids)
             sys.exit(f"Wikidata did not give the series' names ({error}). What was learned is kept; the next run carries on.")
@@ -359,10 +482,42 @@ def fetch(feed_films, today):
             names[qid] = found.get(qid, {})
         time.sleep(1)
     save(films, names, feed_ids)
-    # The series the file will hold: assemble() leaves out one with no English name.
-    listed = {q: one for q, one in kept.items() if series_names(names.get(q, {})).get("en")}
-    tell_without_a_series(without_a_series(memberships, listed, feed_films))
+    # A series assemble() leaves out for want of an English name holds no film back from a franchise.
+    kept = {q: one for q, one in kept.items() if series_names(names.get(q, {})).get("en")}
+    kept, told = with_franchises(kept, wide, names, feed_films)
+    names = {q: n for q, n in names.items() if q in kept or q in wide}
+    tell_franchises(told, names, feed_films)
+    named = {imdb: memberships[imdb] + [q for q in franchises[imdb] if q not in memberships[imdb]] for imdb in feed_ids}
+    tell_without_a_series(without_a_series(named, kept, feed_films))
     return kept, names
+
+
+def fetch_franchises(films, names, feed_ids, today):
+    """
+    Asks for the franchise of every film not asked about it yet, or long ago, into the same cache ([films]). It has a
+    date of its own, and a run it fails in loses nothing else: what is known stays, and the next run asks again.
+    """
+    asked = [imdb for imdb in feed_ids if due(imdb, known(films.get(imdb)).get("wat"), today)]
+    print(f"Wikidata franchises: {len(feed_ids) - len(asked)} films kept from before, {len(asked)} to ask", file=sys.stderr)
+    failed = 0
+    for done, batch in enumerate(INDEX.chunks(asked, BATCH), 1):
+        try:
+            answer = collect(INDEX.sparql(franchise_query(batch), attempts=2))
+        except Exception as error:
+            failed += 1
+            print(f"  no franchises for {len(batch)} films ({error}); they are asked again by the next run", file=sys.stderr)
+            if failed >= FRANCHISE_FAILURES:
+                break
+            time.sleep(1)
+            continue
+        for imdb in batch:
+            films[imdb] = {**known(films.get(imdb)), "w": answer.get(imdb, []), "wat": today.isoformat()}
+        if done % 10 == 0:
+            save(films, names, feed_ids)
+        time.sleep(1)
+    save(films, names, feed_ids)
+    if failed:
+        print(f"::warning::Wikidata gave no franchises for {failed} batches of up to {BATCH} films; the next run asks again")
 
 
 def read_cache():
