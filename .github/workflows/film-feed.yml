@@ -35,7 +35,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: The feed published before (none the first time)
         run: |
@@ -67,7 +67,7 @@ jobs:
       # Only what Wikidata said about each film's people is kept between runs (a part of the films is asked again each
       # day, build_people.py). Cinemeta's answers are not kept: they hold ratings, which must stay fresh.
       - name: What Wikidata said about the films' people before
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: tools/catalog/.cache/wikidata-people.json
           key: catalog-people-${{ github.run_id }}
@@ -76,7 +76,7 @@ jobs:
       # A cache of its own: a cache is told apart by its paths too, so a second path beside the people's file would
       # have thrown away what is known of 10,000 films' people.
       - name: What Wikidata said about the films' series before
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: tools/catalog/.cache/wikidata-series.json
           key: catalog-series-${{ github.run_id }}
