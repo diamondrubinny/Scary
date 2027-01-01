@@ -60,3 +60,6 @@ Stage 1 → 2 → 3, each with local checks and green CI on the branch, then one
 - **`coming_soon` was not built:** Wikidata, the only keyless source with release days, lists 2 horror films for the next 90 days, below the 12 a row needs. A film not out yet still shows as "coming" with "Remind me", and "Now out" picks it up when its day comes.
 - **CAM:** a "Cinema recordings (CAM)" filter; each recording says "Recorded in a cinema · low quality" in words; the confirmation explains it. "Suggest the best" offers a recording when recordings are **all** that was found, for any film (not only one in `in_cinemas`: when nothing else exists the film is in cinemas anyway); it is never chosen over anything else, and nothing is added before the viewer says yes. With the filter on and no recording found, the screen says the source may leave CAM out in its own settings.
 - **Tests:** `TorznabTest` (filter, suggestion only when nothing else), `RdSourcesTest` (the chip, the words, the suggestion, the empty case), `FilmFeedTest` against the rebuilt bundled feed.
+
+## Later (1 Jan 2027)
+- "New in cinemas" held 11 films in 60 days over the new year, under the 12 a row needs, and was left out. In a quiet season its window now widens to 90 days (32 films that day) before the row is left out.

@@ -676,6 +676,15 @@ class FeedCredits(unittest.TestCase):
         # A catalog page names no cast: nothing is said, so the film's own page is asked for it.
         self.assertNotIn("a", feed.details({"name": "Halloween", "year": 1978}))
 
+    def test_new_in_cinemas_widens_its_window_in_a_quiet_season(self):
+        feed = load("build_feed")
+        today = datetime.date(2027, 1, 1)
+        day = lambda ago: (today - datetime.timedelta(days=ago)).isoformat()
+        quiet = [{"imdb": f"tt{n:07d}", "rel": day(6 * n)} for n in range(1, 16)]     # 10 in 60 days, 15 in 90
+        self.assertEqual(len(feed.in_cinemas(quiet, today)), 15)
+        busy = [{"imdb": f"tt{n:07d}", "rel": day(3 * n)} for n in range(1, 31)]      # 20 in 60 days
+        self.assertEqual(feed.in_cinemas(busy, today), [f"tt{n:07d}" for n in range(1, 21)])
+
     def test_the_credits_file_holds_the_feeds_films_only(self):
         feed = load("build_feed")
         feed.FILM_CREDITS.clear()

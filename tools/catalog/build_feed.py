@@ -75,6 +75,8 @@ MIN_ROW = 12
 # "New in cinemas": horror released (anywhere, to the day, by Wikidata) this many days ago at most. Wikidata does not say
 # when a film leaves cinemas or reaches streaming, so the window stands in for "still showing".
 IN_CINEMAS_DAYS = 60
+# A quiet season (the new year: 11 films in 60 days on 1 Jan 2027) widens the window this far before the row is left out.
+IN_CINEMAS_MAX_DAYS = 90
 MAX_FILMS = 12_000
 # The feed may not shrink by more than this against the one published before: a bad day at a source is not published.
 MAX_DROP = 0.05
@@ -625,6 +627,19 @@ CATEGORY_ROWS = [
 ]
 
 
+def in_cinemas(new, today):
+    """
+    "New in cinemas": [new]'s films out in the last IN_CINEMAS_DAYS, newest first; in a quiet season, in the last
+    IN_CINEMAS_MAX_DAYS, when the shorter window holds fewer than a row needs.
+    """
+    for days in (IN_CINEMAS_DAYS, IN_CINEMAS_MAX_DAYS):
+        lately = (today - datetime.timedelta(days=days)).isoformat()
+        films = sorted((f for f in new if f["rel"] >= lately), key=lambda f: (f["rel"], f.get("p", 0), f.get("r", 0)), reverse=True)
+        if len(films) >= MIN_ROW:
+            break
+    return [f["imdb"] for f in films]
+
+
 def build_rows(films, fresh, popular, about, today, more=None):
     everywhere, per_row = overrides()
     by_id = {f["imdb"]: f for f in films if f["imdb"] not in everywhere}
@@ -645,8 +660,7 @@ def build_rows(films, fresh, popular, about, today, more=None):
     # A film of this year or the last: an old one re-released somewhere (Beware Boiúna, 2022, out again in Nov 2026) is not new.
     new = [f for f in everyone if year_ago <= f.get("rel", "") <= today.isoformat() and f["y"] >= today.year - 1]
     # New in cinemas: the last weeks of "New nightmares", newest first, as its own row at the top.
-    lately = (today - datetime.timedelta(days=IN_CINEMAS_DAYS)).isoformat()
-    add("in_cinemas", [f["imdb"] for f in sorted((f for f in new if f["rel"] >= lately), key=lambda f: (f["rel"], f.get("p", 0), f.get("r", 0)), reverse=True)])
+    add("in_cinemas", in_cinemas(new, today))
     add("new_nightmares", [f["imdb"] for f in sorted(new, key=lambda f: (f["rel"], f.get("p", 0), f.get("r", 0)), reverse=True)])
     # Popular now: Cinemeta's order; without it, the best known films of the last five years.
     recent = sorted((f for f in everyone if f["y"] >= today.year - 5 and f.get("r", 0) >= 5.5), key=by_fame)
