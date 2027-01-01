@@ -69,6 +69,8 @@ MAX_TITLE = 120
 MAX_NAME = 80
 MAX_ABOUT = 900
 MAX_ROW = 80
+# Names of one role a film's credits keep (Cinemeta lists three actors; a film has a few directors at most).
+MAX_CREDITS = 12
 MIN_ROW = 12
 # "New in cinemas": horror released (anywhere, to the day, by Wikidata) this many days ago at most. Wikidata does not say
 # when a film leaves cinemas or reaches streaming, so the window stands in for "still showing".
@@ -146,6 +148,12 @@ def details(meta):
         "d": INDEX.clean(directors[0], MAX_NAME) if directors else None,
         # For the rows only (Stephen King's), never written to the feed.
         "w": [INDEX.clean(w, MAX_NAME) for w in writers if INDEX.clean(w, MAX_NAME)],
+        # Every director, for the people index only (--credits); never written to the feed.
+        "ds": [INDEX.clean(d, MAX_NAME) for d in directors[:MAX_CREDITS] if INDEX.clean(d, MAX_NAME)],
+        # The top-billed cast Cinemeta lists (IMDb's first three), for the people index only (--credits). Only a
+        # film's own page gives it: a catalog page gives none, and a film read from one is asked for its page.
+        **({"a": [INDEX.clean(a, MAX_NAME) for a in text_list(meta.get("cast"))[:MAX_CREDITS] if INDEX.clean(a, MAX_NAME)]}
+           if "cast" in meta else {}),
     }
 
 
@@ -159,9 +167,15 @@ def cinemeta_details(imdb_ids, known):
 
     def one(imdb):
         answer = get_json(META.format(imdb))
-        return imdb, None if answer is None else details(answer.get("meta") or {})
+        if answer is None:
+            return imdb, None
+        info = details(answer.get("meta") or {})
+        # A film's page that names no cast: known to have none, and not asked again for it.
+        info.setdefault("a", [])
+        return imdb, info
 
-    missing = [i for i in imdb_ids if "m" not in cache.get(i, {})]
+    # A film read from a catalog page has no cast yet ("a"): its own page is asked for too.
+    missing = [i for i in imdb_ids if "m" not in cache.get(i, {}) or "a" not in cache.get(i, {})]
     print(f"Cinemeta details: {len(imdb_ids) - len(missing)} known, {len(missing)} to ask", file=sys.stderr)
     with ThreadPoolExecutor(max_workers=6) as pool:
         for done, (imdb, info) in enumerate(pool.map(one, missing), 1):
@@ -303,6 +317,7 @@ def gather(base, today):
         FILM_COUNTRY[imdb] = countries[0] if countries else ""
         FILM_COUNTRIES[imdb] = set(countries)
         FILM_WRITERS[imdb] = (info.get(imdb) or {}).get("w") or []
+        FILM_CREDITS[imdb] = {"d": (info.get(imdb) or {}).get("ds") or [], "a": (info.get(imdb) or {}).get("a") or []}
     return out, [i for i in fresh if i in films], [i for i in popular if i in films], about
 
 
@@ -366,6 +381,8 @@ SERIES_ABOUT = {}
 FILM_COUNTRY = {}
 FILM_COUNTRIES = {}
 FILM_WRITERS = {}
+# {imdb: {"d": [names], "a": [names]}}: Cinemeta's credits of each film, for the people index (--credits).
+FILM_CREDITS = {}
 
 
 def extras(today, taken):
@@ -782,6 +799,25 @@ def main():
         json.dump(feed, handle, ensure_ascii=False, separators=(",", ":"))
         handle.write("\n")
     print(f"Wrote {out} ({os.path.getsize(out) // 1024} KB)", file=sys.stderr)
+    credits_path = argument("--credits")
+    if credits_path:
+        write_credits(credits_path, [f["imdb"] for f in films])
+
+
+def write_credits(path, imdb_ids):
+    """
+    Cinemeta's directors and top-billed cast of the feed's films, by name, for build_people.py (docs/PEOPLE_CREDITS_PLAN.md).
+    A working file of the job, never published: the people index holds Wikidata's ids only.
+    """
+    credits = {}
+    for imdb in imdb_ids:
+        known = FILM_CREDITS.get(imdb) or {}
+        roles = {role: known.get(role, [])[:MAX_CREDITS] for role in ("d", "a") if known.get(role)}
+        if roles:
+            credits[imdb] = roles
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump({"source": "Cinemeta, https://www.strem.io", "films": credits}, handle, ensure_ascii=False, separators=(",", ":"))
+    print(f"Wrote {path}: Cinemeta's credits of {len(credits)} films", file=sys.stderr)
 
 
 if __name__ == "__main__":

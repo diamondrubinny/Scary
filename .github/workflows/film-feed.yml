@@ -49,7 +49,7 @@ jobs:
         run: |
           previous=()
           if [ -f dist/previous/feed.json ]; then previous=(--previous dist/previous/feed.json); fi
-          python3 -I tools/catalog/build_feed.py --base dist/base.json --out dist/feed.json "${previous[@]}"
+          python3 -I tools/catalog/build_feed.py --base dist/base.json --out dist/feed.json --credits dist/credits.json "${previous[@]}"
           python3 -I tools/catalog/build_feed.py --check --out dist/feed.json
 
       - name: Publish
@@ -93,7 +93,9 @@ jobs:
           else
             echo "No people index was published yet."
           fi
-          python3 -I tools/catalog/build_people.py --feed dist/feed.json --out dist/people.json "${previous[@]}"
+          # Cinemeta's directors and top-billed cast (build_feed.py's working file, never published) fill in what
+          # Wikidata's cast lists leave out (docs/PEOPLE_CREDITS_PLAN.md).
+          python3 -I tools/catalog/build_people.py --feed dist/feed.json --credits dist/credits.json --out dist/people.json "${previous[@]}"
           # The film series (docs/FILM_SERIES_PLAN.md) may fail on their own: the catalog and the people then go out
           # as before, without them, and a TV keeps the series file it has.
           series=()

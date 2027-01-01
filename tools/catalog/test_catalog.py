@@ -560,6 +560,136 @@ def feed_film(number, year, released=None):
     return film
 
 
+class PeopleFromCinemeta(unittest.TestCase):
+    """Cinemeta's credits, matched to Wikidata's people where Wikidata's own cast list left them out (docs/PEOPLE_CREDITS_PLAN.md)."""
+
+    def setUp(self):
+        self.real = (PEOPLE.INDEX.sparql, PEOPLE.time.sleep, PEOPLE.CACHE)
+        PEOPLE.time.sleep = lambda seconds: None
+        self.folder = tempfile.TemporaryDirectory()
+        PEOPLE.CACHE = os.path.join(self.folder.name, "cache", "people.json")
+        self.asked = []
+
+    def tearDown(self):
+        PEOPLE.INDEX.sparql, PEOPLE.time.sleep, PEOPLE.CACHE = self.real
+        self.folder.cleanup()
+
+    def play(self, credits, matches, names=lambda query: []):
+        def answer(query, attempts=4):
+            self.asked.append(query)
+            if "wdt:P106" in query:
+                return matches(query)
+            if "P569" in query:
+                return []
+            return names(query) if "rdfs:label" in query else credits(query)
+        PEOPLE.INDEX.sparql = answer
+
+    def test_a_name_is_asked_as_a_label_of_a_person_who_acts_or_directs(self):
+        query = PEOPLE.name_query(["Julian Sands", "Lam Ching-ying"])
+        self.assertIn('VALUES ?name { "Julian Sands"@en "Lam Ching-ying"@en }', query)
+        self.assertIn("?p wdt:P31 wd:Q5.", query)
+        self.assertIn("wd:Q33999", query)
+        self.assertIn("wd:Q2526255", query)
+        self.assertIn("SELECT ?name ?p ?job", query)
+
+    def test_a_name_matches_by_the_work_its_role_is(self):
+        rows = [{"name": {"value": "Lars Mikkelsen"}, "p": {"value": WD + "Q2"}, "job": {"value": WD + "Q28389"}},     # a screenwriter
+                {"name": {"value": "Lars Mikkelsen"}, "p": {"value": WD + "Q1"}, "job": {"value": WD + "Q10800557"}},  # a film actor
+                {"name": {"value": "Elsewhere"}, "p": {"value": WD + "Q3"}, "job": {"value": WD + "Q33999"}}]
+        found = PEOPLE.collect_matches(rows, ["Lars Mikkelsen", "Nobody"])
+        self.assertEqual(found, {"Lars Mikkelsen": {"a": ["Q1"], "d": ["Q2"]}, "Nobody": {"a": [], "d": []}})
+
+    def test_only_names_a_query_may_hold_are_read(self):
+        path = os.path.join(self.folder.name, "credits.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"films": {
+                "tt0000001": {"a": ["Julian Sands", 'Bad" } UNION {', "Back\\slash", "Julian Sands", 7], "d": ["J. Horton"]},
+                "nope": {"a": ["Someone"]},
+                "tt0000002": {"a": "not a list"},
+            }}, handle)
+        self.assertEqual(PEOPLE.read_credits(path), {"tt0000001": {"a": ["Julian Sands"], "d": ["J. Horton"]}})
+        self.assertEqual(PEOPLE.read_credits(os.path.join(self.folder.name, "none.json")), {})
+
+    def test_a_name_is_taken_only_when_it_is_one_person(self):
+        self.assertEqual(PEOPLE.chosen(["Q1"], set()), "Q1")
+        # Two people of one name: the one already credited on the catalog, or nobody.
+        self.assertEqual(PEOPLE.chosen(["Q1", "Q2"], {"Q2"}), "Q2")
+        self.assertIsNone(PEOPLE.chosen(["Q1", "Q2"], set()))
+        self.assertIsNone(PEOPLE.chosen(["Q1", "Q2"], {"Q1", "Q2"}))
+        self.assertIsNone(PEOPLE.chosen([], {"Q1"}))
+
+    def test_cinemeta_adds_what_wikidata_left_out_once(self):
+        wikidata = {"tt0000001": {"d": ["Q9"], "a": ["Q1"]}, "tt0000002": {"d": [], "a": []}}
+        cinemeta = {"tt0000001": {"a": ["Known One", "New One"], "d": ["The Director"]}, "tt0000002": {"a": ["Known One", "Two Of Them"]},
+                    "tt0000099": {"a": ["Known One"]}}
+        matches = {"Known One": {"a": ["Q1"], "d": []}, "New One": {"a": ["Q5"], "d": ["Q6"]}, "The Director": {"a": [], "d": ["Q9"]},
+                   "Two Of Them": {"a": ["Q7", "Q8"], "d": []}}
+        merged, added = PEOPLE.with_cinemeta(wikidata, cinemeta, matches)
+        self.assertEqual(merged["tt0000001"], {"d": ["Q9"], "a": ["Q1", "Q5"]})
+        self.assertEqual(merged["tt0000002"], {"d": [], "a": ["Q1"]})
+        self.assertNotIn("tt0000099", merged)          # a title the feed does not hold
+        self.assertEqual(added, 2)
+        self.assertEqual(wikidata["tt0000002"], {"d": [], "a": []})   # what Wikidata said stays as it said
+
+    def test_an_actor_wikidata_listed_on_too_few_films_gets_a_page_with_all_of_them(self):
+        feed = [f"tt{n:07d}" for n in range(1, 6)]
+        # Wikidata lists Q1 on two films only; Cinemeta names them on all five.
+        credits = lambda query: [{"imdb": {"value": imdb}, "p": {"value": WD + "Q1"}} for imdb in feed[:2]] if "wdt:P161" in query else []
+        matches = lambda query: [{"name": {"value": "Julian Sands"}, "p": {"value": WD + "Q1"}, "job": {"value": WD + "Q33999"}}] if '"Julian Sands"@en' in query else []
+        self.play(credits, matches, lambda query: [label("Q1", "en", "Julian Sands")])
+        cinemeta = {imdb: {"a": ["Julian Sands", "Nobody Known"]} for imdb in feed}
+        kept, names, facts = PEOPLE.fetch(feed, datetime.date(2027, 1, 1), cinemeta)
+        self.assertEqual(kept["Q1"]["a"], feed)
+        self.assertEqual(names["Q1"], {"en": "Julian Sands"})
+        # What each name matched is kept, a name that matched nobody too, and not asked again the next day.
+        self.assertEqual(self.cached_by_name(), {"Julian Sands": {"a": ["Q1"], "d": [], "at": "2027-01-01"},
+                                                 "Nobody Known": {"a": [], "d": [], "at": "2027-01-01"}})
+        self.asked.clear()
+        PEOPLE.fetch(feed, datetime.date(2027, 1, 2), cinemeta)
+        self.assertFalse(any("wdt:P106" in q for q in self.asked))
+
+    def test_names_wikidata_does_not_match_never_cost_the_index(self):
+        feed = [f"tt{n:07d}" for n in range(1, 5)]
+        credits = lambda query: [{"imdb": {"value": imdb}, "p": {"value": WD + "Q1"}} for imdb in feed] if "wdt:P161" in query else []
+        def matches(query):
+            raise OSError("timed out")
+        self.play(credits, matches, lambda query: [label("Q1", "en", "Someone")])
+        kept, names, facts = PEOPLE.fetch(feed, datetime.date(2027, 1, 1), {feed[0]: {"a": ["Another"]}})
+        self.assertEqual(kept["Q1"]["a"], feed)
+        self.assertEqual(self.cached_by_name(), {})     # asked again by the next run
+
+    def cached_by_name(self):
+        with open(PEOPLE.CACHE, encoding="utf-8") as handle:
+            return json.load(handle)["byName"]
+
+
+class FeedCredits(unittest.TestCase):
+    """build_feed.py keeps Cinemeta's credits for the people index, and writes them beside the feed only when asked."""
+
+    def test_a_films_page_gives_its_directors_and_cast(self):
+        feed = load("build_feed")
+        info = feed.details({"name": "Halloween", "year": 1978, "director": ["John Carpenter", "Debra Hill"],
+                             "cast": ["Donald Pleasence", "Jamie Lee Curtis", "Tony Moran"], "runtime": "91 min"})
+        self.assertEqual(info["ds"], ["John Carpenter", "Debra Hill"])
+        self.assertEqual(info["a"], ["Donald Pleasence", "Jamie Lee Curtis", "Tony Moran"])
+        self.assertEqual(info["d"], "John Carpenter")
+        # A catalog page names no cast: nothing is said, so the film's own page is asked for it.
+        self.assertNotIn("a", feed.details({"name": "Halloween", "year": 1978}))
+
+    def test_the_credits_file_holds_the_feeds_films_only(self):
+        feed = load("build_feed")
+        feed.FILM_CREDITS.clear()
+        feed.FILM_CREDITS.update({"tt0077651": {"d": ["John Carpenter"], "a": ["Jamie Lee Curtis"]}, "tt0000001": {"d": [], "a": []},
+                                  "tt0000009": {"d": ["Elsewhere"], "a": []}})
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "credits.json")
+            with contextlib.redirect_stderr(io.StringIO()):
+                feed.write_credits(path, ["tt0077651", "tt0000001"])
+            with open(path, encoding="utf-8") as handle:
+                written = json.load(handle)
+        self.assertEqual(written["films"], {"tt0077651": {"d": ["John Carpenter"], "a": ["Jamie Lee Curtis"]}})
+
+
 class FilmSeriesRules(unittest.TestCase):
     """build_series.py's rules, on answers written by hand."""
 

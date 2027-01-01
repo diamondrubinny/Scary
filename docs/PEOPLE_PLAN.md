@@ -15,7 +15,7 @@ people index itself is first built for real by the daily "Film feed" job after t
 
 ## 1. Where the people come from
 The people index (`people-v1.json.gz`, read by `core` `People`) comes with the film catalog: names in the app's
-languages and the ids of the catalog's films each person directed or acted in, from Wikidata. No photos, no dates, no
+languages and the ids of the catalog's films each person directed or acted in, from Wikidata. Since 1 Jan 2027 the directors and top-billed cast Cinemeta lists are added where Wikidata left them out (docs/PEOPLE_CREDITS_PLAN.md). No photos, no dates, no
 biographies. Nothing is asked online to show any screen below; they work with online data off, from the index already
 on the TV.
 

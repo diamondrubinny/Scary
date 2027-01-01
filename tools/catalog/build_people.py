@@ -9,6 +9,7 @@ machine, never on the TV:
 
     python3 -I tools/catalog/build_people.py --feed dist/feed.json --out dist/people.json
     python3 -I tools/catalog/build_people.py --feed dist/feed.json --out dist/people.json --check   # only check the file
+    python3 -I tools/catalog/build_people.py --feed dist/feed.json --credits dist/credits.json --out dist/people.json
 
 For every film of the feed Wikidata is asked for its directors (P57) and cast members (P161), by the film's IMDb id;
 that each is a person (P31 human) is asked later, of the people kept only (see credits_query). A person is kept with at least MIN_DIRECTED films directed or MIN_ACTED films acted in,
@@ -19,7 +20,9 @@ the year they died, and the person's number at TMDB (so the TV, with the viewer'
 photo; no photo and no address of one is in this file). Years only, never a day or a month; nobody who may be under
 MIN_AGE_FOR_YEAR gets a year. Public facts about public work, and nothing else about the person.
 
-Facts only, never made up: a film Wikidata lists no cast for has none here. Wikidata does not keep the order of a
+With --credits (build_feed.py's), the directors and top-billed cast Cinemeta gives each film are added where
+Wikidata left them out, each name matched to its Wikidata person (see chosen): Wikidata's cast lists are often partial
+(docs/PEOPLE_CREDITS_PLAN.md). Facts only, never made up: a film neither source lists a cast for has none here. Wikidata does not keep the order of a
 film's credits, so the index says who was in a film, not who starred in it.
 
 What a film's people were is kept between runs (tools/catalog/.cache, not committed) and asked again after
@@ -33,6 +36,7 @@ import os
 import re
 import sys
 import time
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, ".cache", "wikidata-people.json")
@@ -73,6 +77,33 @@ PROPERTIES = {"d": "P57", "a": "P161"}
 # A batch Wikidata does not answer for is passed over and asked again by the next run; after more than this many in
 # one run Wikidata is taken to be down, and the run stops with what it learned kept.
 MAX_FAILED_BATCHES = 5
+# Cinemeta's credits (docs/PEOPLE_CREDITS_PLAN.md): the names a film's page gives, matched to Wikidata's people by an
+# exact English label, a human, whose work is acting or directing. What a name matched is asked again this often.
+NAME_REFRESH_DAYS = 60
+NAME_BATCH = 150
+MAX_CREDIT_NAMES = 12
+# The work (P106) a name of each role is matched by: a name in a cast only to someone who acts, a director's only to
+# someone who directs, writes or produces for the screen (a film's director is often filed as its writer or producer).
+CREDIT_JOBS = {
+    "a": (
+        "Q33999",      # actor
+        "Q10800557",   # film actor
+        "Q10798782",   # television actor
+        "Q2405480",    # voice actor
+        "Q2259451",    # stage actor
+        "Q970153",     # child actor
+    ),
+    "d": (
+        "Q2526255",    # film director
+        "Q2059704",    # television director
+        "Q3455803",    # director
+        "Q28389",      # screenwriter
+        "Q3282637",    # film producer
+    ),
+}
+# A name that is asked for as it is: letters of any script, spaces and the marks names use. Anything else (a quote, a
+# backslash, a line break) is not a name and is never put into a query.
+CREDIT_NAME = re.compile(r"^[^\W\d_][\w .'’\-]{0,79}$")
 
 
 def load_index_tools():
@@ -147,6 +178,128 @@ def facts_query(qids):
           }}
           OPTIONAL {{ ?p wdt:P4985 ?tmdb. }}
         }}"""
+
+
+def name_query(names):
+    """Which people (P31 human, acting or directing by P106) have each of [names] as their English label, and that work."""
+    values = " ".join(f'"{name}"@en' for name in names)
+    jobs = " ".join("wd:" + q for role in ROLES for q in CREDIT_JOBS[role])
+    return f"""
+        SELECT ?name ?p ?job WHERE {{
+          VALUES ?name {{ {values} }}
+          VALUES ?job {{ {jobs} }}
+          ?p rdfs:label ?name.
+          ?p wdt:P31 wd:Q5.
+          ?p wdt:P106 ?job.
+        }}"""
+
+
+def collect_matches(rows, asked):
+    """
+    {name: {"a": [qid], "d": [qid]}} for each name of [asked]: the people Wikidata gave for it by the role their work
+    fits, both empty for a name it gave nobody.
+    """
+    found = {name: {role: [] for role in ROLES} for name in asked}
+    for row in rows:
+        name = (row.get("name") or {}).get("value", "")
+        person = INDEX.qid((row.get("p") or {}).get("value", ""))
+        job = INDEX.qid((row.get("job") or {}).get("value", ""))
+        if name not in found or not QID.match(person):
+            continue
+        for role in ROLES:
+            if job in CREDIT_JOBS[role] and person not in found[name][role]:
+                found[name][role].append(person)
+    return {name: {role: sorted(people) for role, people in roles.items()} for name, roles in found.items()}
+
+
+def read_credits(path):
+    """
+    Cinemeta's credits from build_feed.py --credits: {imdb: {"d": [name], "a": [name]}}. Untrusted like any answer:
+    only IMDb ids, only names a query may hold, at most MAX_CREDIT_NAMES a role. No file, or a bad one, is no credits.
+    """
+    try:
+        with open(path, encoding="utf-8") as handle:
+            films = json.load(handle).get("films", {})
+    except (OSError, ValueError, AttributeError):
+        print(f"No Cinemeta credits read from {path}: the index is Wikidata's alone", file=sys.stderr)
+        return {}
+    out = {}
+    for imdb, roles in (films.items() if isinstance(films, dict) else []):
+        if not IMDB.match(str(imdb)) or not isinstance(roles, dict):
+            continue
+        kept = {}
+        for role in ROLES:
+            names = [n for n in roles.get(role, []) if isinstance(n, str) and CREDIT_NAME.match(n)] if isinstance(roles.get(role), list) else []
+            if names:
+                kept[role] = list(dict.fromkeys(names))[:MAX_CREDIT_NAMES]
+        if kept:
+            out[imdb] = kept
+    return out
+
+
+def name_due(name, fetched, today):
+    """Whether what a name matched is asked for again: never asked, or NAME_REFRESH_DAYS old, spread by the name."""
+    return turn_has_come(zlib.crc32(name.encode("utf-8")), fetched, today, NAME_REFRESH_DAYS)
+
+
+def match_names(names, known, today):
+    """
+    What each of [names] matched on Wikidata: from the cache where it is fresh ([known], {name: {"a": [qid], "d": [qid], "at"}}),
+    asked where it is not. A batch Wikidata does not answer for is asked again by the next run; after
+    MAX_FAILED_BATCHES the names left wait for it too. The index never waits for names: it goes out with what is known.
+    """
+    matches = {n: m for n, m in known.items() if isinstance(m, dict) and all(isinstance(m.get(role), list) for role in ROLES)}
+    asked = [n for n in names if name_due(n, matches.get(n, {}).get("at"), today)]
+    print(f"Cinemeta's names: {len(names) - len(asked)} matched before, {len(asked)} to ask Wikidata", file=sys.stderr)
+    failed = 0
+    for batch in INDEX.chunks(asked, NAME_BATCH):
+        try:
+            found = collect_matches(INDEX.sparql(name_query(batch), attempts=2), batch)
+        except Exception as error:
+            failed += 1
+            print(f"  no answer for {len(batch)} names ({error}); they are asked again by the next run", file=sys.stderr)
+            if failed > MAX_FAILED_BATCHES:
+                break
+            time.sleep(1)
+            continue
+        for name, roles in found.items():
+            matches[name] = {**roles, "at": today.isoformat()}
+        time.sleep(1)
+    if failed:
+        print(f"::warning::Wikidata did not match {failed} batches of up to {NAME_BATCH} of Cinemeta's names; they are asked again by the next run")
+    return matches
+
+
+def chosen(candidates, credited):
+    """
+    The person a name is, or None: the only one of that name, or the only one of them already credited on a title of
+    the catalog by Wikidata. Two people of one name are never guessed between.
+    """
+    if len(candidates) == 1:
+        return candidates[0]
+    known = [q for q in candidates if q in credited]
+    return known[0] if len(known) == 1 else None
+
+
+def with_cinemeta(credits, cinemeta, matches):
+    """
+    [credits] (Wikidata's, {imdb: {"d": [qid], "a": [qid]}}) with the people of Cinemeta's credits added where Wikidata
+    left them out. A new dict: the cache keeps what Wikidata said. Returns it and how many credits were added.
+    """
+    credited = {q for roles in credits.values() for role in ROLES for q in roles.get(role, [])}
+    merged = {imdb: {role: list(roles.get(role, [])) for role in ROLES} for imdb, roles in credits.items()}
+    added = 0
+    for imdb, roles in cinemeta.items():
+        if imdb not in merged:
+            continue
+        for role in ROLES:
+            for name in roles.get(role, []):
+                person = chosen((matches.get(name) or {}).get(role, []), credited)
+                people = merged[imdb][role]
+                if person and person not in people and len(people) < MAX_FILM_PEOPLE:
+                    people.append(person)
+                    added += 1
+    return merged, added
 
 
 def year_of(binding):
@@ -367,8 +520,11 @@ def check(index, feed_ids):
           f"with a year of death: {sum('x' in p for p in people)}; with a TMDB number: {sum('t' in p for p in people)}", file=sys.stderr)
 
 
-def fetch(feed_ids, today):
-    """Every film's people, from the cache where it is fresh and from Wikidata where it is not."""
+def fetch(feed_ids, today, cinemeta=None):
+    """
+    Every film's people, from the cache where it is fresh and from Wikidata where it is not; with [cinemeta]
+    (read_credits), the names Cinemeta gives matched to Wikidata's people and added where Wikidata left them out.
+    """
     cache = read_cache()
     films = cache.get("films", {})
     facts = cache.get("facts", {})
@@ -400,6 +556,13 @@ def fetch(feed_ids, today):
         # Said where a person looks (the job's summary): the index goes out without these films' people today.
         print(f"::warning::Wikidata gave no answer for {failed} batches of up to {BATCH} films; their people are asked again by the next run")
     credits = {imdb: films[imdb] for imdb in feed_ids if imdb in films}
+    if cinemeta:
+        names_asked = sorted({n for imdb in feed_ids for roles in [cinemeta.get(imdb, {})] for role in ROLES for n in roles.get(role, [])})
+        by_name = match_names(names_asked, cache.get("byName", {}), today)
+        cache["byName"] = {n: by_name[n] for n in names_asked if n in by_name}
+        save(films, cache.get("names", {}), feed_ids, facts, cache["byName"])
+        credits, added = with_cinemeta(credits, cinemeta, cache["byName"])
+        print(f"Cinemeta's credits added {added} credits Wikidata did not list", file=sys.stderr)
     kept = select(credits, feed_ids, left_out())
     names = {q: n for q, n in cache.get("names", {}).items() if q in kept}
     missing = [q for q in kept if q not in names]
@@ -462,12 +625,17 @@ def read_cache():
     return cache
 
 
-def save(films, names, feed_ids, facts):
-    """What Wikidata said so far, for the next run: the feed's films only, the names and the short facts already known."""
+def save(films, names, feed_ids, facts, by_name=None):
+    """
+    What Wikidata said so far, for the next run: the feed's films only, the names and the short facts already known,
+    and what Cinemeta's names matched ([by_name]; kept as it was when not given).
+    """
+    if by_name is None:
+        by_name = read_cache().get("byName", {})
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
     # Written beside the file and put in its place whole: it is written many times a run, and half a file is no cache.
     with open(CACHE + ".part", "w", encoding="utf-8") as handle:
-        json.dump({"films": {i: films[i] for i in feed_ids if i in films}, "names": names, "facts": facts}, handle)
+        json.dump({"films": {i: films[i] for i in feed_ids if i in films}, "names": names, "facts": facts, "byName": by_name}, handle)
     os.replace(CACHE + ".part", CACHE)
 
 
@@ -486,7 +654,8 @@ def main():
             check(json.load(handle), feed_ids)
         return
     today = datetime.date.today()
-    kept, names, facts = fetch(feed_ids, today)
+    credits_path = argument("--credits")
+    kept, names, facts = fetch(feed_ids, today, read_credits(credits_path) if credits_path else None)
     index = assemble(kept, names, today, facts)
     check(index, feed_ids)
     previous_path = argument("--previous")
